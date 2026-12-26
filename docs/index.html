@@ -20,9 +20,9 @@ h1,h2{font-stretch:116%;font-weight:700;line-height:1.05;margin:0;text-wrap:bala
 .hero{padding-block:clamp(28px,5vw,64px) 0;display:grid;justify-items:center;text-align:center;gap:20px}.hero h1{font-size:clamp(36px,6vw,64px);max-width:14ch}.hero p{font-size:19px;max-width:46ch}.hero small{font-size:15px;max-width:52ch}
 .shot{background:linear-gradient(var(--teal) 58%,var(--desk) 58%);padding-top:34px}.shot img{width:100%;border-radius:14px;box-shadow:0 0 0 1px #0005,0 30px 60px -20px #0009}
 </style>
-<header class="top"><div class="in"><nav><b><img src="gorsel/simge.png" alt="" width="34" height="34">EkipmanHub</b><a href="#ses">Ses modları</a><a href="#markalar">Markalar</a><a href="#kurulum">Kurulum</a></nav>
+<header class="top"><div class="in"><nav><b><img src="gorsel/simge.png" alt="" width="34" height="34">EkipmanHub</b><a href="#ses">Ses modları</a><a href="#markalar">Markalar</a><a href="#kurulum">Kurulum</a><a href="#yenilikler">Yenilikler</a></nav>
 <div class="hero"><h1>Bütün ekipmanın tek uygulamada</h1><p>Klavye, mouse, kulaklık ve mikrofonunu tak. EkipmanHub hangisi olduğunu bulur ve ayarlarını açar.</p>
-<a class="btn" href="guncelleme/EkipmanHub-Mini-Kurulum.exe" download>Windows için indir</a><small>Ücretsiz ve açık kaynak. İndireceğin dosya 4 MB, kurulum sırasında yaklaşık 151 MB daha iner. Windows 10 ve 11, 64 bit.</small></div></div></header>
+<a class="btn" href="guncelleme/EkipmanHub-Mini-Kurulum.exe" download>Windows için indir</a><small><!--SURUM-->Sürüm 1.2.0.<!--/SURUM--> Ücretsiz ve açık kaynak. İndireceğin dosya 4 MB, kurulum sırasında yaklaşık 151 MB daha iner. Windows 10 ve 11, 64 bit.</small></div></div></header>
 <div class="shot"><div class="in"><img src="gorsel/ana.webp" width="1920" height="1230" alt="EkipmanHub ana ekranı: takılı klavye, mouse, kulaklık ve mikrofon kartları"></div></div>
 <style>
 .ses{padding-block:clamp(56px,8vw,110px)}.ses .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,72px);align-items:center}.ses p{margin-top:16px;color:var(--dim)}
@@ -48,6 +48,14 @@ h1,h2{font-stretch:116%;font-weight:700;line-height:1.05;margin:0;text-wrap:bala
 @media(max-width:800px){.kur ol{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="kur" id="kurulum"><div class="in"><h2>Kurulum üç adım</h2><ol><li><b>Dosyayı indir ve aç</b>Kurulum sırasında internet açık olsun, kalan parçalar o sırada iner.</li><li><b>Windows uyarırsa</b>"Bilinmeyen yayıncı" yazısı çıkabilir, çünkü uygulamanın ücretli imza sertifikası yok. Dosyayı bu sayfadan indirdiysen Ek bilgi, sonra Yine de çalıştır'a bas.</li><li><b>Ekipmanını tak</b>Kartı ana ekranda kendiliğinden çıkar. Yeni sürümler de uygulamanın içinden tek tıkla kurulur.</li></ol><a class="btn" href="guncelleme/EkipmanHub-Mini-Kurulum.exe" download>Windows için indir</a><!--TAM--></div></section>
+<style>
+.yeni{background:var(--tray);padding-block:clamp(56px,8vw,110px)}.yeni ol{list-style:none;padding:0;margin:30px 0 0}.yeni ol>li{display:grid;grid-template-columns:120px 190px minmax(0,1fr);gap:6px 28px;align-items:baseline;padding-block:24px;border-top:1px solid var(--line)}.yeni h3{margin:0;font-size:28px;line-height:1.1;font-stretch:116%}.yeni ol>li:first-child h3{color:var(--teal)}.yeni time{color:var(--dim)}.yeni ul{margin:0;padding-left:20px}
+@media(max-width:800px){.yeni ol>li{grid-template-columns:auto minmax(0,1fr)}.yeni ul{grid-column:1/-1}}
+</style>
+<section class="yeni" id="yenilikler"><div class="in"><h2>Yenilikler</h2><ol>
+<!--YENI--><li><h3>1.2.0</h3><time datetime="2026-12-27">27 Aralık 2026</time><ul><li>Rampage ve FURYCUBE eklendi, modelleri fotoğraflı</li><li>Marka sayfalarına Sürücüler sekmesi geldi</li></ul></li>
+<li><h3>1.1.0</h3><time datetime="2026-12-26">26 Aralık 2026</time><ul><li>Uygulama artık kendini güncelliyor</li></ul></li><!--/YENI-->
+</ol></div></section>
 <style>
 .sor{padding-block:clamp(56px,8vw,110px)}.sor details{border-bottom:1px solid var(--line)}.sor summary{cursor:pointer;padding:20px 0;font-size:19px;font-weight:600}.sor details p{padding-bottom:22px;color:var(--dim)}.sor h2{margin-bottom:20px}
 footer{background:var(--edge);color:var(--dim);padding-block:34px;font-size:15px}footer .in{display:flex;flex-wrap:wrap;gap:12px 32px}footer p{flex:1 1 420px}footer a{padding-block:6px}

@@ -28,7 +28,7 @@ Electron kurulum sırasında resmî GitHub sayfasından iner ve SHA-256 ile dene
 
 ## Yeni sürüm yayınlama
 1. `package.json` içindeki sürümü artır, `npm run dist` çalıştır, ardından yukarıdaki mini kurulum adımlarını yap.
-2. `node scripts/surum.mjs <imza anahtarı> docs/guncelleme "Neler değişti"`
+2. `node scripts/surum.mjs <imza anahtarı> docs/guncelleme "Neler değişti"` (sitedeki sürüm yazısını ve Yenilikler bölümünü de yeniler; yeni marka eklendiyse `docs/index.html` içindeki marka listesine de yazılır)
 3. `docs/` klasörünü `main` dalına gönder. Kurulu uygulamalar yeni sürümü en geç 6 saat içinde veya bir sonraki açılışta görür.
 
 İmza anahtarı bu depoda yoktur ve hiçbir zaman konmamalıdır.
