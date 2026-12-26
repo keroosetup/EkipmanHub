@@ -1,0 +1,140 @@
+import { AudioLines, Gamepad2, Home as HomeIcon, Keyboard, LayoutGrid, EyeOff, ListVideo, Search, Mic, Monitor, Mouse, Plug, RefreshCw, RotateCcw, Settings, Stethoscope, X, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BRANDS } from "../core/catalog";
+import { JACK_ID } from "../core/enumeration";
+import { linkState, LINK_TEXT } from "../core/link-state";
+import { notPlugged } from "../core/known";
+import { VIA_SITE } from "../core/sites";
+import { allDevices, closeTab, deviceSite, connect, openDevice, setDemo, setPick, mainDevices, setColor, setHidden, setShowUnknown, useHub } from "../core/store";
+import type { Category, KeyboardState, MouseState, Peripheral, TransportKind } from "../core/types";
+import { CatalogPage } from "./CatalogPage";
+import { DeviceArt } from "./DeviceArt";
+import { inColor, matchProduct, shortTitle, swatch } from "../core/products";
+import { ShopImage } from "./ShopImage";
+import { GenericPage } from "./GenericPage";
+import { KeyboardPage } from "./KeyboardPage";
+import { MacroPage } from "./MacroPage";
+import { MicPanel } from "./MicPanel";
+import { MousePage } from "./MousePage";
+import { ProductPicker } from "./ProductPicker";
+import { SitePage, SiteReload } from "./SitePage";
+import { HeadsetPage } from "./HeadsetPage";
+import { TestsPage } from "./tests/TestsPage";
+
+const ICON: Record<Category, LucideIcon> = { mouse: Mouse, keyboard: Keyboard, audio: AudioLines, gamepad: Gamepad2, display: Monitor, accessory: Plug, mousepad: Plug, mic: Mic };
+const OPEN: Partial<Record<Category, string>> = { mouse: "Mouse ayarları", keyboard: "Klavye ayarları", audio: "Kulaklık ayarları", mic: "Mikrofon ayarları" };
+const LINK: Record<TransportKind, string> = { "usb-wired": "Kabloyla takılı", usb: "USB ile takılı", "dongle-24ghz": "2.4 GHz alıcı takılı", bluetooth: "Bluetooth ile bağlı", "virtual-mock": "Sanal cihaz" };
+const PAGES = [["tests", "Testler", Stethoscope], ["macros", "Makrolar", ListVideo], ["catalog", "Markalar", LayoutGrid]] as const;
+function useDevices() { const raw = useHub((s) => s.raw), audio = useHub((s) => s.audio), showDemo = useHub((s) => s.showDemo), custom = useHub((s) => s.custom); return allDevices({ raw, audio, showDemo, custom }); }
+const Demo = () => <span className="rounded bg-amber px-1.5 text-[12px] font-semibold text-capedge">Demo</span>;
+
+export function App() {
+  const view = useHub((s) => s.view), notice = useHub((s) => s.notice), wide = useHub((s) => !!s.site), known = useHub((s) => s.known), devices = useDevices();
+  const gone = view.page === "device" && !devices.some((d) => d.id === view.id) ? known.find((k) => k.key === view.id.split(":").slice(0, 2).map((h) => parseInt(h, 16)).join(":")) : undefined;
+  const device = view.page === "device" ? devices.find((d) => d.id === view.id) : undefined;
+  return (
+    <div className="grid h-full grid-rows-[auto_1fr]">
+      <TopBar devices={devices} />
+      <main className={wide ? "min-h-0 overflow-hidden px-4 py-4" : "overflow-y-auto px-8 py-8"}>
+        {view.page === "home" ? <Home devices={devices} /> : <div className={wide ? "flex h-full flex-col" : "mx-auto max-w-[1080px]"}>
+          {view.page === "tests" ? <TestsPage /> : view.page === "catalog" ? <CatalogPage /> : view.page === "macros" ? <MacroPage /> : device ? <DevicePage key={device.id} device={device} />
+            : <div className="rounded-lg bg-tray p-8"><h1 className="text-xl font-semibold">{notPlugged(gone?.category)}</h1><p className="mt-1 text-dim">Tekrar takınca bu sayfa kendiliğinden açılır.</p></div>}
+        </div>}
+      </main>
+      {notice && <div role="status" className={`fixed bottom-6 left-1/2 max-w-xl -translate-x-1/2 rounded-md bg-legend px-4 py-2.5 font-medium shadow-lg ${notice.tone === "bad" ? "text-[#9c2f25]" : "text-capedge"}`}>{notice.text}</div>}
+    </div>
+  );
+}
+function TopBar({ devices }: { devices: Peripheral[] }) {
+  const view = useHub((s) => s.view), tabs = useHub((s) => s.tabs), demo = useHub((s) => s.showDemo), unknown = useHub((s) => s.showUnknown), hidden = useHub((s) => s.hidden), menu = useHub((s) => s.menuOpen), setMenu = (menuOpen: boolean) => useHub.setState({ menuOpen }), box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!menu) return; const off = (e: Event) => { if (!(e instanceof KeyboardEvent) ? !box.current?.contains(e.target as Node) : e.key === "Escape") setMenu(false); }; window.addEventListener("pointerdown", off); window.addEventListener("keydown", off); return () => { window.removeEventListener("pointerdown", off); window.removeEventListener("keydown", off); }; }, [menu]);
+  const icon = (on: boolean) => `grid size-9 cursor-pointer place-items-center rounded-md ${on ? "bg-cap text-teal" : "text-dim hover:bg-cap/60 hover:text-legend"}`;
+  return (
+    <header className="flex h-14 min-w-0 items-center gap-3 bg-tray px-4">
+      <button type="button" className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-bold [font-stretch:118%] ${view.page === "home" ? "text-teal" : "hover:text-teal"}`} onClick={() => useHub.setState({ view: { page: "home" } })}><HomeIcon size={18} />EkipmanHub</button>
+      <nav aria-label="Açık cihazlar" className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+        {tabs.map((id) => devices.find((d) => d.id === id)).filter((d) => !!d).map((d) => { const on = view.page === "device" && view.id === d.id; return (
+          <span key={d.id} className={`flex shrink-0 items-center rounded-md ${on ? "bg-cap" : "bg-desk"}`}><button type="button" className="max-w-52 cursor-pointer truncate py-1.5 pl-3" aria-current={on ? "page" : undefined} onClick={() => openDevice(d.id)}>{d.name}</button><button type="button" className="cursor-pointer p-2 text-dim hover:text-legend" aria-label={`${d.name} sekmesini kapat`} onClick={() => closeTab(d.id)}><X size={14} /></button></span>); })}
+      </nav>
+      <UpdateButton />
+      <div className="flex shrink-0 gap-1">{PAGES.map(([page, text, I]) => <button key={page} type="button" title={text} aria-label={text} className={icon(view.page === page)} onClick={() => useHub.setState({ view: { page } })}><I size={19} /></button>)}
+        <div ref={box} className="relative"><button type="button" title="Program ayarları" aria-label="Program ayarları" aria-expanded={menu} className={icon(menu)} onClick={() => setMenu(!menu)}><Settings size={19} /></button>
+          {menu && <div className="absolute right-0 top-11 z-20 w-72 rounded-md border border-line bg-tray p-4 shadow-xl"><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 accent-teal" checked={demo} onChange={(e) => setDemo(e.target.checked)} /><span>Demo cihazları göster<span className="block text-[13px] text-dim">Yalnızca takılı mouse veya klavye yokken görünürler.</span></span></label><label className="mt-3 flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 accent-teal" checked={unknown} onChange={(e) => setShowUnknown(e.target.checked)} /><span>Tanınmayan klavye ve mouse'u göster<span className="block text-[13px] text-dim">Taktığın cihaz ana sayfada çıkmıyorsa aç.</span></span></label>{hidden.length > 0 && <button type="button" className="cap mt-3" onClick={() => setHidden([])}>Gizlenenleri geri getir</button>}<UpdateInfo /></div>}
+        </div></div>
+    </header>
+  );
+}
+/** Yalnızca yapılacak bir şey varken görünür. */
+function UpdateButton() {
+  const u = useHub((s) => s.update), [busy, setBusy] = useState(false);
+  if (u.state !== "ready" && u.state !== "setup") return null;
+  return <button type="button" className="cap cap-main shrink-0" disabled={busy} title={u.notes?.join("\n")} onClick={() => { setBusy(true); void window.uph?.updateApply().finally(() => setBusy(false)); }}>{u.state === "ready" ? `${u.version} hazır, yeniden başlat` : `${u.version} sürümünü indir ve kur`}</button>;
+}
+function UpdateInfo() {
+  const u = useHub((s) => s.update), version = useHub((s) => s.version), wait = u.state === "checking" || u.state === "loading";
+  const text = { idle: "", checking: "Bakılıyor…", latest: "En güncel sürümü kullanıyorsun.", loading: `${u.version} indiriliyor, %${u.percent ?? 0}`, ready: `${u.version} indi. Yeniden başlatınca açılır.`, setup: `${u.version} çıktı. Bu sürüm yeniden kurulum istiyor.`, error: "Güncelleme bilgisine ulaşılamadı. İnternetini denetleyip yeniden dene." }[u.state];
+  return <div className="mt-4 border-t border-line pt-3"><p>Sürüm {version}</p>{text && <p role="status" className="text-[13px] text-dim">{text}</p>}{(u.state === "ready" || u.state === "setup") && !!u.notes?.length && <ul className="mt-1 list-disc pl-4 text-[13px] text-dim">{u.notes.map((n) => <li key={n}>{n}</li>)}</ul>}<button type="button" className="cap mt-3" disabled={wait} onClick={() => void window.uph?.updateCheck()}>Güncelleme denetle</button></div>;
+}
+function Home({ devices }: { devices: Peripheral[] }) {
+  const error = useHub((s) => s.scanError), scanned = useHub((s) => s.scanned), sessions = useHub((s) => s.sessions), showUnknown = useHub((s) => s.showUnknown), picks = useHub((s) => s.picks), custom = useHub((s) => s.custom), hidden = useHub((s) => s.hidden);
+  const main = mainDevices(devices.filter((d) => !d.demo && !hidden.includes(d.id)), { sessions, showUnknown, picks, custom });
+  const rank = (d: Peripheral) => ["keyboard", "mouse", "audio", "mic"].indexOf(d.category);
+  const gear = main.some((d) => d.category !== "audio" && d.category !== "mic"), cards = (gear ? main : [...main, ...devices.filter((d) => d.demo)]).sort((a, b) => rank(a) - rank(b));
+  return (
+    <div className="mx-auto flex min-h-full max-w-[1240px] flex-col justify-center">
+      <div className="mb-7 text-center"><h1 className="text-2xl font-semibold">{main.length ? "Hangi cihazı ayarlamak istiyorsun?" : scanned ? "Bir cihaz tak" : "Cihazlar aranıyor…"}</h1>
+        {!gear && scanned && <p className="mt-1 text-dim">Mouse veya klavyeni taktığında burada kendiliğinden görünür.{cards.some((d) => d.demo) && " Şimdilik demo cihazlarla gezebilirsin."}</p>}
+        {error && <p className="mt-2 text-red">Cihaz taraması çalışmadı: {error}</p>}</div>
+      <ul className="flex flex-wrap justify-center gap-6">{cards.map((d) => <Card key={d.id} device={d} wide={cards.length === 1} compact={cards.length > 2} />)}</ul>
+    </div>
+  );
+}
+function Card({ device, wide, compact }: { device: Peripheral; wide: boolean; compact: boolean }) {
+  const key = `${device.vendorId}:${device.productId}`;
+  const brand = BRANDS.find((b) => b.id === device.brandId)?.name, session = useHub((s) => s.sessions[device.id]), products = useHub((s) => s.products);
+  const pick = useHub((s) => s.picks[key]), [choose, setChoose] = useState(false);
+  const st = session?.status, name = pick ? shortTitle(pick) : st?.name && !device.demo ? st.name : device.name;
+  const color = useHub((s) => s.colors[key]);
+  const base = useMemo(() => (pick ?? matchProduct(products, { name: device.demo && device.category === "mouse" ? "WLMouse Beast X" : name, brand: brand ?? null, category: device.category })), [products, name, brand, pick, device]);
+  const product = base && inColor(base, color), shade = base?.colors?.find((c) => c.image === product?.image)?.name;
+  const small = "grid size-9 cursor-pointer place-items-center rounded-md bg-desk/80 text-dim hover:text-legend";
+  return (
+    <li className={`group relative flex flex-col overflow-hidden rounded-xl border border-line bg-tray hover:border-teal ${wide ? "w-[760px] max-w-full" : "w-[calc(50%-12px)] min-w-[400px] max-w-[600px]"}`}>
+      <button type="button" className="flex flex-1 cursor-pointer flex-col text-left" onClick={() => openDevice(device.id)}>
+        <span className={`block w-full bg-capedge/50 ${device.category === "keyboard" ? (product ? "p-2" : "p-8") : compact ? "p-4" : "px-8 py-6"} overflow-hidden ${wide ? "h-72" : compact ? "h-44" : "h-60"}`}>{product ? <ShopImage product={product} width={1400} className="h-full w-full object-contain" fallback={<DeviceArt device={device} />} /> : <DeviceArt device={device} />}</span>
+        <span className="flex w-full flex-1 items-center gap-4 border-t border-line p-5"><span className="min-w-0 flex-1"><b className="flex items-center gap-2 text-xl font-semibold"><span className="truncate">{name}</span>{device.demo && <Demo />}</b><span className="block text-dim">{device.demo ? "Sanal cihaz, gerçek donanımı değiştirmez" : `${brand ? `${brand}, ` : ""}${device.id === JACK_ID ? (pick ? "3,5 mm girişte" : "Modelini seçince fotoğrafı gelir") : LINK[device.transport]}${st?.batteryPercent != null ? `, pil %${st.batteryPercent}` : session?.error ? ", yanıt vermiyor (uykuda olabilir)" : ""}`}</span></span>
+          <span className="cap cap-main shrink-0">{OPEN[device.category]}</span></span>
+      </button>
+      {base?.colors && <div role="group" aria-label={`${name} rengi`} className="flex flex-wrap items-center gap-2.5 px-5 pb-4">{base.colors.map((c) => { const s = swatch(c.name), on = shade === c.name; return <button key={c.name} type="button" title={c.name} aria-label={c.name} aria-pressed={on} onClick={() => setColor(key, c.name)} className={`size-8 shrink-0 cursor-pointer overflow-hidden rounded-full border border-line p-0 ${on ? "outline-2 outline-offset-2 outline-teal" : ""}`} style={s ? { background: s } : undefined}>{!s && <ShopImage product={{ ...base, image: c.image }} width={360} className="h-full w-full object-cover" fallback={<span />} />}</button>; })}<span className="ml-1 text-dim">{shade}</span></div>}
+      <span className={`absolute right-3 top-3 flex gap-2 ${product ? "opacity-0 group-hover:opacity-100 focus-within:opacity-100" : ""}`}>
+        {(device.category === "audio" || device.category === "mic") && <button type="button" className={small} title="Bu kartı gizle" aria-label={`${device.name} kartını gizle`} onClick={() => setHidden([...useHub.getState().hidden, device.id])}><EyeOff size={17} /></button>}
+        {products.length > 0 && <button type="button" className={small} title="Takılan cihazlar" aria-label={`${device.name} için takılan cihazlar listesi`} onClick={() => setChoose(true)}><Search size={17} /></button>}
+        {pick && <button type="button" className={small} title="Seçimi kaldır" aria-label={`${device.name} için seçimi kaldır`} onClick={() => setPick(key, null)}><RotateCcw size={17} /></button>}</span>
+      {choose && <ProductPicker device={device} close={() => setChoose(false)} pick={(p) => { setPick(key, p); setChoose(false); }} />}
+    </li>
+  );
+}
+function DevicePage({ device }: { device: Peripheral }) {
+  const x = useHub((s) => s.sessions[device.id]), st = x?.status as MouseState | KeyboardState | null | undefined, pick = useHub((s) => s.picks[`${device.vendorId}:${device.productId}`]);
+  const site = deviceSite(device, pick) ?? (device.category === "keyboard" && !device.demo && device.interfaces.some((i) => i.usagePage === 0xff60 && i.usage === 0x61) ? VIA_SITE : null), [web, setWeb] = useState(!!site?.first && !site.download);
+  const link = linkState({ present: true, transport: device.transport, online: st?.online ?? null, connection: st?.connection });
+  const name = pick ? shortTitle(pick) : st?.name && !device.demo ? st.name : device.name;
+  // Uygulamanın kendi sürücüsü bu modele bağlanamazsa üreticinin sayfası kendiliğinden açılır.
+  const asked = useRef(false), stuck = !!site && !site.download && !!x && !x.loading && !x.client;
+  useEffect(() => { if (stuck && !asked.current) { asked.current = true; setWeb(true); } }, [stuck]);
+  if (site && web) return <>
+    <header className="mb-3 flex items-center gap-3"><h1 className="flex-1 truncate text-xl font-semibold">{name}</h1>{!site.first && <button type="button" className="cap" onClick={() => { asked.current = true; setWeb(false); }}>Uygulamanın kendi sayfası</button>}<SiteReload /></header>
+    <SitePage site={site} device={device} /></>;
+  if (device.category === "audio") return <><div className="flex items-start gap-4"><h1 className="flex-1 text-2xl font-semibold">{name}</h1>{site && <button type="button" className="cap" onClick={() => setWeb(true)}>{site.name} sayfasını aç</button>}</div><p className="mt-1 mb-5 text-dim">{device.id === JACK_ID ? "3,5 mm girişte" : "USB ile takılı"}</p><HeadsetPage device={device} /></>;
+  if (device.category === "mic") return <><h1 className="text-2xl font-semibold">{name}</h1><p className="mt-1 mb-5 text-dim">{device.vendorId ? "USB ile takılı" : "Bilgisayarın kendi girişi"}</p><MicPanel label={device.audioMatch ?? device.name} /></>;
+  return (
+    <>
+      <header className="mb-6 flex items-start gap-4"><div className="flex-1"><h1 className="flex items-center gap-3 text-2xl font-semibold">{name}{device.demo && <Demo />}</h1><p className="mt-1 text-dim">{LINK_TEXT[link]}{st?.batteryPercent != null && `, pil %${st.batteryPercent}`}</p></div>
+        {site && <button type="button" className="cap" onClick={() => (site.download ? void window.uph?.siteDownload(site.key) : setWeb(true))}>{site.download ? `${site.name} indirme sayfası` : `${site.name} sayfasını aç`}</button>}
+        {!device.demo && <button type="button" className="cap flex items-center gap-2" onClick={() => void connect(device.id, true)}><RefreshCw size={15} />Yeniden oku</button>}</header>
+      {device.demo && <p className="mb-5 text-amber">Bu sanal bir cihaz. Buradaki değişiklikler gerçek donanımına yazılmaz.</p>}
+      {!x || x.loading ? <p className="text-dim">Cihaz okunuyor…</p> : x.error ? <div><p className="text-red">{x.error}</p><p className="mt-1 mb-5 text-dim">Mouse kablosuzsa hareket ettirip uyandır. Üreticinin programı veya web sayfası açıksa kapat, sonra "Yeniden oku"ya bas.</p><GenericPage device={device} reason={x.error} /></div>
+        : x.kind === "mouse" ? <MousePage device={device} session={x} /> : x.kind === "keyboard" ? <KeyboardPage device={device} session={x} /> : <GenericPage device={device} />}
+    </>
+  );
+}

@@ -1,0 +1,44 @@
+import type { Category } from "./types";
+/** Mağaza listesindeki bir ürün. Görselin kendisi değil adresi tutulur. */
+export interface Product { title: string; vendor: string; type: string; image: string; handle: string; /** İlk fotoğraf temizlenemezse denenecek yedekler. */ more?: string[]; colors?: { name: string; image: string }[] }
+
+const GENERIC = /^(wireless|kablosuz|mouse|keyboard|klavye|klavyesi|gaming|dongle|receiver|usb|device|dragonfly|blazing|sky|aluminyum|alüminyum|magnezyum|karbon|fiber|series|serisi|mekanik|kulaklık|kulaklik|iem|fgg|esports|headset|headsets|headphone|headphones|earphone|earphones|in|ear|monitor|monitors|black|white|audio|usb|c|ampligame|wired|rgb|pc|official)$/;
+export function coreTokens(name: string, brand: string): string[] {
+  const words = (t: string) => t.toLocaleLowerCase("en").replace(/\([^)]*\)/g, " ").replace(/\b(1|2|4|8)k\b|\b2\.4 ?g(hz)?\b/g, " ").replace(/([a-z])(\d)/g, "$1 $2").replace(/(\d)([a-z])/g, "$1 $2").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const own = new Set([...words(brand), "madlions"]);
+  return [...new Set(words(name).filter((w) => !own.has(w) && !GENERIC.test(w)))];
+}
+export const TYPE: Partial<Record<Category, RegExp>> = { mouse: /^(mouse|mice)$/i, keyboard: /^keyboard$/i, audio: /headphone|headset|earphone|earbud|in-ear|\biem\b|kulakl/i, gamepad: /controller|gamepad|kontrol/i };
+const flat = (s: string) => s.toLocaleLowerCase("en").replace(/[^\p{L}\p{N}]/gu, "");
+export const sameBrand = (p: Product, brand: string): boolean => { const b = flat(brand), v = flat(p.vendor); return v === b || v === `${b}esports` || flat(p.title).startsWith(b) || (b === "fggmadlions" && v === "fgg"); };
+
+const SWATCH: [RegExp, string][] = [[/beyaz|white|kar\b|snow/i, "#f4f4f2"], [/siyah|black|stealth|shadow|obsidian/i, "#17181b"], [/gümüş|silver/i, "#b9bec6"], [/gri|gr[ae]y|titanyum|titanium|gunmetal/i, "#7d838c"], [/lacivert|navy/i, "#1f3564"], [/mavi|blue|cyan|aqua/i, "#3b82d9"], [/turkuaz|mint|teal/i, "#4cc4b0"], [/yeşil|green|lime/i, "#4c9f57"], [/pembe|pink|sakura/i, "#f09bbd"], [/mor\b|purple|violet|lila/i, "#8a5cc9"], [/kırmızı|\bred\b|crimson/i, "#cf3b3b"], [/turuncu|orange/i, "#e98a35"], [/sarı|yellow/i, "#ecc93c"], [/altın|gold/i, "#cfa84e"], [/kahve|brown/i, "#7a5236"], [/krem|bej|cream|beige/i, "#e8dcc2"]];
+/** Renk adından düğme rengi; bilinmeyen adda null döner ve küçük fotoğraf gösterilir. */
+export const swatch = (name: string): string | null => SWATCH.find(([r]) => r.test(name))?.[1] ?? null;
+export const inColor = (p: Product, color: string | undefined): Product => { const c = p.colors?.find((x) => x.name === color); return c ? { ...p, image: c.image } : p; };
+export const shortTitle = (p: Product): string => p.title.replace(/\s*\([^)]*\)/g, "").replace(/\s+(Wireless Mouse|Alüminyum Klavye|Mekanik Klavye|Klavye|Mouse|IEM Kulaklık|Kulaklık)$/i, "").trim();
+
+/**
+ * Takılı modelin ürününü bulur. Yanlış model göstermektense hiç göstermez:
+ * iki addan biri diğerini kapsamalı (R1 Pro Max ⊃ "Dragonfly R1" gibi) ve ilk model kelimesi aynı olmalı.
+ */
+export function matchProduct(list: readonly Product[], device: { name: string; brand: string | null; category: Category }): Product | null {
+  const type = TYPE[device.category], brand = device.brand;
+  if (!type || !brand) return null;
+  const model = coreTokens(device.name, brand);
+  if (!model.length) return null;
+  let best: { p: Product; cost: number } | null = null;
+  for (const p of list) {
+    if (!p.image || /evo ?x/i.test(p.title) || !type.test(p.type) || !sameBrand(p, brand)) continue;
+    const t = coreTokens(p.title, brand);
+    if (t[0] !== model[0]) continue;
+    const missing = model.filter((x) => !t.includes(x)).length, extra = t.filter((x) => !model.includes(x)).length;
+    if (missing && extra) continue;
+    // Yalnızca tek harf ortaksa ("R" gibi) yetmez: model numarası da tutmalı.
+    if (missing && t.length < 2) continue;
+    const cost = missing * 3 + extra;
+    // Cihaz kendini kısa adla tanıtınca ("Beast G") boylardan Max olanı öne alınır; kullanıcı kartta değiştirebilir.
+    if (!best || cost < best.cost || (cost === best.cost && t.includes("max") && !model.includes("max") && !coreTokens(best.p.title, brand).includes("max"))) best = { p, cost };
+  }
+  return best?.p ?? null;
+}

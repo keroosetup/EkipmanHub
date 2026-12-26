@@ -1,0 +1,113 @@
+import { create } from "zustand";
+import { MODES, plainLabel, savedEq, saveEq, savedGate, saveGate } from "./audio";
+import { BANDS, preamp } from "./eq";
+import { JACK_ID } from "./enumeration";
+import type { Peripheral } from "./types";
+
+/** Ses modları ve mikrofon susturma, uygulamanın içinde çalışır; başka program gerekmez. */
+export const useSound = create<{ on: string | null; busy: boolean; problem: string | null; gate: string | null; gateBusy: boolean; talking: boolean }>(() => ({ on: null, busy: false, problem: null, gate: null, gateBusy: false, talking: true }));
+const set = useSound.setState, get = useSound.getState;
+const flat = (g: readonly number[] | undefined) => !g || g.every((x) => x === 0);
+const real = (d: MediaDeviceInfo) => d.deviceId !== "default" && d.deviceId !== "communications";
+const USB = /\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i;
+/** Cihazın Windows'taki hoparlör veya mikrofon ucu. */
+export function endpointOf(device: Pick<Peripheral, "id" | "vendorId" | "productId">, kind: "audioinput" | "audiooutput", list: readonly MediaDeviceInfo[]): MediaDeviceInfo | undefined {
+  const id = `(${device.vendorId.toString(16).padStart(4, "0")}:${device.productId.toString(16).padStart(4, "0")})`;
+  const jack = (d: MediaDeviceInfo) => !USB.test(d.label) && /realtek|high definition/i.test(d.label);
+  return list.find((d) => d.kind === kind && real(d) && (device.id === JACK_ID ? jack(d) : d.label.toLowerCase().includes(id)));
+}
+
+/* ---- Ses modu: Windows'un sesi → ekolayzer → kulaklık ---- */
+let ctx: AudioContext | null = null, stream: MediaStream | null = null, pre: GainNode | null = null, bands: BiquadFilterNode[] = [], sink = "", want: number[] = [], paused = false;
+export function chain(c: BaseAudioContext, gains: readonly number[]): { pre: GainNode; bands: BiquadFilterNode[]; out: AudioNode } {
+  const p = c.createGain(); p.gain.value = 10 ** (preamp(gains) / 20); let out: AudioNode = p;
+  const list = BANDS.map((f, i) => { const b = c.createBiquadFilter(); b.type = "peaking"; b.frequency.value = f; b.Q.value = 1.41; b.gain.value = gains[i] ?? 0; out = out.connect(b); return b; });
+  return { pre: p, bands: list, out };
+}
+function drop() { stream?.getTracks().forEach((t) => t.stop()); stream = null; void ctx?.close().catch(() => undefined); ctx = null; pre = null; bands = []; }
+/** Ana süreç, ses yolu hazır olunca bunu çağırır. */
+async function capture(): Promise<boolean> {
+  drop();
+  try {
+    const s = stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 1 }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    for (const t of s.getVideoTracks()) { t.stop(); s.removeTrack(t); }
+    if (!s.getAudioTracks().length) { drop(); return false; }
+    const c = ctx = new AudioContext({ latencyHint: "interactive" }) as AudioContext & { setSinkId(id: string): Promise<void> }, e = chain(c, want); pre = e.pre; bands = e.bands;
+    // Kulaklık açılamazsa ses başka bir çıkışa kaymasın: mod kapanır, Windows eski haline döner.
+    await c.setSinkId(sink); c.addEventListener("error", () => { if (ctx === c) void halt(true, "Kulaklığa ses verilemedi, ses modu kapandı. Modu yeniden seç."); });
+    c.createMediaStreamSource(s).connect(e.pre); e.out.connect(c.destination); await c.resume();
+    s.getAudioTracks()[0]!.onended = () => { if (stream === s) void halt(true, "Windows ses akışını kesti. Modu yeniden seç."); };
+    return true;
+  } catch { drop(); return false; }
+}
+async function halt(restore: boolean, problem: string | null = null) { drop(); if (problem) paused = true; set({ on: null, problem }); await window.uph?.soundStop(restore); }
+
+let line: Promise<unknown> = Promise.resolve();
+const serial = <T,>(job: () => Promise<T>): Promise<T> => { const n = line.then(job, job); line = n.catch(() => undefined); return n; };
+async function begin(device: Pick<Peripheral, "id" | "vendorId" | "productId">, gains: number[]): Promise<string | null> {
+  const out = endpointOf(device, "audiooutput", await navigator.mediaDevices.enumerateDevices()); if (!out) return "Bu kulaklık şu an takılı değil.";
+  if (get().on) await halt(true);
+  want = gains; sink = out.deviceId; set({ busy: true, problem: null });
+  const problem = window.uph ? await window.uph.soundStart(plainLabel(out.label)).catch(() => "Ses modu başlatılamadı.") : "Ses modları yalnızca masaüstü programında çalışır.";
+  set({ busy: false, on: problem ? null : device.id, problem }); if (problem) { drop(); paused = true; }
+  return problem;
+}
+/** Bütün Windows seslerine uygulanır. Hepsi sıfırsa mod kapanır ve ses doğrudan kulaklığa döner. */
+export const setGains = (device: Peripheral, gains: number[]): Promise<string | null> => serial(async () => {
+  paused = false;
+  if (flat(gains)) { saveEq(device.id, gains); if (get().on === device.id) await halt(true); set({ problem: null }); return null; }
+  if (get().on === device.id && ctx && pre) { want = gains; const t = ctx.currentTime; pre.gain.setTargetAtTime(10 ** (preamp(gains) / 20), t, 0.03); bands.forEach((b, i) => b.gain.setTargetAtTime(gains[i] ?? 0, t, 0.03)); saveEq(device.id, gains); return null; }
+  const problem = await begin(device, gains); if (!problem) saveEq(device.id, gains); return problem;
+});
+export const modeOf = (gains: readonly number[]) => MODES.find((m) => m.gains.every((g, i) => g === gains[i]))?.id;
+
+/* ---- Mikrofon: konuşma yokken kısılır ---- */
+export const FRAME = 480, CUT = 24;
+/** Konuşma olasılığından mikrofonun açık kalıp kalmayacağına karar verir. Her çağrı 10 ms ses içindir. */
+export class TalkGate {
+  open = true; private hits = 0; private quiet = 0; private wait = 0;
+  /** true: durum değişti. */
+  feed(speech: number): boolean {
+    if (this.wait > 0) { this.wait--; return false; }
+    if (speech > 0.6) { this.hits++; this.quiet = 0; } else { this.hits = 0; this.quiet++; }
+    if (!this.open && this.hits >= 2) { this.open = true; return true; }
+    // Cümle aralarında kapanmasın; kısma anındaki ses sıçraması konuşma sanılmasın.
+    if (this.open && this.quiet >= 70) { this.open = false; this.hits = 0; this.wait = 12; return true; }
+    return false;
+  }
+}
+let closeGate: (() => void) | null = null;
+async function gateOff() { closeGate?.(); closeGate = null; set({ gate: null, talking: true }); await window.uph?.gate(null); }
+async function gateOn(name: string): Promise<string | null> {
+  if (get().gate) await gateOff(); set({ gateBusy: true });
+  let input: MediaStream | null = null, c: AudioContext | null = null;
+  try {
+    const id = (await navigator.mediaDevices.enumerateDevices()).find((d) => d.kind === "audioinput" && real(d) && plainLabel(d.label) === name)?.deviceId; if (!id) return "Bu mikrofon şu an takılı değil.";
+    const make = (await import("../vendor/rnnoise.js")).default, rn = await make().ready, st = rn._rnnoise_create(), at = rn._malloc(FRAME * 4);
+    input = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: id }, noiseSuppression: false, echoCancellation: false, autoGainControl: false } });
+    if (!(await window.uph?.gate(name))) { input.getTracks().forEach((t) => t.stop()); return "Windows bu mikrofonun düzeyini değiştirmeye izin vermedi."; }
+    c = new AudioContext({ sampleRate: 48000, sinkId: { type: "none" } } as unknown as AudioContextOptions); const node = c.createScriptProcessor(512, 1, 1), g = new TalkGate(), keep = new Float32Array(FRAME); let n = 0, boost = 1, dead = false;
+    node.onaudioprocess = (e) => { if (dead) return; for (const v of e.inputBuffer.getChannelData(0)) { keep[n++] = v * 32768 * boost; if (n < FRAME) continue; n = 0; rn.HEAPF32.set(keep, at >> 2);
+      if (g.feed(rn._rnnoise_process_frame(st, at, at))) { const open = g.open; set({ talking: open }); if (open) boost = 1; void window.uph?.cut(open ? 0 : CUT).then((db) => { if (!g.open) boost = 10 ** ((db ?? 0) / 20); }); } } };
+    c.createMediaStreamSource(input).connect(node); node.connect(c.destination); await c.resume();
+    const s = input, k = c; closeGate = () => { dead = true; s.getTracks().forEach((t) => t.stop()); void k.close(); rn._rnnoise_destroy(st); }; set({ gate: name, talking: true }); return null;
+  } catch (e) { input?.getTracks().forEach((t) => t.stop()); void c?.close(); await window.uph?.gate(null); return e instanceof Error && e.name === "NotAllowedError" ? "Windows mikrofon izni vermiyor. Ayarlar, Gizlilik, Mikrofon bölümünden masaüstü uygulamalarına izin ver." : "Gürültü engelleme başlatılamadı."; } finally { set({ gateBusy: false }); }
+}
+export const setGate = (name: string, on: boolean): Promise<string | null> => serial(async () => { if (!on) { saveGate(null); await gateOff(); return null; } const p = await gateOn(name); if (!p) saveGate(name); return p; });
+
+/* ---- Açılışta ve tak-çıkarda kayıtlı ayarı sürdürür ---- */
+export function ensureAudio(devices: readonly Peripheral[], list: readonly MediaDeviceInfo[]) {
+  void serial(async () => {
+    const heads = devices.filter((d) => d.category === "audio"), on = get().on;
+    if (on && !heads.some((d) => d.id === on)) { await halt(true); paused = false; }
+    if (!heads.length) paused = false;
+    const next = heads.find((d) => !flat(savedEq()[d.id]?.gains));
+    if (!get().on && next && !paused) await begin(next, savedEq()[next.id]!.gains);
+    const mic = savedGate(), there = !!mic && list.some((d) => d.kind === "audioinput" && real(d) && plainLabel(d.label) === mic);
+    if (get().gate && !there) await gateOff(); else if (mic && there && get().gate !== mic) await gateOn(mic);
+  });
+}
+export function startEngine() {
+  (window as unknown as { kokpitSes: () => Promise<boolean> }).kokpitSes = capture;
+  window.uph?.onSoundEnd(() => void serial(() => halt(false, "Windows'ta başka bir ses çıkışı seçildiği için ses modu durdu. Yeniden açmak için modu seç.")));
+}

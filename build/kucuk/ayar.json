@@ -1,0 +1,50 @@
+{
+ "appId": "com.kokpit.app",
+ "productName": "EkipmanHub",
+ "npmRebuild": false,
+ "electronLanguages": [
+  "tr",
+  "en-US"
+ ],
+ "files": [
+  "dist",
+  "dist-electron",
+  "LICENSE",
+  "src/vendor/rnnoise.LICENSE",
+  "build/icon.png",
+  "package.json",
+  "!node_modules/node-hid/prebuilds/*",
+  "node_modules/node-hid/prebuilds/HID-win32-x64/**",
+  "!node_modules/node-hid/{hidapi,src}/**"
+ ],
+ "directories": {
+  "output": "release/kucuk-cikti"
+ },
+ "win": {
+  "icon": "build/icon.ico",
+  "target": "nsis"
+ },
+ "nsis": {
+  "oneClick": false,
+  "perMachine": false,
+  "allowToChangeInstallationDirectory": true,
+  "createDesktopShortcut": "always",
+  "createStartMenuShortcut": true,
+  "shortcutName": "EkipmanHub",
+  "installerIcon": "build/icon.ico",
+  "uninstallerIcon": "build/icon.ico",
+  "installerSidebar": "build/sidebar.bmp",
+  "uninstallerSidebar": "build/sidebar.bmp",
+  "installerHeader": "build/header.bmp",
+  "installerLanguages": [
+   "tr_TR"
+  ],
+  "language": "1055",
+  "include": "build/kucuk/kucuk.nsh",
+  "runAfterFinish": true,
+  "uninstallDisplayName": "EkipmanHub",
+  "artifactName": "EkipmanHub Mini Kurulum.exe",
+  "differentialPackage": false
+ },
+ "publish": null
+}

@@ -1,0 +1,342 @@
+import { create } from "zustand";
+import { DEMO_KEYBOARD, DEMO_MOUSE } from "../adapters/demo";
+import { resolveDriver } from "../adapters/registry";
+import { remember, type KnownDevice } from "./known";
+import { siteFor, type Site } from "./sites";
+import { audioDevices, groupDevices, micDevices } from "./enumeration";
+import type { UpdateState } from "./release";
+import { ensureAudio, startEngine } from "./engine";
+import { keyId } from "./keys";
+import { parseProfile, profileFits, type Profile } from "./profiles";
+import { BRANDS } from "./catalog";
+import { sameBrand, shortTitle, type Product } from "./products";
+import { KEYBOARD_SETTINGS, MOUSE_SETTINGS, same, type Setting } from "./settings";
+import type { Category, KeyboardClient, KeyboardState, KeySetting, Macro, MouseClient, MouseState, Peripheral, RawHid, RapidTrigger } from "./types";
+
+declare global {
+  interface Window { uph?: { listHid(): Promise<{ devices: RawHid[]; error: string | null }>; onHidChanged(fn: (l: RawHid[]) => void): void; mic(name: string, change?: { volume?: number; muted?: boolean }): Promise<{ volume: number; muted: boolean } | null>; soundStart(headset: string): Promise<string | null>; soundStop(restore: boolean): Promise<void>; onSoundEnd(fn: () => void): void; gate(name: string | null): Promise<boolean>; cut(db: number): Promise<number | null>; login(on?: boolean): Promise<boolean>; saveFile(name: string, text: string): Promise<string | null>; openFile(): Promise<string | null>; products(): Promise<Product[]>; productImage(url: string, width: number): Promise<string | null>; updateInfo(): Promise<{ version: string; now: UpdateState }>; updateCheck(): Promise<UpdateState>; updateApply(): Promise<void>; onUpdate(fn: (s: UpdateState) => void): void; ready(): void; onProducts(fn: (l: Product[]) => void): void; cutLoad(): Promise<Record<string, string>>; cutSave(key: string, data?: string): Promise<void>; siteDownload(key: string): Promise<void>; siteOpen(key: string, d: { vendorId: number; productId: number }): Promise<boolean>; sitePlace(box: { x: number; y: number; width: number; height: number; shown: boolean }): void; siteReload(): void; siteClose(): void; onSite(fn: (s: { key: string; state: "loading" | "ready" | "error" | "no-device" }) => void): () => void } }
+}
+
+export type Outcome = { state: "busy" } | { state: "verified" } | { state: "mismatch"; got: string } | { state: "error"; message: string };
+export interface LiveSession {
+  kind: "mouse" | "keyboard" | "none";
+  client: MouseClient | KeyboardClient | null;
+  status: MouseState | KeyboardState | null;
+  keys: Record<string, KeySetting>;
+  loading: boolean; error: string | null;
+  outcomes: Record<string, Outcome>;
+  /** Bağlandığı andaki ayarlar; "ilk haline döndür" bunu kullanır. */
+  original: Profile | null;
+}
+export interface CustomDevice { vendorId: number; productId: number; name: string; brandId: string | null; category: Category }
+export type View = { page: "device"; id: string } | { page: "tests" } | { page: "catalog" } | { page: "macros" } | { page: "home" };
+
+const load = <T,>(key: string, fallback: T): T => { try { return JSON.parse(localStorage.getItem(key) ?? "") as T; } catch { return fallback; } };
+const save = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* depolama yok */ } };
+
+interface State {
+  raw: RawHid[]; audio: Peripheral[]; showDemo: boolean; custom: CustomDevice[]; scanError: string | null; scanned: boolean;
+  products: Product[]; picks: Record<string, Product>; colors: Record<string, string>; hidden: string[]; showUnknown: boolean;
+  /** Bu bilgisayara bugüne kadar takılan klavye, mouse ve kulaklıklar. */
+  known: readonly KnownDevice[];
+  /** Üretici sayfası açıkken cihaz ona bırakılır; menuOpen: üst menü sayfanın altında kalmasın. */
+  site: string | null; menuOpen: boolean;
+  /** Uygulamanın sürümü ve güncelleme durumu. */
+  version: string; update: UpdateState;
+  tabs: string[]; photos: Record<string, string>;
+  view: View; sessions: Record<string, LiveSession>; profiles: Profile[]; macros: Macro[]; notice: { text: string; tone: "ok" | "bad" } | null;
+}
+export const useHub = create<State>(() => ({
+  raw: [], audio: [], showDemo: load("uph.demo", true), custom: load("uph.custom", []), scanError: null, scanned: false,
+  products: [], picks: load("uph.picks", {}), colors: load("uph.colors", {}), hidden: load("uph.hidden", []), showUnknown: load("uph.unknown", false),
+  known: load("uph.known", []), site: null, menuOpen: false, version: "", update: { state: "idle" },
+  tabs: [], photos: load("uph.photos", {}),
+  view: { page: "home" }, sessions: {}, profiles: load("uph.profiles", []), macros: load("uph.macros", []), notice: null,
+}));
+const { setState: set, getState: get } = useHub;
+
+export function allDevices(s: Pick<State, "raw" | "audio" | "showDemo" | "custom">): Peripheral[] {
+  const hid = groupDevices(s.raw);
+  // Aynı USB ses aygıtı hem HID hem ses listesinde olabilir; tek kayıt göster.
+  for (const a of s.audio) {
+    const twin = hid.find((h) => h.vendorId === a.vendorId && h.productId === a.productId);
+    if (twin && a.category === "mic") hid.splice(hid.indexOf(twin), 1);
+    if (twin && a.category !== "mic") Object.assign(twin, { category: "audio", audioMatch: a.audioMatch }); else hid.push(a);
+  }
+  for (const d of hid) {
+    const c = s.custom.find((x) => x.vendorId === d.vendorId && x.productId === d.productId);
+    if (c) Object.assign(d, { name: c.name, brandId: c.brandId, category: c.category });
+  }
+  return s.showDemo ? [...hid, DEMO_MOUSE, DEMO_KEYBOARD] : hid;
+}
+
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+export function notify(text: string, tone: "ok" | "bad" = "ok") {
+  clearTimeout(noticeTimer);
+  set({ notice: { text, tone } });
+  noticeTimer = setTimeout(() => set({ notice: null }), 5000);
+}
+const patch = (id: string, change: Partial<LiveSession>) => set((s) => (s.sessions[id] ? { sessions: { ...s.sessions, [id]: { ...s.sessions[id]!, ...change } } } : s));
+const outcome = (id: string, key: string, o: Outcome) => { const x = get().sessions[id]; if (x) patch(id, { outcomes: { ...x.outcomes, [key]: o } }); };
+
+/** Cihaza giden işlemler sırayla çalışır: yarım kalmış iki yazma üst üste binmez. */
+const queues = new Map<string, Promise<unknown>>();
+function serial<T>(id: string, job: () => Promise<T>): Promise<T> {
+  const next = (queues.get(id) ?? Promise.resolve()).then(job, job);
+  queues.set(id, next.catch(() => undefined));
+  return next;
+}
+const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const settingsOf = (x: LiveSession) => (x.kind === "mouse" ? MOUSE_SETTINGS : KEYBOARD_SETTINGS) as unknown as Record<string, Setting<unknown, unknown>>;
+
+export function openDevice(id: string) {
+  set((s) => ({ view: { page: "device", id }, tabs: s.tabs.includes(id) ? s.tabs : [...s.tabs, id] }));
+  void connect(id, !!get().sessions[id]?.error);
+}
+
+/** Cihazın üretici sayfası; kullanıcı modeli listeden seçtiyse onun markası geçerlidir. */
+export function deviceSite(d: Peripheral, pick: Product | undefined): Site | null {
+  if (d.demo) return null;
+  return siteFor(!d.brandId && pick && /^wraith/i.test(pick.vendor) ? "wraith" : d.brandId, d.category, `${d.name} ${pick?.title ?? ""}`);
+}
+const ATK_FAMILY = ["atk", "vxe", "vgn", "velota"];
+/** Kimliğinden markası belli olan cihaza başka markanın modeli verilemez: RS7 takılıyken W65 seçilip Wraith sayfası açılmasın. */
+export function pickFits(d: Pick<Peripheral, "brandId">, p: Product): boolean {
+  if (!d.brandId) return true;
+  return (ATK_FAMILY.includes(d.brandId) ? ATK_FAMILY : [d.brandId]).some((id) => { const b = BRANDS.find((x) => x.id === id); return !!b && sameBrand(p, b.name); });
+}
+function dropWrongPicks(devices: readonly Peripheral[]) {
+  const picks = { ...get().picks }, bad = devices.map((d) => [d, `${d.vendorId}:${d.productId}`] as const).filter(([d, k]) => picks[k] && !pickFits(d, picks[k]!));
+  if (!bad.length) return;
+  for (const [, k] of bad) delete picks[k];
+  save("uph.picks", picks); set({ picks });
+}
+/** Üretici sayfası cihazla konuşurken uygulama aradan çekilir, kapanınca yeniden bağlanır. */
+export async function setSite(id: string | null) {
+  const before = get().site; if (before === id) return;
+  set({ site: id });
+  if (id) { const x = get().sessions[id]; if (x) { await serial(id, async () => { await x.client?.close().catch(() => undefined); }); set((s) => { const sessions = { ...s.sessions }; delete sessions[id]; return { sessions }; }); } }
+  if (before) void connect(before);
+}
+
+export const closeTab = (id: string) => set((s) => ({ tabs: s.tabs.filter((t) => t !== id), view: s.view.page === "device" && s.view.id === id ? { page: "home" } : s.view }));
+/** Cihaz görselini saklar; yer yetmezse eskisini koruyup false döner. */
+export function setPhoto(key: string, data: string | null): boolean {
+  const photos = { ...get().photos };
+  if (data) photos[key] = data; else delete photos[key];
+  try { localStorage.setItem("uph.photos", JSON.stringify(photos)); } catch { return false; }
+  set({ photos });
+  return true;
+}
+
+const opening = new Set<string>();
+export async function connect(id: string, again = false) {
+  const device = allDevices(get()).find((d) => d.id === id);
+  if (!device || opening.has(id) || get().site === id || (get().sessions[id] && !again)) return;
+  if (deviceSite(device, get().picks[`${device.vendorId}:${device.productId}`])?.first) return;
+  opening.add(id);
+  await get().sessions[id]?.client?.close().catch(() => undefined);
+  set((s) => ({ sessions: { ...s.sessions, [id]: { kind: "none", client: null, status: null, keys: {}, loading: true, error: null, outcomes: {}, original: null } } }));
+  try {
+    let session = await resolveDriver(device);
+    // Cihaz yeni takıldığında yapılandırma arayüzü birkaç yüz ms geç açılabiliyor.
+    for (let i = 0; !session && i < 3 && !device.demo && (device.category === "mouse" || device.category === "keyboard") && typeof navigator !== "undefined" && navigator.hid; i++) { await new Promise((r) => setTimeout(r, 700)); session = await resolveDriver(device); }
+    if (!session) return patch(id, { loading: false });
+    if (get().site === id) return patch(id, { loading: false });
+    await session.client.open?.();
+    const status = await session.client.readStatus();
+    patch(id, { kind: session.kind, client: session.client, status });
+    if (session.kind === "keyboard") await loadKeys(id).catch((e) => outcome(id, "keys", { state: "error", message: `Tuş ayarları okunamadı: ${text(e)}` }));
+    patch(id, { loading: false, original: snapshot(id, "İlk hali") });
+  } catch (e) {
+    patch(id, { loading: false, error: text(e) });
+  } finally { opening.delete(id); }
+}
+
+async function loadKeys(id: string) {
+  const x = get().sessions[id];
+  const client = x?.client as KeyboardClient | null, matrix = (x?.status as KeyboardState | null)?.matrix;
+  if (client?.readKeys && matrix) return patch(id, { keys: await client.readKeys() });
+  if (!client?.readKey || !matrix) return;
+  const keys: Record<string, KeySetting> = {};
+  for (let r = 0; r < matrix.length; r++) for (let c = 0; c < matrix[r]!.length; c++) if (matrix[r]![c]) keys[keyId(r, c)] = await client.readKey(r, c);
+  patch(id, { keys });
+}
+
+/** Tek ayarı yazar, cihazdan geri okur ve yalnızca okunan değer eşleşirse "doğrulandı" der. */
+export function applySetting(id: string, key: string, value: unknown): Promise<boolean> {
+  outcome(id, key, { state: "busy" });
+  return serial(id, async () => {
+    const x = get().sessions[id];
+    const s = x && settingsOf(x)[key];
+    if (!x?.client || !x.status || !s) return false;
+    try {
+      if (!s.can(x.client, x.status)) throw new Error("Bu cihaz bu ayarı desteklemiyor.");
+      const problem = s.check(value, x.status);
+      if (problem) throw new Error(problem);
+      await s.write(x.client, value, x.status);
+      const status = await x.client.readStatus();
+      patch(id, { status });
+      const got = s.read(status);
+      const ok = s.equal && value && got ? s.equal(value, got) : same(key === "buttons" ? { ...(s.read(x.status) as object), ...(value as object) } : value, got);
+      outcome(id, key, ok ? { state: "verified" } : { state: "mismatch", got: typeof got === "object" ? "farklı" : String(got) });
+      return ok;
+    } catch (e) {
+      outcome(id, key, { state: "error", message: text(e) });
+      await x.client.readStatus().then((status) => patch(id, { status })).catch(() => undefined);
+      return false;
+    }
+  });
+}
+
+export interface KeyChange { travel?: number; rt?: RapidTrigger; color?: string }
+export function applyKeys(id: string, ids: readonly string[], change: KeyChange | ((id: string) => KeyChange)): Promise<boolean> {
+  outcome(id, "keys", { state: "busy" });
+  return serial(id, async () => {
+    const x = get().sessions[id];
+    const client = x?.client as KeyboardClient | null;
+    if (!x || !(client?.readKey || client?.readKeys)) return false;
+    const limits = x.status as KeyboardState;
+    const keys = { ...x.keys };
+    let wrong = 0;
+    const inside = (n: number, l: { min: number; max: number }) => n >= l.min - 1e-9 && n <= l.max + 1e-9;
+    const check = (v: KeyChange) => {
+      if (v.travel != null && !inside(v.travel, limits.travelLimits)) throw new Error(`Tetiklenme ${limits.travelLimits.min} ile ${limits.travelLimits.max} mm arasında olmalı.`);
+      if (v.rt?.enabled && !(inside(v.rt.press, limits.rtLimits) && inside(v.rt.release, limits.rtLimits))) throw new Error(`Rapid trigger ${limits.rtLimits.min} ile ${limits.rtLimits.max} mm arasında olmalı.`);
+    };
+    // Rapid trigger kapalıyken mesafelerin önemi yoktur.
+    const rtSame = (a: RapidTrigger, b: RapidTrigger) => a.enabled === b.enabled && (!a.enabled || (Math.abs(a.press - b.press) < 0.0051 && Math.abs(a.release - b.release) < 0.0051));
+    const differs = (v: KeyChange, got: KeySetting) => (v.travel != null && Math.abs(v.travel - got.travel) > 0.0051) || (!!v.rt && !rtSame(v.rt, got.rt));
+    try {
+      if (client.readKeys && client.writeKeys) {
+        const list = ids.filter((k) => keys[k]).map((k) => { const v = typeof change === "function" ? change(k) : change; check(v); return { id: k, travel: v.travel, rt: limits.rtMode === "none" ? undefined : v.rt }; });
+        await client.writeKeys(list);
+        const now = await client.readKeys();
+        wrong = list.filter((v) => !now[v.id] || differs(v, now[v.id]!)).length;
+        patch(id, { keys: now });
+        outcome(id, "keys", wrong ? { state: "mismatch", got: `${wrong} tuşta farklı` } : { state: "verified" });
+        return wrong === 0;
+      }
+      if (!client.readKey) return false;
+      for (const k of ids) {
+        if (!keys[k]) continue;
+        const [r, c] = k.split(":").map(Number) as [number, number];
+        const v = typeof change === "function" ? change(k) : change;
+        check(v);
+        if (v.travel != null && client.setKeyTravel) await client.setKeyTravel(r, c, v.travel);
+        if (v.rt && client.setKeyRapidTrigger) await client.setKeyRapidTrigger(r, c, v.rt);
+        if (v.color && client.setKeyColor) await client.setKeyColor(r, c, v.color);
+        const got = await client.readKey(r, c);
+        keys[k] = got;
+        if (differs(v, got)) wrong++;
+      }
+      patch(id, { keys });
+      outcome(id, "keys", wrong ? { state: "mismatch", got: `${wrong} tuşta farklı` } : { state: "verified" });
+      return wrong === 0;
+    } catch (e) {
+      patch(id, { keys });
+      outcome(id, "keys", { state: "error", message: text(e) });
+      return false;
+    }
+  });
+}
+
+export function snapshot(id: string, name: string): Profile | null {
+  const x = get().sessions[id], d = allDevices(get()).find((v) => v.id === id);
+  if (!x?.client || !x.status || !d) return null;
+  const settings: Record<string, unknown> = {};
+  for (const [key, s] of Object.entries(settingsOf(x))) if (s.can(x.client, x.status)) settings[key] = structuredClone(s.read(x.status));
+  return {
+    format: "uph-profile", version: 1, id: crypto.randomUUID(), name, createdAt: new Date().toISOString(),
+    device: { name: d.name, vendorId: d.vendorId, productId: d.productId, category: d.category }, settings,
+    ...(Object.keys(x.keys).length ? { keys: structuredClone(x.keys) } : {}),
+  };
+}
+
+export async function applyProfile(id: string, profile: Profile): Promise<{ done: number; failed: string[] }> {
+  const x = get().sessions[id], d = allDevices(get()).find((v) => v.id === id);
+  if (!x?.client || !d) throw new Error("Cihaz bağlı değil.");
+  if (!profileFits(profile, d)) throw new Error(`Bu profil "${profile.device.name}" için. Başka modele uygulanmaz.`);
+  const defs = settingsOf(x), failed: string[] = [];
+  let done = 0;
+  for (const [key, value] of Object.entries(profile.settings)) {
+    const now = get().sessions[id]!, s = defs[key];
+    if (!s || value == null || !s.can(now.client, now.status)) continue;
+    if (same(s.read(now.status), value)) { done++; continue; }
+    if (await applySetting(id, key, value)) done++; else failed.push(s.label);
+  }
+  if (profile.keys) {
+    const now = get().sessions[id]!.keys, changed = Object.keys(profile.keys).filter((k) => now[k] && !same(now[k], profile.keys![k]));
+    if (changed.length) { if (await applyKeys(id, changed, (k) => profile.keys![k]!)) done++; else failed.push("Tuş ayarları"); }
+  }
+  return { done, failed };
+}
+
+export const saveProfiles = (profiles: Profile[]) => { save("uph.profiles", profiles); set({ profiles }); };
+export const saveMacros = (macros: Macro[]) => { save("uph.macros", macros); set({ macros }); };
+export const setDemo = (showDemo: boolean) => { save("uph.demo", showDemo); set((s) => ({ showDemo, view: !showDemo && s.view.page === "device" && s.view.id.startsWith("demo:") ? { page: "home" } : s.view })); };
+export function saveCustom(c: CustomDevice) {
+  const custom = [...get().custom.filter((x) => x.vendorId !== c.vendorId || x.productId !== c.productId), c];
+  save("uph.custom", custom); set({ custom });
+}
+export async function exportJson(name: string, value: unknown): Promise<boolean> {
+  return !!(await window.uph?.saveFile(name, JSON.stringify(value, null, 2)));
+}
+export async function importProfile(): Promise<Profile | null> {
+  const t = await window.uph?.openFile();
+  return t ? parseProfile(t) : null;
+}
+
+/** Takma-çıkarma: listeden düşen cihazın oturumu kapanır, tekrar takılınca baştan okunur. */
+function onList(raw: RawHid[]) {
+  const before = new Set(allDevices(get()).map((d) => d.id));
+  set({ raw, scanned: true });
+  dropWrongPicks(allDevices(get()));
+  const now = allDevices(get()), ids = new Set(now.map((d) => d.id));
+  const sessions = { ...get().sessions };
+  for (const id of Object.keys(sessions)) if (!ids.has(id) && !id.startsWith("demo:")) { void sessions[id]!.client?.close().catch(() => undefined); delete sessions[id]; queues.delete(id); }
+  set({ sessions });
+  const v = get().view;
+  if (v.page === "device" && ids.has(v.id) && !before.has(v.id)) void connect(v.id);
+  // Modeli ve pili ana sayfada gösterebilmek için takılan cihaz hemen okunur (yalnızca okuma).
+  for (const d of now) if (!d.demo && (d.category === "mouse" || d.category === "keyboard")) void connect(d.id);
+}
+
+/** Kullanıcının elle seçtiği ürün; otomatik eşleşmenin önüne geçer. */
+export function setPick(key: string, product: Product | null) { const picks = { ...get().picks }; if (product) picks[key] = product; else delete picks[key]; const colors = { ...get().colors }; delete colors[key]; save("uph.picks", picks); save("uph.colors", colors); set({ picks, colors }); }
+export function setColor(key: string, color: string) { const colors = { ...get().colors, [key]: color }; save("uph.colors", colors); set({ colors }); }
+export function setHidden(hidden: string[]) { save("uph.hidden", hidden); set({ hidden }); }
+export const setShowUnknown = (showUnknown: boolean) => { save("uph.unknown", showUnknown); set({ showUnknown }); };
+/** Hawk, Quantum gibi markaların bir kısmı USB'de yalnızca "Gaming Keyboard" der; onlar da görünsün ki markası yazılabilsin. */
+const looksGaming = (d: Peripheral) => (d.category === "keyboard" || d.category === "mouse") && /gaming|gamer|mechanical|mekanik|optical mouse/i.test(`${d.manufacturer} ${d.name}`);
+/** Ana sayfa: yalnızca klavye, mouse ve kulaklık; markası da sürücüsü de olmayanlar gizli. */
+export function mainDevices(devices: Peripheral[], s: Pick<State, "sessions" | "showUnknown" | "picks" | "custom">): Peripheral[] {
+  return devices.filter((d) => ["keyboard", "mouse", "audio", "mic"].includes(d.category) && (d.demo || d.category === "audio" || d.category === "mic" || looksGaming(d) || s.showUnknown || !!d.brandId || !!s.sessions[d.id]?.client || !!s.picks[`${d.vendorId}:${d.productId}`] || s.custom.some((c) => c.vendorId === d.vendorId && c.productId === d.productId)));
+}
+export async function loadProducts() { if (!window.uph) return; let first = () => {}; const soon = new Promise<void>((done) => { first = done; }); window.uph.onProducts((products) => { set({ products }); first(); }); void window.uph.products().then((products) => { if (products.length) set({ products }); first(); }).catch(() => first()); await soon; }
+
+export const forgetKnown = (key: string) => { const known = get().known.filter((k) => k.key !== key); save("uph.known", known); set({ known }); };
+function record() {
+  const s = get(), on = mainDevices(allDevices({ ...s, showDemo: false }), s).filter((d) => !s.hidden.includes(d.id));
+  const known = remember(s.known, on.map((device) => { const pick = s.picks[`${device.vendorId}:${device.productId}`]; return { device, pick, name: pick ? shortTitle(pick) : s.sessions[device.id]?.status?.name ?? device.name }; }), Date.now());
+  if (known !== s.known) { save("uph.known", known); set({ known }); }
+}
+
+export async function start() {
+  useHub.subscribe((s, old) => { if (s.raw !== old.raw || s.audio !== old.audio || s.sessions !== old.sessions || s.picks !== old.picks || s.custom !== old.custom) record(); });
+  startEngine();
+  const readAudio = async () => { try { const list = await navigator.mediaDevices.enumerateDevices(), out = audioDevices(list); set({ audio: [...out, ...micDevices(list, out)] }); if (window.uph) ensureAudio(out, list); } catch { /* ses listesi yok */ } };
+  navigator.mediaDevices?.addEventListener("devicechange", () => void readAudio());
+  const sound = readAudio();
+  if (!window.uph) return set({ scanned: true, scanError: "Cihaz taraması yalnızca masaüstü programında çalışır." });
+  window.uph.onUpdate((update) => set({ update }));
+  void window.uph.updateInfo().then(({ version, now }) => { set({ version, update: now }); const old = load("uph.version", ""); save("uph.version", version); if (old && old !== version) notify(`EkipmanHub ${version} sürümüne güncellendi.`); });
+  window.uph.onHidChanged(onList);
+  const products = loadProducts();
+  // Uykudaki kablosuz mouse uyanınca kendiliğinden görünsün.
+  setInterval(() => { if (get().view.page === "home") for (const [id, x] of Object.entries(get().sessions)) if (x.error && !x.loading) void connect(id, true); }, 15000);
+  const first = await window.uph.listHid();
+  set({ scanError: first.error });
+  onList(first.devices);
+  await Promise.all([products, sound]);
+}

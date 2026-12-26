@@ -1,0 +1,53 @@
+import type { Category } from "./types";
+
+/** Üreticinin kendi web ayar sayfası. Uygulama yalnızca bu listedeki adresleri kendi içinde açar. */
+export interface Site { key: string; name: string; url: string; /** Uygulamanın kendi sürücüsü yok: sayfa doğrudan bununla açılır. */ first?: boolean; /** Ayar sayfası değil, üreticinin indirme sayfası; tarayıcıda açılır. */ download?: boolean }
+const S = (key: string, name: string, url: string, first?: boolean): Site => ({ key, name, url, ...(first ? { first } : {}) });
+type Row = [brand: string, category: Category, site: Site, only?: RegExp];
+/** Tarayıcıdan ayar yapılamayan modeller: yalnızca üreticinin indirme sayfası vardır. */
+const D = (key: string, name: string, url: string): Site => ({ key, name, url, download: true });
+const both = (brand: string, site: Site): Row[] => [[brand, "keyboard", site], [brand, "mouse", site]];
+/** only: bu sayfa yalnızca adı uyan modeller içindir; aynı markada üstte olan kazanır. */
+const TABLE: Row[] = [
+  ["wraith", "keyboard", S("wraith-klavye", "Wraith", "https://wraith.software/", true)],
+  ["wraith", "mouse", S("wraith-mouse", "Wraith W1", "https://www.w1.software/", true)],
+  ["fgg-madlions", "keyboard", S("fgg", "FGG HUB", "https://v2-hub.fgg.com.cn/#/hub", true)],
+  ["wooting", "keyboard", S("wooting", "Wootility", "https://wootility.io/")],
+  ["keychron", "keyboard", S("keychron", "Keychron Launcher", "https://launcher.keychron.com/")],
+  ["arbiter-studio", "keyboard", S("arbiter", "Arbiter", "https://app.arbiterstudio.com/")],
+  ["melgeek", "keyboard", S("melgeek", "MelGeek Hive", "https://hive.melgeek.com/")],
+  ["drunkdeer", "keyboard", S("drunkdeer", "DrunkDeer Antler", "https://beta.drunkdeer-antler.com/")],
+  ["angry-miao", "keyboard", S("am-klavye", "AM Master", "https://ammaster.angrymiao.com/rt")],
+  ["angry-miao", "mouse", S("am-mouse", "AM Master", "https://ammaster.angrymiao.com/mouse")],
+  ["wlmouse", "mouse", S("wlmouse", "WLMOUSE HUB", "https://gm.wlmouse.gg/")],
+  ["lamzu", "mouse", S("lamzu", "LAMZU Aurora", "https://www.lamzu.net/")],
+  ["pulsar", "mouse", S("pulsar", "Pulsar Bibimbap", "https://bbb.pulsar.gg/")],
+  ["hitscan", "mouse", S("hitscan", "Hitscan Control", "https://beta.control.hitscan.com/")],
+  ["vaxee", "mouse", S("vaxee", "VAXEE Control Center", "https://vcc.vaxee.cn/")],
+  ...(["keyboard", "mouse"] as const).flatMap((c): [string, Category, Site][] => [["finalmouse", c, S("finalmouse", "Finalmouse XPanel", "https://xpanel.finalmouse.com/")], ["epomaker", c, S("epomaker", "EPOMAKER HUB", "https://hub.epomaker.com/")], ["rapoo", c, S("rapoo", "Rapoo AHUB", "https://hub.rapoo.com/")]]),
+  ...(["atk", "vxe", "velota"] as const).flatMap((b): Row[] => both(b, S("atk", "ATK HUB", "https://hub.atk.pro/"))),
+  // VGN'in kendi sayfası; A75 ayrı bir sayfa kullanıyor (kaynak: vgnlab.com/pages/vgn-hub).
+  ["vgn", "keyboard", S("vgn-a75", "VGN A75", "https://vgn.rongyuan.tech/"), /\bA ?75\b/i],
+  ...both("vgn", S("vgn", "VGN HUB", "https://hub.vgnlab.com/")), ["vgn", "audio", S("vgn", "VGN HUB", "https://hub.vgnlab.com/"), /siren/i],
+  // Kaynak: xrades.com/pages/driverlar
+  ["xrades", "keyboard", S("xrades-klavye", "Xrades", "https://www.illumipc.com/", true)],
+  ["xrades", "mouse", S("xrades-v3", "Xrades V3", "https://www.szjxdz-tech.com/XRADES/V3gamingmouse", true), /\bV ?3\b/i],
+  ["xrades", "mouse", D("xrades-indir", "Xrades", "https://www.xrades.com/pages/driverlar")],
+  ["aula", "keyboard", S("aula-hero", "AULA HERO", "https://hero.aulastar.com/"), /hero ?(68|84) ?he/i], ...both("aula", S("aula", "AULA HUB", "https://hub.aulacn.com/")),
+  ["akko", "keyboard", S("akko-tac", "Akko TAC75", "https://demo.hubx.pro/keyboard/"), /tac ?75/i], ["akko", "keyboard", S("akko-klavye", "Akko", "https://web.akkogear.com/")], ["akko", "mouse", S("akko-mouse", "Akko Mouse", "https://driver.akkogear.com/")],
+  ["monsgeek", "keyboard", S("monsgeek-eski", "MonsGeek", "https://monsgeek.rongyuan.tech/"), /mg ?(108|75)/i], ["monsgeek", "keyboard", S("monsgeek", "MonsGeek", "https://app.monsgeek.com/")],
+  ["g-wolves", "mouse", S("gwolves", "G-Wolves", "https://www.mouse.xyz/")],
+  ["royal-kludge", "keyboard", S("rk", "RK HUB", "https://drive.rkgaming.com/")], ["nuphy", "keyboard", S("nuphy", "NuPhy IO", "https://www.nuphy.io/en-US")],
+  ["attack-shark", "keyboard", S("shark-klavye", "Attack Shark", "https://www.qmk.top/")], ["attack-shark", "mouse", S("shark-eski", "Attack Shark", "https://www.qmk.top/"), /\b(X3 ?PRO|R2|R3|X1)\b/i], ["attack-shark", "mouse", S("shark-mouse", "Attack Shark HUB", "https://controlhub.top/AttackShark/")],
+  ["dareu", "mouse", S("dareu-yeni", "Dareu UniHub", "https://webhub.dareu.com/"), /ultra ?09|A950 ?G|\bAE ?[56]\b/i], ["dareu", "keyboard", S("dareu-yeni", "Dareu UniHub", "https://webhub.dareu.com/"), /flex ?(87|98)|cool ?98|A98 ?pro|blade/i], ...both("dareu", S("dareu", "Dareu", "https://driver.dareu.com/")),
+  ...both("ajazz", S("ajazz", "AJAZZ", "https://ajazz.driveall.cn/#/")),
+  ["yunzii", "mouse", S("yunzii-mouse", "YUNZII", "https://controlhub.top/YUNZII/")], ["yunzii", "keyboard", S("yunzii-al21", "YUNZII", "https://qmk.top/"), /AL ?21/i], ["yunzii", "keyboard", S("yunzii-c75", "YUNZII", "https://yunzii.hubx.pro/"), /C ?75/i], ["yunzii", "keyboard", S("yunzii", "YUNZII", "https://yunzii.driveall.cn/")],
+  ...both("corsair", S("corsair", "Corsair Web Hub", "https://www.corsair.com/web-hub/index.html")),
+];
+export const VIA_SITE = S("via", "VIA", "https://usevia.app/");
+export const SITES: readonly Site[] = [...new Map([...TABLE.map((t) => t[2]), VIA_SITE].map((s) => [s.key, s])).values()];
+export const siteFor = (brandId: string | null, category: Category, model = ""): Site | null => TABLE.find((t) => t[0] === brandId && t[1] === category && (!t[3] || t[3].test(model)))?.[2] ?? null;
+/** Sayfa kendi alan adının içinde gezebilir (örneğin legacy.w1.software), dışarı çıkamaz. */
+export function onSite(site: Site, url: string): boolean {
+  try { const u = new URL(url), root = new URL(site.url).hostname.replace(/^www\./, ""); return u.protocol === "https:" && (u.hostname === root || u.hostname.endsWith(`.${root}`)); } catch { return false; }
+}

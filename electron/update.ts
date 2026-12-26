@@ -1,0 +1,45 @@
+import path from "node:path";
+import { gunzipSync } from "node:zlib";
+import { newer, type Release, type UpdateState } from "../src/core/release";
+import { readRelease, sha } from "./release";
+
+type Files = Pick<typeof import("node:fs/promises"), "mkdir" | "writeFile" | "rename">;
+type Get = (url: string) => Promise<Response>;
+export const HOME = "https://raw.githubusercontent.com/keroosetup/EkipmanHub/main/docs/guncelleme/";
+/** Yeni sürümü denetler ve arkada indirir. Çalışan dosyalara dokunmaz: yeni sürüm yanına konur, bir sonraki açılışta baslat.ts onu seçer. */
+export function createUpdater(o: { dir: string; version: string; base: string; home: string; key?: string; files: Files; get: Get; say: (s: UpdateState) => void }) {
+  let now: UpdateState = { state: "idle" }, latest: Release | null = null, running: Promise<UpdateState> | null = null;
+  const say = (s: UpdateState) => { now = s; o.say(s); return s; };
+  const load = async (f: Release["app"], onPart: (percent: number) => void): Promise<Buffer> => {
+    const r = await o.get(o.home + f.file); if (!r.ok || !r.body) throw new Error("indirilemedi");
+    const parts: Uint8Array[] = []; let got = 0, last = -1;
+    for await (const p of r.body as unknown as AsyncIterable<Uint8Array>) { got += p.length; if (got > f.size) throw new Error("boyut tutmuyor"); parts.push(p); const n = Math.floor((got / f.size) * 100); if (n !== last) onPart((last = n)); }
+    const b = Buffer.concat(parts); if (b.length !== f.size || sha(b) !== f.sha256) throw new Error("dosya bozuk"); return b;
+  };
+  const job = async (): Promise<UpdateState> => {
+    if (now.state !== "ready") say({ state: "checking" });
+    try {
+      const r = await o.get(`${o.home}surum.json?t=${Date.now()}`); if (!r.ok) throw new Error("ulaşılamadı");
+      const text = await r.text(), rel = readRelease(text, o.key); if (!rel) throw new Error("imza geçersiz");
+      if (!newer(rel.version, o.version)) return now.state === "ready" ? now : say({ state: "latest" });
+      if (now.state === "ready" && now.version === rel.version) return now;
+      latest = rel; const info = { version: rel.version, notes: rel.notes };
+      // Motor da değiştiyse küçük dosya yetmez; kurulum dosyası kullanıcı isteyince iner.
+      if (rel.base !== o.base) return say({ state: "setup", ...info });
+      const packed = await load(rel.app, (percent) => say({ state: "loading", percent, ...info })), app = gunzipSync(packed, { maxOutputLength: 2e8 }), file = path.join(o.dir, `app-${rel.version}.asar`);
+      if (sha(app) !== rel.inner) throw new Error("dosya bozuk");
+      await o.files.mkdir(o.dir, { recursive: true }); await o.files.writeFile(`${file}.inen`, app); await o.files.rename(`${file}.inen`, file);
+      await o.files.writeFile(path.join(o.dir, "surum.json"), text);
+      return say({ state: "ready", ...info });
+    } catch { return now.state === "ready" ? now : say({ state: "error" }); }
+  };
+  return {
+    state: () => now,
+    check: () => (running ??= job().finally(() => { running = null; })),
+    /** Motor değişikliğinde kurulum dosyasını indirir ve yolunu verir. */
+    async setup(): Promise<string | null> {
+      if (!latest) return null; const { version, notes } = latest;
+      try { const b = await load(latest.setup, (percent) => say({ state: "loading", percent, version, notes })), file = path.join(o.dir, `EkipmanHub-${version}.exe`); await o.files.mkdir(o.dir, { recursive: true }); await o.files.writeFile(file, b); say({ state: "setup", version, notes }); return file; } catch { say({ state: "error" }); return null; }
+    },
+  };
+}

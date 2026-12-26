@@ -1,0 +1,160 @@
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, shell, Tray } from "electron";
+import { readFile, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { net } from "electron";
+import { clearOldEq } from "./eq";
+import { createSound } from "./sound";
+import { spawn } from "node:child_process";
+import { createUpdater, HOME } from "./update";
+import { cutLoad, cutSave, loadAll, loadImage } from "./products";
+import { createSite } from "./site";
+import { SITES } from "../src/core/sites";
+
+const NAME = "EkipmanHub";
+/** baslat.ts'ten gelir: node-hid ve motor kurulu programdan, geri kalan her şey en yeni sürümden. */
+const host = (globalThis as unknown as { ekipman: { hid(): unknown; fs: typeof import("node:fs"); base: string; dir: string; version: string } }).ekipman;
+let win: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let lastSignature = "";
+
+/** node-hid yalnızca LİSTELEMEK için kullanılır; ana süreç hiçbir cihaza veri yazmaz. */
+let listHid: (() => Promise<unknown[]>) | null = null;
+let hidError: string | null = null;
+try {
+  const hid = host.hid() as { devicesAsync(): Promise<unknown[]> };
+  listHid = () => hid.devicesAsync();
+} catch (error) {
+  hidError = String(error);
+}
+
+async function scan(force = false) {
+  if (!listHid || !win || win.isDestroyed()) return;
+  try {
+    const list = await listHid();
+    const signature = JSON.stringify(list);
+    if (force || signature !== lastSignature) {
+      lastSignature = signature;
+      win.webContents.send("hid:changed", list);
+    }
+    hidError = null;
+  } catch (error) {
+    hidError = String(error);
+  }
+}
+
+/** Açık ses modu veya mikrofon ayarı varken pencere kapanınca uygulama sağ alttaki simgede çalışmaya devam eder. */
+let shownOnce = false;
+const busy = new Set<string>(); let quitting = false, told = false, follow: ReturnType<typeof setInterval> | undefined;
+const site = createSite(() => (win && !win.isDestroyed() ? win : null), (state) => { if (win && !win.isDestroyed()) win.webContents.send("site:state", state); });
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1280, height: 820, minWidth: 980, minHeight: 640,
+    backgroundColor: "#262b34", title: NAME, show: false, autoHideMenuBar: true,
+    icon: path.join(__dirname, "../build/icon.png"),
+    webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" },
+  });
+  win.on("close", (e) => { if (quitting || !busy.size || !tray) return; e.preventDefault(); win?.hide(); if (!told) { told = true; tray.displayBalloon?.({ title: NAME, content: "Ses ayarın çalışmaya devam ediyor. Tamamen kapatmak için bu simgeye sağ tıklayıp Çık'ı seç." }); } });
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (event) => event.preventDefault());
+  void win.loadFile(path.join(__dirname, "../dist/index.html"));
+  // Pencere, kartlar ve görseller çizildikten sonra görünür; sorun olursa en geç 3 saniyede açılır.
+  const hidden = process.argv.includes("--gizli") && !shownOnce; shownOnce = true;
+  if (!hidden) { const w = win, show = () => { if (!w.isDestroyed() && !w.isVisible()) w.show(); }; ipcMain.once("ui:ready", show); setTimeout(show, 3000); }
+  win.on("closed", () => { site.close(); win = null; });
+}
+
+// Ad değişse de önceki sürümün ayarları ve kayıtlı cihazları korunur.
+if (path.basename(app.getPath("userData")) === app.getName()) app.setPath("userData", path.join(app.getPath("appData"), "Universal Peripheral Hub"));
+
+const sound = createSound(app.getPath("userData"));
+app.on("before-quit", (e) => { if (quitting) return; quitting = true; if (!busy.size) return; e.preventDefault(); clearInterval(follow); void Promise.race([Promise.all([sound.unroute(), sound.ungate()]), new Promise((r) => setTimeout(r, 2500))]).then(() => app.quit()); });
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on("second-instance", () => { if (win?.isMinimized()) win.restore(); win?.show(); win?.focus(); });
+  void app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    const allowed = new Set(["hid", "speaker-selection", "pointerLock", "display-capture"]);
+    // Mikrofon yalnızca uygulamanın kendi mikrofon testi için açılır; kamera isteği reddedilir.
+    session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowed.has(permission) || permission === "media");
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, done, d) => { const types = (d as { mediaTypes?: string[] }).mediaTypes ?? []; done(allowed.has(permission) || (permission === "media" && types.length > 0 && types.every((t) => t === "audio"))); });
+    session.defaultSession.setDevicePermissionHandler((details) => details.deviceType === "hid");
+
+    ipcMain.handle("hid:list", async () => ({ devices: listHid ? await listHid().catch((e) => { hidError = String(e); return []; }) : [], error: hidError }));
+    const store = path.join(app.getPath("userData"), "urunler"), get = (url: string, init?: object) => net.fetch(url, init);
+    let products: ReturnType<typeof loadAll> | null = null;
+    ipcMain.handle("products:list", async () => { products ??= loadAll(store, get, (list) => win?.webContents.send("products:changed", list)); const list = await products; if (!list.length) products = null; return list; });
+    // Hazırlanmış (arka planı silinmiş) görseller diskte durur; sonraki açılışta işlem yapılmadan gelir.
+    ipcMain.handle("cut:load", () => cutLoad(store)); ipcMain.handle("cut:save", (_e, key, data) => cutSave(store, key, data));
+    ipcMain.handle("products:image", (_e, url: string, width: number) => loadImage(store, String(url), Number(width), get));
+    const eqDir = path.join(process.env.ProgramFiles ?? "C:\\Program Files", "EqualizerAPO", "config");
+    void clearOldEq(eqDir);
+    const fixed = sound.repair();
+    ipcMain.handle("mic", async (_e, name, change) => { await fixed; return sound.mic(name, change); });
+    // Yalnızca ses modu başlarken ve yalnızca bilgisayarın kendi sesi verilir; ekran görüntüsü alınmaz.
+    let capturing = false;
+    session.defaultSession.setDisplayMediaRequestHandler((request, done) => { if (capturing && request.frame) done({ video: request.frame, audio: "loopback" }); else done({}); });
+    ipcMain.handle("sound:start", async (_e, headset) => {
+      await fixed; if (!win || typeof headset !== "string") return "Ses modu başlatılamadı.";
+      const problem = await sound.route(headset); if (problem) return problem;
+      capturing = true; const ok = await win.webContents.executeJavaScript("window.kokpitSes()", true).catch(() => false); capturing = false;
+      if (!ok) { await sound.unroute(); return "Windows ses akışı alınamadı. Bilgisayarı yeniden başlatıp dene."; }
+      busy.add("mod"); clearInterval(follow); let asking = false;
+      // Klavyedeki ses düğmeleri kulaklığı kısıp açmaya devam etsin.
+      follow = setInterval(() => { if (asking) return; asking = true; void sound.sync().then((good) => { asking = false; if (!good && busy.has("mod")) { clearInterval(follow); win?.webContents.send("sound:end"); } }); }, 250);
+      return null;
+    });
+    ipcMain.handle("sound:stop", async (_e, restore) => { clearInterval(follow); busy.delete("mod"); await sound.unroute(restore !== false); });
+    ipcMain.handle("gate", async (_e, name) => { await fixed; if (typeof name !== "string") { busy.delete("mik"); await sound.ungate(); return true; } const ok = await sound.gate(name); if (ok) busy.add("mik"); return ok; });
+    ipcMain.handle("gate:cut", (_e, db) => sound.cut(db));
+    // Bilgisayar açılınca pencere göstermeden başlar; ses modu ve mikrofon ayarı kendiliğinden sürer.
+    const entry = { path: process.execPath, args: ["--gizli"] };
+    ipcMain.handle("login", (_e, on) => { if (process.platform !== "win32" || !app.isPackaged) return false; if (typeof on === "boolean") app.setLoginItemSettings({ ...entry, name: NAME, openAtLogin: on }); return app.getLoginItemSettings(entry).openAtLogin; });
+    ipcMain.handle("site:open", (_e, key, device) => site.open(key, device));
+    ipcMain.handle("site:download", (_e, key) => { const s = SITES.find((x) => x.key === key && x.download); if (s) void shell.openExternal(s.url); });
+    ipcMain.on("site:place", (_e, box) => site.place(box));
+    ipcMain.on("site:reload", () => site.reload());
+    ipcMain.on("site:close", () => site.close());
+    ipcMain.handle("file:save", async (_e, name: string, text: string) => {
+      if (!win) return null;
+      const result = await dialog.showSaveDialog(win, { defaultPath: String(name), filters: [{ name: "JSON", extensions: ["json"] }] });
+      if (result.canceled || !result.filePath) return null;
+      await writeFile(result.filePath, String(text), "utf8");
+      return result.filePath;
+    });
+    ipcMain.handle("file:open", async () => {
+      if (!win) return null;
+      const result = await dialog.showOpenDialog(win, { properties: ["openFile"], filters: [{ name: "JSON", extensions: ["json"] }] });
+      const file = result.filePaths[0];
+      if (result.canceled || !file) return null;
+      if ((await stat(file)).size > 2_000_000) throw new Error("Dosya bir profil için fazla büyük.");
+      return readFile(file, "utf8");
+    });
+
+    const updater = createUpdater({ dir: host.dir, version: host.version, base: host.base, home: (!app.isPackaged && process.env.EKIPMAN_TEST) || HOME, files: host.fs.promises, get: (url) => net.fetch(url, { cache: "no-store" }), say: (s) => { if (win && !win.isDestroyed()) win.webContents.send("update:state", s); } });
+    ipcMain.handle("update:info", () => ({ version: host.version, now: updater.state() }));
+    ipcMain.handle("update:check", () => updater.check());
+    ipcMain.handle("update:apply", async () => {
+      const s = updater.state().state;
+      if (s === "ready") { app.relaunch({ args: process.argv.slice(1).filter((a) => a !== "--gizli") }); app.quit(); }
+      else if (s === "setup") { const file = await updater.setup(); if (file) { spawn(file, ["--updated"], { detached: true, stdio: "ignore" }).unref(); app.quit(); } }
+    });
+    // Pencere çizildiyse yeni sürüm sağlamdır; deneme sayacı silinir.
+    ipcMain.once("ui:ready", () => { host.fs.rm(path.join(host.dir, "deneme.json"), { force: true }, () => undefined); });
+    if (app.isPackaged || process.env.EKIPMAN_TEST) { setTimeout(() => void updater.check(), 4000); setInterval(() => void updater.check(), 6 * 36e5); }
+
+    createWindow();
+    try {
+      tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "../build/icon.png")).resize({ width: 16, height: 16 }));
+      tray.setToolTip(NAME);
+      tray.setContextMenu(Menu.buildFromTemplate([
+        { label: "Pencereyi göster", click: () => { if (!win) createWindow(); win?.show(); win?.focus(); } },
+        { label: "Çık", click: () => app.quit() },
+      ]));
+      tray.on("click", () => { win?.show(); win?.focus(); });
+    } catch { /* sistem tepsisi olmayan ortam */ }
+    setInterval(() => void scan(), 1500);
+  });
+  app.on("window-all-closed", () => app.quit());
+}

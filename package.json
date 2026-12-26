@@ -1,0 +1,92 @@
+{
+  "name": "ekipmanhub",
+  "productName": "EkipmanHub",
+  "version": "1.1.0",
+  "license": "AGPL-3.0-or-later",
+  "description": "Klavye, mouse, kulaklık ve mikrofon ayar merkezi",
+  "author": "EkipmanHub",
+  "private": true,
+  "type": "module",
+  "main": "dist-electron/baslat.cjs",
+  "scripts": {
+    "build": "tsc --noEmit && vite build && esbuild electron/baslat.ts electron/main.ts electron/preload.ts --bundle --platform=node --format=cjs --external:electron --external:original-fs --external:node-hid --external:node-hid/package.json --outdir=dist-electron --out-extension:.js=.cjs",
+    "test": "vitest run",
+    "start": "electron .",
+    "dist": "npm run build && electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "node-hid": "^3.5.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/archivo": "^6.0.0",
+    "@openmouse/keyboard-protocol": "file:vendor/openmouse-keyboard-protocol-0.1.0.tgz",
+    "@openmouse/protocol": "file:vendor/openmouse-protocol-0.1.0.tgz",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/w3c-web-hid": "^1.0.7",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "zustand": "^5.1.1"
+  },
+  "build": {
+    "appId": "com.kokpit.app",
+    "productName": "EkipmanHub",
+    "npmRebuild": false,
+    "electronLanguages": [
+      "tr",
+      "en-US"
+    ],
+    "files": [
+      "dist",
+      "dist-electron",
+      "LICENSE",
+      "src/vendor/rnnoise.LICENSE",
+      "build/icon.png",
+      "package.json",
+      "!node_modules/node-hid/prebuilds/*",
+      "node_modules/node-hid/prebuilds/HID-win32-x64/**",
+      "!node_modules/node-hid/{hidapi,src}/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "EkipmanHub",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerSidebar": "build/sidebar.bmp",
+      "uninstallerSidebar": "build/sidebar.bmp",
+      "installerHeader": "build/header.bmp",
+      "installerLanguages": [
+        "tr_TR"
+      ],
+      "language": "1055",
+      "include": "build/installer.nsh",
+      "runAfterFinish": true,
+      "uninstallDisplayName": "EkipmanHub",
+      "artifactName": "EkipmanHub Kurulum.exe",
+      "differentialPackage": false
+    },
+    "publish": null
+  }
+}
