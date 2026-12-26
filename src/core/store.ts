@@ -140,9 +140,10 @@ export async function connect(id: string, again = false) {
   await get().sessions[id]?.client?.close().catch(() => undefined);
   set((s) => ({ sessions: { ...s.sessions, [id]: { kind: "none", client: null, status: null, keys: {}, loading: true, error: null, outcomes: {}, original: null } } }));
   try {
-    let session = await resolveDriver(device);
+    const chosen = get().picks[`${device.vendorId}:${device.productId}`], known = chosen ? { ...device, name: `${device.name} ${chosen.title}`, brandId: device.brandId ?? BRANDS.find((b) => sameBrand(chosen, b.name))?.id ?? null } : device;
+    let session = await resolveDriver(known);
     // Cihaz yeni takıldığında yapılandırma arayüzü birkaç yüz ms geç açılabiliyor.
-    for (let i = 0; !session && i < 3 && !device.demo && (device.category === "mouse" || device.category === "keyboard") && typeof navigator !== "undefined" && navigator.hid; i++) { await new Promise((r) => setTimeout(r, 700)); session = await resolveDriver(device); }
+    for (let i = 0; !session && i < 3 && !device.demo && (device.category === "mouse" || device.category === "keyboard") && typeof navigator !== "undefined" && navigator.hid; i++) { await new Promise((r) => setTimeout(r, 700)); session = await resolveDriver(known); }
     if (!session) return patch(id, { loading: false });
     if (get().site === id) return patch(id, { loading: false });
     await session.client.open?.();
@@ -305,7 +306,10 @@ function onList(raw: RawHid[]) {
 }
 
 /** Kullanıcının elle seçtiği ürün; otomatik eşleşmenin önüne geçer. */
-export function setPick(key: string, product: Product | null) { const picks = { ...get().picks }; if (product) picks[key] = product; else delete picks[key]; const colors = { ...get().colors }; delete colors[key]; save("uph.picks", picks); save("uph.colors", colors); set({ picks, colors }); }
+export function setPick(key: string, product: Product | null) { const picks = { ...get().picks }; if (product) picks[key] = product; else delete picks[key]; const colors = { ...get().colors }; delete colors[key]; save("uph.picks", picks); save("uph.colors", colors); set({ picks, colors });
+  // Marka seçilince sürücüsü bulunabilen cihaz yeniden denenir (adını söylemeyen Rampage mouse'ları gibi).
+  if (product) for (const d of allDevices(get())) if (`${d.vendorId}:${d.productId}` === key && ["mouse", "keyboard"].includes(d.category) && (!get().sessions[d.id]?.client || d.vendorId === 0x30fa)) void connect(d.id, true);
+}
 export function setColor(key: string, color: string) { const colors = { ...get().colors, [key]: color }; save("uph.colors", colors); set({ colors }); }
 export function setHidden(hidden: string[]) { save("uph.hidden", hidden); set({ hidden }); }
 export const setShowUnknown = (showUnknown: boolean) => { save("uph.unknown", showUnknown); set({ showUnknown }); };

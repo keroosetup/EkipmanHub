@@ -51,6 +51,22 @@ const TABLE: Row[] = [
   ...both("furycube", D("fury-indir", "FURYCUBE", "https://www.furycube.com/pages/drivers")),
   // Rampage'in web ayar sayfası yok; Windows programları kendi indirme sayfasında.
   ...both("rampage", D("rampage-indir", "Rampage", "https://www.rampage.com.tr/pages/download")), ["rampage", "audio", D("rampage-indir", "Rampage", "https://www.rampage.com.tr/pages/download")],
+  // Kaynak: womierkeyboard.com/pages/softwares (26.12.2026)
+  ["womier", "keyboard", S("womier-98", "Womier WK98 ve M98", "https://womier.driveall.cn/jx/#/"), /\b(WK|M) ?98\b/i], ["womier", "keyboard", S("womier-m68", "Womier M68 HE V2", "https://womier.driveall.cn/#/"), /M ?68 ?HE ?V ?2/i],
+  ["womier", "keyboard", S("womier-l80", "Womier L80", "https://prod.driveall.cn/"), /\bL ?80\b/i], ["womier", "keyboard", S("womier-l98", "Womier L98", "https://womier_l98.driveall.cn/"), /\bL ?98\b/i], ["womier", "keyboard", S("womier-sk30", "Womier SK30", "https://customer.driveall.cn/"), /\bSK ?30\b/i],
+  ["womier", "keyboard", S("womier-he", "Womier HE", "https://qmk.top/"), /\b(S?K75 ?TMR|WD75 ?HE|SK61 ?HE|M68 ?HE ?PRO)\b/i],
+  ["womier", "mouse", S("womier-rm1", "Womier RM1", "https://driver.simontek.cn/?model=Womier"), /\bRM ?1\b/i], ["womier", "mouse", S("womier-g56", "Womier G56", "https://driver.simontek.cn/?model=G56"), /\bG ?56\b/i], ["womier", "mouse", S("womier-g57", "Womier G57", "https://d0e21.yjx2012.com/"), /\bG ?57\b/i], ["womier", "mouse", S("womier-g58", "Womier G58", "https://g58.yjx2012.com/"), /\bG ?58\b/i],
+  ...both("womier", D("womier-indir", "Womier", "https://womierkeyboard.com/pages/softwares")),
+  // Kaynak: iqunix.com menüsü; seri adına göre üç ayrı sayfa
+  ["iqunix", "keyboard", S("iqunix-ev", "IQUNIX EV", "https://ev.iqunix.com/"), /\bEV ?\d/i], ["iqunix", "keyboard", S("iqunix-ez", "IQUNIX EZ", "https://ez.iqunix.com/"), /\bEZ ?\d/i], ["iqunix", "keyboard", S("iqunix-ec", "IQUNIX EC", "https://ec.iqunix.com/"), /\bEC ?\d/i],
+  ["lofree", "keyboard", S("lofree", "Lofree Control HUB", "https://www.lofree.tech/home"), /flow ?lite/i], ...both("lofree", D("lofree-indir", "Lofree", "https://www.lofree.co/pages/download-center")),
+  ["wobkey", "keyboard", D("wobkey-indir", "WOBKEY", "https://wobkey.com/pages/rainy_75_support")],
+  ["xvx", "keyboard", D("xvx-indir", "XVX", "https://www.xvxchannel.com/pages/softwares")],
+  ...(["feker", "cidoo", "leobog", "sikakeyb", "royalaxe", "machenike"] as const).map((b): Row => [b, "keyboard", D("epomaker-indir", "EPOMAKER sürücü listesi", "https://epomaker.com/blogs/software")]),
+  ["fl-esports", "keyboard", D("whatgeek-indir", "WhatGeek sürücü listesi", "https://www.whatgeek.com/pages/software-downloads")],
+  ...both("redragon", D("redragon-indir", "Redragon", "https://redragonshop.com/pages/software")), ...both("trust", D("trust-indir", "Trust", "https://support.trust.com/tr/support/home")),
+  ...both("msi", D("msi-indir", "MSI Center", "https://www.msi.com/Landing/MSI-Center")), ["hhkb", "keyboard", D("hhkb-indir", "HHKB Keymap Tool", "https://happyhackingkb.com/download/")],
+  ["das-keyboard", "keyboard", D("das-indir", "Das Keyboard Q", "https://www.daskeyboard.io/get-started/software/")], ["realforce", "keyboard", D("realforce-indir", "REALFORCE", "https://www.realforce.co.jp/en/support/download/index.html")],
   ...both("corsair", S("corsair", "Corsair Web Hub", "https://www.corsair.com/web-hub/index.html")),
 ];
 export const VIA_SITE = S("via", "VIA", "https://usevia.app/");

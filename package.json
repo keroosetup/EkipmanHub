@@ -1,7 +1,7 @@
 {
   "name": "ekipmanhub",
   "productName": "EkipmanHub",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "license": "AGPL-3.0-or-later",
   "description": "Klavye, mouse, kulaklık ve mikrofon ayar merkezi",
   "author": "EkipmanHub",
@@ -51,6 +51,7 @@
       "dist",
       "dist-electron",
       "LICENSE",
+      "THIRD_PARTY.md",
       "src/vendor/rnnoise.LICENSE",
       "build/icon.png",
       "package.json",

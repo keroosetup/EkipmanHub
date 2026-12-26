@@ -19,7 +19,7 @@ AGPL-3.0-or-later (bkz. `LICENSE`). `vendor/` içindeki paketler OpenMouse proje
 
 Ürün fotoğrafları programla dağıtılmaz; çalışırken wraithesports.com ürün listesinden alınır ve telif hakları sahiplerine aittir.
 
-Ek kaynaklar: WLMouse ışık paketleri Creationsss/wl-mouse (AGPL-3.0), ATK ışık modları SunnybeeXD/OpenATK (MIT, © 2026 Sunnybee), kulaklık kimlikleri Sapd/HeadsetControl (GPL-3.0). EQ, kullanıcının kendi kurduğu Equalizer APO üzerinden çalışır.
+Ek kaynaklar: Rampage SMX-R47 ferdioz61/smx-r47-studio ve Rampage Blink Livicianaa/rampage-blink-driver (ikisi de MIT, metinleri THIRD_PARTY.md dosyasında), VIA klavye kimlikleri the-via/keyboards (GPL-3.0), WLMouse ışık paketleri Creationsss/wl-mouse (AGPL-3.0), ATK ışık modları SunnybeeXD/OpenATK (MIT, © 2026 Sunnybee), kulaklık kimlikleri Sapd/HeadsetControl (GPL-3.0). EQ, kullanıcının kendi kurduğu Equalizer APO üzerinden çalışır.
 
 ## Mini kurulum
 `npm run dist` ardından `python3 build/kucuk/hazirla.py <electron zip'inin açıldığı klasör>` ve

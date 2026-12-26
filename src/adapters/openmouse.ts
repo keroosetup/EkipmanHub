@@ -197,6 +197,9 @@ export function pick(real: readonly HIDDevice[], kind?: string): Session | null 
 }
 export const openmouse: DriverModule = {
   id: "openmouse", level: "exact",
-  brandIds: ["angry-miao", "arbiter-studio", "atk", "darmoshark", "fantech", "fgg-madlions", "finalmouse", "g-wolves", "hitscan", "ipi", "lamzu", "mchose", "ninjutso", "orbitalworks", "pulsar", "pwnage", "rawm", "scyrox", "teevolution", "valkyrie", "velota", "vgn", "vxe", "wallhack", "wlmouse", "wuque-studio", "zaopin", "razer", "logitech-g", "steelseries", "corsair", "hyperx", "asus-rog", "endgame-gear", "keychron", "glorious", "turtle-beach-roccat"],
+  brandIds: ["angry-miao", "arbiter-studio", "atk", "darmoshark", "fantech", "fgg-madlions", "finalmouse", "g-wolves", "hitscan", "ipi", "lamzu", "mchose", "ninjutso", "orbitalworks", "pulsar", "pwnage", "rawm", "scyrox", "teevolution", "valkyrie", "velota", "vgn", "vxe", "wallhack", "wlmouse", "wuque-studio", "zaopin", "razer", "logitech-g", "steelseries", "corsair", "hyperx", "asus-rog", "endgame-gear", "keychron", "glorious", "turtle-beach-roccat",
+    "redragon", "microsoft", "incott", "a4tech-bloody", "motospeed", "ajazz", "aula", "huawei", "rapoo", "cooler-master", "leobog", "dareu", "thermaltake", "xiaomi", "8bitdo", "delux", "edifier-hecate", "gravastar", "steelseries-apex",
+    // Klavyeleri VIA konuşan markalar; kimlikleri via.json'da.
+    "drop", "durgod", "feker", "geonworks", "kbdcraft", "kbdfans", "meletrix", "owlab", "skyloong"],
   open: async (d, hid) => (hid.length ? pick(hid, d.category) : null),
 };

@@ -1,9 +1,11 @@
 import { BRANDS, findBrand } from "./catalog";
-import IDS from "./ids.json";
+import USB from "./ids.json";
+import VIA from "./via.json";
 import { headsetName, headsetVendor } from "./headsets";
 import { tx } from "./dil";
 import type { Category, Peripheral, RawHid, TransportKind } from "./types";
 
+const IDS = { ...VIA, ...USB } as unknown as Record<string, [string, string, string?]>;
 const hex = (n: number) => n.toString(16).padStart(4, "0");
 
 /** Adını genel bildiren ama kimliği bilinen cihazlar (kaynak: Oztturk/WraithLinux). */
@@ -56,7 +58,7 @@ export function groupDevices(raw: RawHid[]): Peripheral[] {
     const product = list.find((d) => d.product?.trim())?.product?.trim() ?? "";
     // 093a:522c kimliğini Incott da kullanır; cihaz adını söylüyorsa ona inanılır.
     const known = /incott/i.test(product) ? undefined : KNOWN[`${hex(vendorId)}:${hex(productId)}`];
-    const headset = headsetName(vendorId, productId), listed = known ? undefined : (IDS as unknown as Record<string, [string, string, string?]>)[`${hex(vendorId)}:${hex(productId)}`];
+    const headset = headsetName(vendorId, productId), listed = known ? undefined : IDS[`${hex(vendorId)}:${hex(productId)}`];
     const brand = findBrand({ vendorId, name: known ?? headset ?? product, manufacturer }, listed?.[0]);
     const model = listed?.[2] && brand?.id === listed[0] && VAGUE.test(product) ? (brand.match.test(listed[2]) ? listed[2] : `${BRANDS.find((b) => b.id === listed[0])!.name.split(" / ")[0]} ${listed[2]}`) : undefined;
     const name = known ?? headset ?? model ?? (product || (brand ? tx("{0} cihazı", brand.name) : tx("Bilinmeyen cihaz {0}", `${hex(vendorId)}:${hex(productId)}`)));

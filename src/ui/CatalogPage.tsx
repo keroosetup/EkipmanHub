@@ -9,7 +9,7 @@ import { useHub } from "../core/store";
 import { Caps, Tabs } from "./parts";
 import { ShopImage } from "./ShopImage";
 
-export const brandStatus = (b: Brand) => brandHasDriver(b.id) ? { text: tx("Bazı modellerinin sürücüsü var"), tone: "text-teal" } : sitesOf(b.id).some((x) => !x.download) ? { text: tx("Ayar sayfası uygulamanın içinde açılır"), tone: "text-teal" } : sitesOf(b.id).length ? { text: tx("Kendi Windows programıyla ayarlanır"), tone: "text-amber" } : b.kind === "passive" ? { text: tx("Ayarlanacak bağlantısı yok"), tone: "text-dim" } : { text: tx("Tanınır, ayarı henüz yok"), tone: "text-amber" };
+export const brandStatus = (b: Brand) => brandHasDriver(b.id) ? { text: tx("Bazı modellerinin sürücüsü var"), tone: "text-teal" } : sitesOf(b.id).some((x) => !x.download) ? { text: tx("Ayar sayfası uygulamanın içinde açılır"), tone: "text-teal" } : sitesOf(b.id).length ? { text: tx("Kendi Windows programıyla ayarlanır"), tone: "text-amber" } : b.kind === "passive" ? { text: tx("Ayarlanacak bağlantısı yok"), tone: "text-dim" } : b.categories.every((c) => c === "audio" || c === "mic") ? { text: tx("Ses ayarları uygulamanın içinde"), tone: "text-teal" } : b.categories.includes("audio") ? { text: tx("Kulaklığı ayarlanır, mouse ve klavyesi yalnızca tanınır"), tone: "text-teal" } : { text: tx("Tanınır, ayarı henüz yok"), tone: "text-amber" };
 export function CatalogPage() {
   const [q, setQ] = useState(""), [cat, setCat] = useState<Category | "all">("all"), [open, setOpen] = useState<Brand | null>(null);
   const products = useHub((s) => s.products);
