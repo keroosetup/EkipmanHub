@@ -116,7 +116,8 @@ function Card({ device, wide, compact }: { device: Peripheral; wide: boolean; co
 }
 function DevicePage({ device }: { device: Peripheral }) {
   const x = useHub((s) => s.sessions[device.id]), st = x?.status as MouseState | KeyboardState | null | undefined, pick = useHub((s) => s.picks[`${device.vendorId}:${device.productId}`]);
-  const site = deviceSite(device, pick) ?? (device.category === "keyboard" && !device.demo && device.interfaces.some((i) => i.usagePage === 0xff60 && i.usage === 0x61) ? VIA_SITE : null), [web, setWeb] = useState(!!site?.first && !site.download);
+  const own = deviceSite(device, pick), via = device.category === "keyboard" && !device.demo && device.interfaces.some((i) => i.usagePage === 0xff60 && i.usage === 0x61);
+  const site = via && (!own || own.download) ? VIA_SITE : own, [web, setWeb] = useState(!!site?.first && !site.download);
   const link = linkState({ present: true, transport: device.transport, online: st?.online ?? null, connection: st?.connection });
   const name = pick ? shortTitle(pick) : st?.name && !device.demo ? st.name : device.name;
   // Uygulamanın kendi sürücüsü bu modele bağlanamazsa üreticinin sayfası kendiliğinden açılır.
@@ -125,7 +126,7 @@ function DevicePage({ device }: { device: Peripheral }) {
   if (site && web) return <>
     <header className="mb-3 flex items-center gap-3"><h1 className="flex-1 truncate text-xl font-semibold">{name}</h1>{!site.first && <button type="button" className="cap" onClick={() => { asked.current = true; setWeb(false); }}>Uygulamanın kendi sayfası</button>}<SiteReload /></header>
     <SitePage site={site} device={device} /></>;
-  if (device.category === "audio") return <><div className="flex items-start gap-4"><h1 className="flex-1 text-2xl font-semibold">{name}</h1>{site && <button type="button" className="cap" onClick={() => setWeb(true)}>{site.name} sayfasını aç</button>}</div><p className="mt-1 mb-5 text-dim">{device.id === JACK_ID ? "3,5 mm girişte" : "USB ile takılı"}</p><HeadsetPage device={device} /></>;
+  if (device.category === "audio") return <><div className="flex items-start gap-4"><h1 className="flex-1 text-2xl font-semibold">{name}</h1>{site && <button type="button" className="cap" onClick={() => (site.download ? void window.uph?.siteDownload(site.key) : setWeb(true))}>{site.download ? `${site.name} indirme sayfası` : `${site.name} sayfasını aç`}</button>}</div><p className="mt-1 mb-5 text-dim">{device.id === JACK_ID ? "3,5 mm girişte" : "USB ile takılı"}</p><HeadsetPage device={device} /></>;
   if (device.category === "mic") return <><h1 className="text-2xl font-semibold">{name}</h1><p className="mt-1 mb-5 text-dim">{device.vendorId ? "USB ile takılı" : "Bilgisayarın kendi girişi"}</p><MicPanel label={device.audioMatch ?? device.name} /></>;
   return (
     <>

@@ -33,6 +33,7 @@ export function createSite(win: () => BrowserWindow | null, say: (state: { key: 
       wc.setWindowOpenHandler(({ url }) => { if (ok(url)) void wc.loadURL(url); else outside(url); return { action: "deny" }; });
       const guard = (e: { preventDefault(): void }, url: string) => { if (!ok(url)) { e.preventDefault(); outside(url); } };
       wc.on("will-navigate", (e, url) => guard(e, url)); wc.on("will-redirect", (e, url, _s, main) => { if (main) guard(e, url); });
+      if (next.zoom) { const z = next.zoom; wc.on("dom-ready", () => wc.setZoomFactor(z)); }
       let failed = false;
       wc.on("did-start-navigation", (d) => { if (d.isMainFrame && !d.isSameDocument) failed = false; });
       wc.on("did-fail-load", (_e, code, _t, _u, main) => { if (main && code !== -3 && view === v) { failed = true; v.setVisible(false); say({ key: next.key, state: "error" }); } });

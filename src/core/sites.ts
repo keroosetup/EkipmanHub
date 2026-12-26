@@ -1,7 +1,7 @@
 import type { Category } from "./types";
 
 /** Üreticinin kendi web ayar sayfası. Uygulama yalnızca bu listedeki adresleri kendi içinde açar. */
-export interface Site { key: string; name: string; url: string; /** Uygulamanın kendi sürücüsü yok: sayfa doğrudan bununla açılır. */ first?: boolean; /** Ayar sayfası değil, üreticinin indirme sayfası; tarayıcıda açılır. */ download?: boolean }
+export interface Site { key: string; name: string; url: string; /** Uygulamanın kendi sürücüsü yok: sayfa doğrudan bununla açılır. */ first?: boolean; /** Ayar sayfası değil, üreticinin indirme sayfası; tarayıcıda açılır. */ download?: boolean; /** Sayfa geniş ekran istiyorsa küçültülerek gösterilir. */ zoom?: number }
 const S = (key: string, name: string, url: string, first?: boolean): Site => ({ key, name, url, ...(first ? { first } : {}) });
 type Row = [brand: string, category: Category, site: Site, only?: RegExp];
 /** Tarayıcıdan ayar yapılamayan modeller: yalnızca üreticinin indirme sayfası vardır. */
@@ -42,11 +42,21 @@ const TABLE: Row[] = [
   ["dareu", "mouse", S("dareu-yeni", "Dareu UniHub", "https://webhub.dareu.com/"), /ultra ?09|A950 ?G|\bAE ?[56]\b/i], ["dareu", "keyboard", S("dareu-yeni", "Dareu UniHub", "https://webhub.dareu.com/"), /flex ?(87|98)|cool ?98|A98 ?pro|blade/i], ...both("dareu", S("dareu", "Dareu", "https://driver.dareu.com/")),
   ...both("ajazz", S("ajazz", "AJAZZ", "https://ajazz.driveall.cn/#/")),
   ["yunzii", "mouse", S("yunzii-mouse", "YUNZII", "https://controlhub.top/YUNZII/")], ["yunzii", "keyboard", S("yunzii-al21", "YUNZII", "https://qmk.top/"), /AL ?21/i], ["yunzii", "keyboard", S("yunzii-c75", "YUNZII", "https://yunzii.hubx.pro/"), /C ?75/i], ["yunzii", "keyboard", S("yunzii", "YUNZII", "https://yunzii.driveall.cn/")],
+  // Kaynak: furycube.com/pages/drivers altındaki model sayfaları (26.12.2026)
+  ["furycube", "keyboard", S("fury-xs", "FURYCUBE M68HE (XS)", "https://furycube.xsyd.top/", true), /M68.*\bXS\b/i],
+  ["furycube", "keyboard", { ...S("fury-he", "FURYCUBE HE V2", "https://www.he.furycube.com/", true), zoom: 0.7 }, /M68.*V ?2\b|M35|AE30|AE75 ?HE/i],
+  ["furycube", "keyboard", S("fury-he-eski", "FURYCUBE M30HE ve M68HE", "https://driver.furycube.com/", true), /M30|M68/i],
+  ["furycube", "mouse", { ...S("fury-mouse", "FURYCUBE Mouse", "https://inputdrv.com/Furycube", true), zoom: 0.7 }, /\b(G7|G9|G11|G13 ?S)\b/i],
+  ["furycube", "mouse", S("fury-hub", "FURYCUBE Control HUB", "https://controlhub.top/Furycube/", true), /\b(G11 ?X|G13 ?PRO|G16|R7(?! ?wired)|R9)\b/i],
+  ...both("furycube", D("fury-indir", "FURYCUBE", "https://www.furycube.com/pages/drivers")),
+  // Rampage'in web ayar sayfası yok; Windows programları kendi indirme sayfasında.
+  ...both("rampage", D("rampage-indir", "Rampage", "https://www.rampage.com.tr/pages/download")), ["rampage", "audio", D("rampage-indir", "Rampage", "https://www.rampage.com.tr/pages/download")],
   ...both("corsair", S("corsair", "Corsair Web Hub", "https://www.corsair.com/web-hub/index.html")),
 ];
 export const VIA_SITE = S("via", "VIA", "https://usevia.app/");
 export const SITES: readonly Site[] = [...new Map([...TABLE.map((t) => t[2]), VIA_SITE].map((s) => [s.key, s])).values()];
 export const siteFor = (brandId: string | null, category: Category, model = ""): Site | null => TABLE.find((t) => t[0] === brandId && t[1] === category && (!t[3] || t[3].test(model)))?.[2] ?? null;
+export const sitesOf = (brandId: string): Site[] => [...new Map(TABLE.filter((t) => t[0] === brandId).map((t) => [t[2].key, t[2]])).values()];
 /** Sayfa kendi alan adının içinde gezebilir (örneğin legacy.w1.software), dışarı çıkamaz. */
 export function onSite(site: Site, url: string): boolean {
   try { const u = new URL(url), root = new URL(site.url).hostname.replace(/^www\./, ""); return u.protocol === "https:" && (u.hostname === root || u.hostname.endsWith(`.${root}`)); } catch { return false; }

@@ -63,5 +63,5 @@ const $=i=>document.getElementById(i);$("eq").innerHTML=F.map(f=>`<div><i></i>${
 const bars=[...document.querySelectorAll("#eq i")],btn=[...document.querySelectorAll("#pick button")];
 const go=n=>{btn.forEach((b,i)=>b.setAttribute("aria-pressed",i===n));$("help").textContent=M[n][1];bars.forEach((b,i)=>{const g=M[n][2][i]*7;b.style.setProperty("--u",Math.max(0,g)+.8);b.style.setProperty("--d",Math.max(0,-g)+.8)})};
 btn.forEach((b,i)=>b.onclick=()=>go(i));go(0);
-$("list").innerHTML="Wraith,ATK,VXE,VGN,FGG Madlions,WLMouse,Xrades,AULA,Akko,MonsGeek,Attack Shark,Royal Kludge,NuPhy,Wooting,Keychron,Lamzu,Pulsar,G-Wolves,VAXEE,Finalmouse,MelGeek,DrunkDeer,EPOMAKER,AJAZZ,Dareu,YUNZII,Rapoo,Corsair".split(",").map(x=>`<li>${x}</li>`).join("");
+$("list").innerHTML="Wraith,ATK,VXE,VGN,FGG Madlions,WLMouse,Xrades,Rampage,FURYCUBE,AULA,Akko,MonsGeek,Attack Shark,Royal Kludge,NuPhy,Wooting,Keychron,Lamzu,Pulsar,G-Wolves,VAXEE,Finalmouse,MelGeek,DrunkDeer,EPOMAKER,AJAZZ,Dareu,YUNZII,Rapoo,Corsair".split(",").map(x=>`<li>${x}</li>`).join("");
 }</script></body></html>

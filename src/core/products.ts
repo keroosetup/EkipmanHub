@@ -2,7 +2,7 @@ import type { Category } from "./types";
 /** Mağaza listesindeki bir ürün. Görselin kendisi değil adresi tutulur. */
 export interface Product { title: string; vendor: string; type: string; image: string; handle: string; /** İlk fotoğraf temizlenemezse denenecek yedekler. */ more?: string[]; colors?: { name: string; image: string }[] }
 
-const GENERIC = /^(wireless|kablosuz|mouse|keyboard|klavye|klavyesi|gaming|dongle|receiver|usb|device|dragonfly|blazing|sky|aluminyum|alüminyum|magnezyum|karbon|fiber|series|serisi|mekanik|kulaklık|kulaklik|iem|fgg|esports|headset|headsets|headphone|headphones|earphone|earphones|in|ear|monitor|monitors|black|white|audio|usb|c|ampligame|wired|rgb|pc|official)$/;
+const GENERIC = /^(wireless|kablosuz|mouse|keyboard|klavye|klavyesi|gaming|dongle|receiver|usb|device|dragonfly|blazing|sky|aluminyum|alüminyum|magnezyum|karbon|fiber|series|serisi|mekanik|lightweight|ultra|office|mechanical|magnetic|keyboards|oyuncu|kulaklık|kulaklik|iem|fgg|esports|headset|headsets|headphone|headphones|earphone|earphones|in|ear|monitor|monitors|black|white|audio|usb|c|ampligame|wired|rgb|pc|official)$/;
 export function coreTokens(name: string, brand: string): string[] {
   const words = (t: string) => t.toLocaleLowerCase("en").replace(/\([^)]*\)/g, " ").replace(/\b(1|2|4|8)k\b|\b2\.4 ?g(hz)?\b/g, " ").replace(/([a-z])(\d)/g, "$1 $2").replace(/(\d)([a-z])/g, "$1 $2").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const own = new Set([...words(brand), "madlions"]);
@@ -16,7 +16,14 @@ const SWATCH: [RegExp, string][] = [[/beyaz|white|kar\b|snow/i, "#f4f4f2"], [/si
 /** Renk adından düğme rengi; bilinmeyen adda null döner ve küçük fotoğraf gösterilir. */
 export const swatch = (name: string): string | null => SWATCH.find(([r]) => r.test(name))?.[1] ?? null;
 export const inColor = (p: Product, color: string | undefined): Product => { const c = p.colors?.find((x) => x.name === color); return c ? { ...p, image: c.image } : p; };
-export const shortTitle = (p: Product): string => p.title.replace(/\s*\([^)]*\)/g, "").replace(/\s+(Wireless Mouse|Alüminyum Klavye|Mekanik Klavye|Klavye|Mouse|IEM Kulaklık|Kulaklık)$/i, "").trim();
+/** Özelliklerle dolu mağaza başlığından model adını çıkarır: "ZENITH PRO - 4000 Hz Kablosuz…" → "Rampage ZENITH PRO". */
+function modelName(p: Product): string | null {
+  if (/^furycube$/i.test(p.vendor)) return p.title.replace(/\b(ultra[ -]?lightweight|lightweight|wireless|gaming|office|silent|mechanical(-feel)?|hall effect|magnetic|switch|keyboards?|mouse|with swappable battery)\b/gi, " ").replace(/\s+/g, " ").trim();
+  if (!/^rampage$/i.test(p.vendor)) return null;
+  const head = /^(.{2,30}?)\s+-\s/.exec(p.title)?.[1] ?? p.title.split(/\s+(?=(?:makrolu|rgb|\d+ ?dpi|\d+ (?:makro|tuşlu)|kablosuz|bluetooth|hot swap|us layout|red|blue|brown|usb|type-c|rainbow|gökkuşağı|3[.,]5 ?mm|7\.1|tws|oyuncu|mekanik|low profile|bilek|siyah|beyaz|combo|değiştirilebilir|sessiz)(?:\s|$|[-/]))/i)[0]!;
+  return /^(kablosuz|rgb|siyah|beyaz)/i.test(head) ? null : `Rampage ${head.replace(/^rampage\s+/i, "")}`;
+}
+export const shortTitle = (p: Product): string => modelName(p) ?? p.title.replace(/\s*\([^)]*\)/g, "").replace(/\s+(Wireless Mouse|Alüminyum Klavye|Mekanik Klavye|Klavye|Mouse|IEM Kulaklık|Kulaklık)$/i, "").trim();
 
 /**
  * Takılı modelin ürününü bulur. Yanlış model göstermektense hiç göstermez:

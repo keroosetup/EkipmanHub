@@ -97,7 +97,7 @@ export function openDevice(id: string) {
 /** Cihazın üretici sayfası; kullanıcı modeli listeden seçtiyse onun markası geçerlidir. */
 export function deviceSite(d: Peripheral, pick: Product | undefined): Site | null {
   if (d.demo) return null;
-  return siteFor(!d.brandId && pick && /^wraith/i.test(pick.vendor) ? "wraith" : d.brandId, d.category, `${d.name} ${pick?.title ?? ""}`);
+  return siteFor(d.brandId ?? (pick ? BRANDS.find((b) => sameBrand(pick, b.name))?.id ?? null : null), d.category, `${d.name} ${pick?.title ?? ""}`);
 }
 const ATK_FAMILY = ["atk", "vxe", "vgn", "velota"];
 /** Kimliğinden markası belli olan cihaza başka markanın modeli verilemez: RS7 takılıyken W65 seçilip Wraith sayfası açılmasın. */

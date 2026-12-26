@@ -26,15 +26,21 @@ export function parsePage(json: unknown): Product[] {
 /** Yalnızca mağazanın görsel sunucusundan indirme yapılır. */
 export function isImage(url: string): boolean { try { const u = new URL(url); return u.protocol === "https:" && u.hostname === CDN; } catch { return false; } }
 
-/** Ek kaynaklar: kulaklık mağazalarından yalnızca ses ürünleri, Xrades'ten kendi klavye ve mouse'ları alınır. */
-const EXTRA = [["https://hyperx.com", "hyperx3.json"], ["https://headphones.com", "kulaklik3.json"], ["https://fifinemicrophone.com", "fifine3.json"], ["https://www.xrades.com", "xrades.json"]] as const;
-const xrades = (p: Product): Product[] => { const type = /klavye|keyboard/i.test(p.title) ? "Keyboard" : /mouse/i.test(p.title) && !/mouse ?pad/i.test(p.title) ? "Mouse" : /kulakl[ıi]k|headset/i.test(p.title) ? "Headset" : null; return type ? [{ ...p, vendor: "Xrades", type }] : []; };
+/** Ek kaynaklar: kulaklık mağazalarından yalnızca ses ürünleri, üretici mağazalarından klavye, mouse ve kulaklıklar alınır. */
+const EXTRA = [["https://hyperx.com", "hyperx3.json"], ["https://headphones.com", "kulaklik3.json"], ["https://fifinemicrophone.com", "fifine3.json"], ["https://www.xrades.com", "xrades.json"], ["https://www.rampage.com.tr", "rampage.json"], ["https://www.furycube.com", "furycube.json"]] as const;
+const MAKERS: Record<string, string> = { "xrades.json": "Xrades", "rampage.json": "Rampage", "furycube.json": "FURYCUBE" };
+/** Üretici mağazasındaki ürünün türü adından bulunur; stant, ped, tuş takımı ve mousepad gibi aksesuarlar alınmaz. */
+export function ownProduct(p: Product, vendor: string): Product[] {
+  const t = `${p.type} ${p.title}`; if (/keycap|kulakl[ıi]k ped|\bped[iı]\b|\bstand(?!l)|holder|bungee|switch puller/i.test(t)) return [];
+  const type = /klavye|keyboard/i.test(t) ? "Keyboard" : /mouse ?pad|desk ?mat/i.test(t) ? null : /\bmouse\b|\bmice\b/i.test(t) ? "Mouse" : /kulakl|headset|headphone/i.test(t) ? "Headset" : null;
+  return type ? [{ ...p, vendor, type }] : [];
+}
 const audioOnly = (list: Product[]) => list.filter((p) => /headset|headphone|earphone|in-ear|iem|earbud/i.test(`${p.type} ${p.title}`) && !/bundle|open box|b-stock|microphone|\bdac\b|\bamp\b|cable|stand|pads?\b|case\b/i.test(p.title)).map((p) => (/headphone|headset|earphone|in-ear|iem|earbud/i.test(p.type) ? p : { ...p, type: "Headset" }));
 const keep = (p: Product) => !/evo ?x/i.test(p.title) && (!/fifine/i.test(p.vendor) || /\bH13\b/i.test(p.title));
 /** ready: diskte ne varsa hemen verir; ardından her mağaza geldikçe liste büyür. */
 export async function loadAll(dir: string, get: Fetch, ready: (list: Product[]) => void = () => {}): Promise<Product[]> {
   const shops: (readonly [string, string])[] = [[SHOP, "urunler3.json"], ...EXTRA], parts: Product[][] = shops.map(() => []);
-  const all = () => parts.flatMap((l, i) => (i === 0 ? l : shops[i]![1] === "xrades.json" ? l.flatMap(xrades) : audioOnly(l))).filter(keep);
+  const all = () => parts.flatMap((l, i) => (i === 0 ? l : MAKERS[shops[i]![1]] ? l.flatMap((p) => ownProduct(p, MAKERS[shops[i]![1]]!)) : audioOnly(l))).filter(keep);
   await Promise.all(shops.map(async ([, file], i) => { try { const old = JSON.parse(await readFile(path.join(dir, file), "utf8")); if (Array.isArray(old.list)) parts[i] = old.list; } catch { /* ilk açılış */ } }));
   if (all().length) ready(all());
   await Promise.all(shops.map(async ([shop, file], i) => { const now = await loadProducts(dir, get, Date.now(), 100, shop, file); if (now.length && JSON.stringify(now) !== JSON.stringify(parts[i])) { parts[i] = now; ready(all()); } }));
