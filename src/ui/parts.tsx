@@ -1,11 +1,12 @@
+import { dec, pct, tx } from "../core/dil";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Outcome } from "../core/store";
 import type { LightingState } from "../core/types";
 
 export function Result({ o }: { o?: Outcome }) {
   if (!o) return null;
-  const [text, color] = o.state === "busy" ? ["Yazılıyor…", "text-dim"] : o.state === "verified" ? ["Yazıldı, cihazdan okunup doğrulandı", "text-teal"]
-    : o.state === "mismatch" ? [`Cihaz bu değeri kabul etmedi (${o.got})`, "text-amber"] : [o.message, "text-red"];
+  const [text, color] = o.state === "busy" ? [tx("Yazılıyor…"), "text-dim"] : o.state === "verified" ? [tx("Yazıldı, cihazdan okunup doğrulandı"), "text-teal"]
+    : o.state === "mismatch" ? [tx("Cihaz bu değeri kabul etmedi ({0})", o.got), "text-amber"] : [tx(o.message), "text-red"];
   return <p role="status" className={`text-[13px] ${color}`}>{text}</p>;
 }
 export function Row({ label, help, outcome, children, off }: { label: string; help?: ReactNode; outcome?: Outcome; children?: ReactNode; off?: boolean }) {
@@ -25,7 +26,7 @@ export function Caps<T extends string | number>({ options, value, onPick, label,
   );
 }
 export const OnOff = ({ value, onPick, label }: { value: boolean | null | undefined; onPick(v: boolean): void; label: string }) =>
-  <Caps label={label} options={[{ value: "on", label: "Açık" }, { value: "off", label: "Kapalı" }]} value={value == null ? null : value ? "on" : "off"} onPick={(v) => onPick(v === "on")} />;
+  <Caps label={label} options={[{ value: "on", label: tx("Açık") }, { value: "off", label: tx("Kapalı") }]} value={value == null ? null : value ? "on" : "off"} onPick={(v) => onPick(v === "on")} />;
 
 /** Sürüklerken cihaza yazmaz; bırakınca bir kez yazar. */
 export function Slider({ value, min, max, step, unit, digits = 0, onCommit, label }: { value: number; min: number; max: number; step: number; unit: string; digits?: number; onCommit(v: number): void; label: string }) {
@@ -35,7 +36,7 @@ export function Slider({ value, min, max, step, unit, digits = 0, onCommit, labe
   return (
     <div className="flex w-full max-w-md items-center gap-4">
       <input type="range" aria-label={label} className="min-w-0 flex-1" min={min} max={max} step={step} value={v} onChange={(e) => setV(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
-      <output className="w-16 text-right">{unit === "%" ? `%${v.toFixed(digits)}` : `${v.toFixed(digits).replace(".", ",")} ${unit}`}</output>
+      <output className="w-16 text-right">{unit === "%" ? pct(v.toFixed(digits)) : `${dec(v.toFixed(digits))} ${unit}`}</output>
     </div>
   );
 }
@@ -53,16 +54,16 @@ export function LightEditor({ light, onChange, extra }: { light: LightingState; 
   const off = /^(Kapalı|Off)$/.test(light.mode ?? "");
   return (
     <div className="flex w-full flex-col gap-4">
-      <Caps label="Işık modu" options={light.modes.map((m) => ({ value: m, label: m }))} value={light.mode} onPick={(mode) => onChange({ ...light, mode })} />
+      <Caps label={tx("Işık modu")} options={light.modes.map((m) => ({ value: m, label: tx(m) }))} value={light.mode} onPick={(mode) => onChange({ ...light, mode })} />
       {!off && <>
-        {light.color != null && (!light.colorModes || light.colorModes.includes(light.mode ?? "")) && <label className="flex items-center gap-3"><span className="w-20 text-dim">Renk</span>
+        {light.color != null && (!light.colorModes || light.colorModes.includes(light.mode ?? "")) && <label className="flex items-center gap-3"><span className="w-20 text-dim">{tx("Renk")}</span>
           <input type="color" value={color} onChange={(e) => setColor(e.target.value)} onBlur={() => color !== light.color && onChange({ ...light, color })} />
-          <input className="field w-24" value={color} maxLength={7} aria-label="Renk kodu" onChange={(e) => setColor(e.target.value)} onKeyDown={(e) => e.key === "Enter" && onChange({ ...light, color })} />
-          <button type="button" className="cap" disabled={color === light.color} onClick={() => onChange({ ...light, color })}>Rengi yaz</button></label>}
-        {light.brightness != null && light.brightnessLevels && <div className="flex items-center gap-3"><span className="w-20 text-dim">Parlaklık</span><Caps label="Parlaklık" options={light.brightnessLevels.map((n) => ({ value: n, label: `%${n}` }))} value={light.brightness} onPick={(brightness) => onChange({ ...light, brightness })} /></div>}
-        {light.brightness != null && !light.brightnessLevels && <div className="flex w-full items-center gap-3"><span className="w-20 shrink-0 text-dim">Parlaklık</span><Slider label="Parlaklık" value={light.brightness} min={0} max={100} step={1} unit="%" onCommit={(brightness) => onChange({ ...light, brightness })} /></div>}
-        {light.speedMax && (!light.speedModes || light.speedModes.includes(light.mode ?? "")) && <div className="flex w-full items-center gap-3"><span className="w-20 shrink-0 text-dim">Hız</span><Slider label="Efekt hızı" value={Math.round(((light.speed ?? 0) / light.speedMax) * 100)} min={0} max={100} step={1} unit="%" onCommit={(v) => onChange({ ...light, speed: Math.round((v / 100) * light.speedMax!) })} /></div>}
-        {light.speeds && (!light.speedModes || light.speedModes.includes(light.mode ?? "")) && <div className="flex items-center gap-3"><span className="w-20 text-dim">Hız</span><Caps label="Efekt hızı" options={light.speeds.map((n) => ({ value: n, label: String(n) }))} value={light.speed} onPick={(speed) => onChange({ ...light, speed })} /></div>}
+          <input className="field w-24" value={color} maxLength={7} aria-label={tx("Renk kodu")} onChange={(e) => setColor(e.target.value)} onKeyDown={(e) => e.key === tx("Enter") && onChange({ ...light, color })} />
+          <button type="button" className="cap" disabled={color === light.color} onClick={() => onChange({ ...light, color })}>{tx("Rengi yaz")}</button></label>}
+        {light.brightness != null && light.brightnessLevels && <div className="flex items-center gap-3"><span className="w-20 text-dim">{tx("Parlaklık")}</span><Caps label={tx("Parlaklık")} options={light.brightnessLevels.map((n) => ({ value: n, label: pct(n) }))} value={light.brightness} onPick={(brightness) => onChange({ ...light, brightness })} /></div>}
+        {light.brightness != null && !light.brightnessLevels && <div className="flex w-full items-center gap-3"><span className="w-20 shrink-0 text-dim">{tx("Parlaklık")}</span><Slider label={tx("Parlaklık")} value={light.brightness} min={0} max={100} step={1} unit="%" onCommit={(brightness) => onChange({ ...light, brightness })} /></div>}
+        {light.speedMax && (!light.speedModes || light.speedModes.includes(light.mode ?? "")) && <div className="flex w-full items-center gap-3"><span className="w-20 shrink-0 text-dim">{tx("Hız")}</span><Slider label={tx("Efekt hızı")} value={Math.round(((light.speed ?? 0) / light.speedMax) * 100)} min={0} max={100} step={1} unit="%" onCommit={(v) => onChange({ ...light, speed: Math.round((v / 100) * light.speedMax!) })} /></div>}
+        {light.speeds && (!light.speedModes || light.speedModes.includes(light.mode ?? "")) && <div className="flex items-center gap-3"><span className="w-20 text-dim">{tx("Hız")}</span><Caps label={tx("Efekt hızı")} options={light.speeds.map((n) => ({ value: n, label: String(n) }))} value={light.speed} onPick={(speed) => onChange({ ...light, speed })} /></div>}
         {extra}
       </>}
     </div>

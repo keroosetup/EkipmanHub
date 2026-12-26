@@ -1,0 +1,67 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { pick } from "../src/adapters/openmouse";
+import { AutoSwitch, matchApp } from "../src/core/auto";
+import { batteries, LowBattery } from "../src/core/battery";
+import { BRANDS } from "../src/core/catalog";
+import { groupDevices } from "../src/core/enumeration";
+import { matchProduct, type Product } from "../src/core/products";
+import { clean, kindOf, modelOf, SHOPS, unique } from "../src/core/shops";
+import { siteFor } from "../src/core/sites";
+import { parseApps, parseFront } from "../electron/sound";
+import type { Peripheral } from "../src/core/types";
+
+(globalThis as { window?: unknown }).window ??= globalThis;
+type Row = [number, number, string, "k" | "m", [number, number | null][]];
+const rows = JSON.parse(readFileSync(new URL("./cihazlar.json", import.meta.url), "utf8")) as Row[];
+const rep = (reportId: number, reportCount = 64) => ({ reportId, items: [{ reportSize: 8, reportCount }] });
+/** Bilinen her USB kimliği takılmış gibi: tür, marka ve ayar ekranı bulunmalı, hiçbiri programı düşürmemeli. */
+test("bilinen bütün cihazlar sanal olarak takılır", () => {
+  let ready = 0, wrong = 0, noBrand = 0;
+  for (const [vendorId, productId, product, kind, own] of rows) {
+    const pages: [number, number | null][] = [...(own.length ? own : [[0xff00, 1], [0xffff, 0], [0xff60, 0x61]] as [number, number][]), [1, 2], [1, 6], [1, 0x80], [0xff01, 1], [0xff01, 2], [0xff02, 2], [0xff05, 1], [0xffa0, 1], [12, 1], [0xff13, 1]];
+    const all = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => rep(i)), cols = pages.map(([usagePage, usage]) => ({ usagePage, usage: usage ?? 1, inputReports: all, outputReports: all, featureReports: [rep(0, 90), ...all.slice(1)], children: [] }));
+    const d = groupDevices([{ vendorId, productId, product, usagePage: 1, usage: kind === "k" ? 6 : 2, interface: 0 }, ...cols.map((c, i) => ({ vendorId, productId, product, usagePage: c.usagePage, usage: c.usage, interface: i + 1 }))])[0]!;
+    const hid = (collections: unknown[]) => ({ vendorId, productId, productName: product, opened: false, collections, open: async () => {}, close: async () => {}, addEventListener() {}, removeEventListener() {}, sendReport: async () => {}, sendFeatureReport: async () => {}, receiveFeatureReport: async () => new DataView(new ArrayBuffer(64)) }) as unknown as HIDDevice;
+    const s = pick([...cols.map((c) => hid([c])), hid(cols)], d.category);
+    if (s || siteFor(d.brandId, d.category, d.name)) ready++; if (s && s.kind !== d.category) wrong++; if (!d.brandId) noBrand++;
+  }
+  console.log(`${rows.length} cihaz: ${ready} ayar ekranına gidiyor, ${noBrand} markasını bildirmiyor, ${wrong} türü belirsiz`);
+  expect(ready / rows.length).toBeGreaterThan(0.98); expect(wrong).toBeLessThan(5); expect(noBrand).toBeLessThan(90);
+}, 60000);
+test("adını söylemeyen alıcı kimliğinden tanınır, adını söyleyene dokunulmaz", () => {
+  const one = (vendorId: number, productId: number, product: string) => groupDevices([{ vendorId, productId, product, usagePage: 1, usage: 2, interface: 0 }])[0]!;
+  expect(one(0x1915, 0x0815, "2.4G Receiver")).toMatchObject({ brandId: "darmoshark", category: "mouse", name: "Darmoshark M5 V2S" });
+  expect(one(0x1915, 0x0815, "Hawk HK258").brandId).toBe("hawk"); expect(one(0x093a, 0x522c, "").name).toBe("Wraith W1");
+});
+test("programa göre ses modu: kısa geçişte değişmez, kullanıcının kuralı öndedir", () => {
+  const a = new AutoSwitch(), r = [{ app: "Oyunum.exe", name: "Oyunum", mode: "film" as const }];
+  expect(a.feed("VALORANT-Win64-Shipping", 0, r)).toBeUndefined(); expect(a.feed("VALORANT-Win64-Shipping", 2100, r)).toMatchObject({ mode: "game", name: "VALORANT" });
+  expect(a.feed("explorer", 3000, r)).toBeUndefined(); expect(a.feed("VALORANT-Win64-Shipping", 5000, r)).toBeUndefined(); expect(a.feed("EkipmanHub", 9000, r)).toBeUndefined();
+  expect(a.feed("discord", 10000, r)).toBeUndefined(); expect(a.feed("discord", 21000, r)).toBeUndefined(); expect(a.feed("discord", 22100, r)).toBeNull();
+  expect(a.feed("oyunum", 23000, r)).toBeUndefined(); expect(a.feed("oyunum", 25100, r)).toMatchObject({ mode: "film" });
+  expect(matchApp("spotify", [])?.mode).toBe("music"); expect(matchApp("constructor", [])).toBeNull(); expect(matchApp("cs2", [{ app: "cs2", name: "CS2", mode: "off" }])?.mode).toBe("off");
+  const b = (s: string) => Buffer.from(s).toString("base64"); expect(parseFront(`ok;${b("cs2")}`)).toBe("cs2"); expect(parseFront("none")).toBeNull(); expect(parseApps(`ok|${b("cs2")};${b("Counter-Strike 2")}`)).toEqual([{ app: "cs2", title: "Counter-Strike 2" }]); expect(parseApps("err")).toEqual([]);
+});
+test("pil: demo sayılmaz, her boşalmada bir kez haber verir", () => {
+  const d = { id: "a", demo: false } as Peripheral, l = (p: number, charging = false) => batteries([d, { id: "b", demo: true } as Peripheral], { a: { status: { batteryPercent: p, charging } }, b: { status: { batteryPercent: 5 } } }, () => "X"), w = new LowBattery();
+  expect([l(50), l(20), l(15), l(18), l(10, true), l(12)].map((x) => w.feed(x).length)).toEqual([0, 1, 0, 0, 0, 1]);
+});
+test("mağaza ürünleri: tür, sade ad, aksesuar elenir, tekrar edilmez", () => {
+  const shop = (b?: string) => SHOPS.find((s) => s.brand === b)!, p = (title: string, type = "", vendor = ""): Product => ({ title, type, vendor, image: "x", handle: title });
+  const names = (s: ReturnType<typeof shop>, ...l: Product[]) => clean(l, s).map((x) => `${x.vendor}/${x.type}/${x.title}`);
+  expect(names(shop("Attack Shark"), p("ATTACK SHARK X82 HE 75% Rapid Trigger Gaming Keyboard", "He Keyboard"), p("ATTACK SHARK R5 TURBO Carbon Fiber Wireless Mouse", "Mouse"), p("AJAZZ AK820 PRO Keyboard", "Gaming Keyboard"), p("ATTACK SHARK Coiled Cable", "Coiled Cable"), p("X11 Mouse Grip Tape", "Mouse"))).toEqual(["Attack Shark/Keyboard/Attack Shark X82 HE", "Attack Shark/Mouse/Attack Shark R5 TURBO", "AJAZZ/Keyboard/AJAZZ AK820 PRO"]);
+  expect(names(shop("ATK"), p("VXE MAD R Wireless Mouse", "Wireless Mice"))).toEqual(["VXE/Mouse/VXE MAD R"]);
+  expect(names(shop(undefined), p("Razer DeathAdder V3 Pro Ergonomic Wireless Gaming Mouse", "Gaming Mice", "Razer"), p("Logitech G305 Lightspeed Wireless Gaming Mouse - White", "Gaming Mice", "Logitech"), p("Tenda Router", "Wireless Routers", "Tenda"), p("AULA F75 Wireless Mechanical Keyboard", "", "mechkeysshop"))).toEqual(["Razer/Mouse/Razer DeathAdder V3 Pro", "Logitech G/Mouse/Logitech G G305 Lightspeed", "AULA/Keyboard/AULA F75"]);
+  expect(kindOf("SLX Titan", "", "Mouse")).toBe("Mouse"); expect(kindOf("Dongle - SLX", "", "Mouse")).toBeNull(); expect(kindOf("EC75", "Electronics > Electronics Accessories > Keyboards")).toBe("Keyboard");
+  expect(modelOf("🎁 HTS Plus Ultra 8K Wireless Mouse", /g-wolves/i)).toBe("HTS Plus Ultra");
+  const list = clean([p("Razer Viper V3 Pro Wireless - Black", "Gaming Mice", "Razer"), p("Razer Viper V3 Pro - White Mouse", "Gaming Mice", "Razer")], shop(undefined)); expect(unique(list)).toHaveLength(1);
+  expect(matchProduct(list, { name: "Razer Viper V3 Pro", brand: "Razer", category: "mouse" })?.title).toBe("Razer Viper V3 Pro");
+  expect(SHOPS.every((s) => !s.brand || BRANDS.some((b) => b.name === s.brand))).toBe(true); expect(new Set(SHOPS.map((s) => s.file)).size).toBe(SHOPS.length);
+});
+test("her metnin İngilizcesi var, yer tutucular eksiksiz", async () => {
+  // @ts-expect-error tür bilgisi olmayan betik
+  const { keys } = await import("../scripts/dil-denetle.mjs"), en = JSON.parse(readFileSync(new URL("../src/core/en.json", import.meta.url), "utf8")) as Record<string, string>;
+  expect((keys() as string[]).filter((k) => !(k in en))).toEqual([]);
+  const marks = (s: string) => [...s.matchAll(/\{\d\}/g)].map((m) => m[0]).sort().join(); expect(Object.entries(en).filter(([k, v]) => marks(k) !== marks(v)).map(([k]) => k)).toEqual([]); expect(Object.values(en).filter((v) => /[ğışçİŞĞÇ]/.test(v))).toEqual([]);
+});

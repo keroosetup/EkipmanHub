@@ -9,6 +9,7 @@ import { createUpdater, HOME } from "./update";
 import { cutLoad, cutSave, loadAll, loadImage } from "./products";
 import { createSite } from "./site";
 import { SITES } from "../src/core/sites";
+import { pct, tx, useLang } from "../src/core/dil";
 
 const NAME = "EkipmanHub";
 /** baslat.ts'ten gelir: node-hid ve motor kurulu programdan, geri kalan her şey en yeni sürümden. */
@@ -47,6 +48,17 @@ let shownOnce = false;
 const busy = new Set<string>(); let quitting = false, told = false, follow: ReturnType<typeof setInterval> | undefined;
 const site = createSite(() => (win && !win.isDestroyed() ? win : null), (state) => { if (win && !win.isDestroyed()) win.webContents.send("site:state", state); });
 
+let trayList: { name: string; percent: number; charging: boolean }[] = [];
+/** Sağ alttaki simge: üstüne gelince ve sağ tıklayınca cihazların pilini gösterir. */
+function drawTray(list: { name: string; percent: number; charging: boolean }[]) {
+  trayList = list; if (!tray) return; const lines = list.map((b) => `${b.name}: ${pct(b.percent)}${b.charging ? tx(", şarj oluyor") : ""}`);
+  tray.setToolTip([NAME, ...lines].join("\n").slice(0, 127));
+  tray.setContextMenu(Menu.buildFromTemplate([
+    ...lines.map((label) => ({ label, enabled: false })), ...(lines.length ? [{ type: "separator" as const }] : []),
+    { label: tx("Pencereyi göster"), click: () => { if (!win) createWindow(); win?.show(); win?.focus(); } },
+    { label: tx("Çık"), click: () => app.quit() },
+  ]));
+}
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 980, minHeight: 640,
@@ -54,7 +66,7 @@ function createWindow() {
     icon: path.join(__dirname, "../build/icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" },
   });
-  win.on("close", (e) => { if (quitting || !busy.size || !tray) return; e.preventDefault(); win?.hide(); if (!told) { told = true; tray.displayBalloon?.({ title: NAME, content: "Ses ayarın çalışmaya devam ediyor. Tamamen kapatmak için bu simgeye sağ tıklayıp Çık'ı seç." }); } });
+  win.on("close", (e) => { if (quitting || !busy.size || !tray) return; e.preventDefault(); win?.hide(); if (!told) { told = true; tray.displayBalloon?.({ title: NAME, content: tx("Ses ayarın çalışmaya devam ediyor. Tamamen kapatmak için bu simgeye sağ tıklayıp Çık'ı seç.") }); } });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (event) => event.preventDefault());
   void win.loadFile(path.join(__dirname, "../dist/index.html"));
@@ -107,6 +119,17 @@ else {
     });
     ipcMain.handle("sound:stop", async (_e, restore) => { clearInterval(follow); busy.delete("mod"); await sound.unroute(restore !== false); });
     ipcMain.handle("gate", async (_e, name) => { await fixed; if (typeof name !== "string") { busy.delete("mik"); await sound.ungate(); return true; } const ok = await sound.gate(name); if (ok) busy.add("mik"); return ok; });
+    // Öndeki programa göre ses modu: yalnızca kullanıcı açtıysa bakılır.
+    let look: ReturnType<typeof setInterval> | undefined;
+    ipcMain.handle("front:watch", (_e, on) => {
+      clearInterval(look); busy.delete("oto"); if (on !== true) return; busy.add("oto"); let asking = false;
+      look = setInterval(() => { if (asking) return; asking = true; void fixed.then(() => sound.front()).then((name) => { asking = false; if (name && win && !win.isDestroyed()) win.webContents.send("front", name); }); }, 1500);
+    });
+    ipcMain.handle("front:apps", async () => { await fixed; return sound.apps(); });
+    ipcMain.on("battery", (_e, list, low) => {
+      const clean = (v: unknown) => (Array.isArray(v) ? v : []).slice(0, 6).filter((b) => typeof b?.name === "string" && Number.isFinite(b.percent)) as { name: string; percent: number; charging: boolean }[];
+      drawTray(clean(list)); for (const b of clean(low)) tray?.displayBalloon?.({ title: b.name, content: tx("Pil %{0} kaldı. Şarja takmayı unutma.", b.percent) });
+    });
     ipcMain.handle("gate:cut", (_e, db) => sound.cut(db));
     // Bilgisayar açılınca pencere göstermeden başlar; ses modu ve mikrofon ayarı kendiliğinden sürer.
     const entry = { path: process.execPath, args: ["--gizli"] };
@@ -114,6 +137,8 @@ else {
     ipcMain.handle("site:open", (_e, key, device) => site.open(key, device));
     ipcMain.handle("site:download", (_e, key) => { if (process.windowsStore) return; const s = SITES.find((x) => x.key === key && x.download); if (s) void shell.openExternal(s.url); });
     ipcMain.on("site:place", (_e, box) => site.place(box));
+    ipcMain.on("lang", (_e, l) => { useLang(l === "en" ? "en" : "tr"); drawTray(trayList); });
+    ipcMain.on("reload", () => { site.close(); win?.webContents.reload(); });
     ipcMain.on("site:reload", () => site.reload());
     ipcMain.on("site:close", () => site.close());
     ipcMain.handle("file:save", async (_e, name: string, text: string) => {
@@ -147,11 +172,7 @@ else {
     createWindow();
     try {
       tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "../build/icon.png")).resize({ width: 16, height: 16 }));
-      tray.setToolTip(NAME);
-      tray.setContextMenu(Menu.buildFromTemplate([
-        { label: "Pencereyi göster", click: () => { if (!win) createWindow(); win?.show(); win?.focus(); } },
-        { label: "Çık", click: () => app.quit() },
-      ]));
+      drawTray([]);
       tray.on("click", () => { win?.show(); win?.focus(); });
     } catch { /* sistem tepsisi olmayan ortam */ }
     setInterval(() => void scan(), 1500);

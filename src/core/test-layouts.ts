@@ -1,3 +1,4 @@
+import { tx } from "./dil";
 export type TestKey = [code: string, label: string, width?: number] | number;
 const l = (s: string): TestKey[] => s.split("").map((c) => [`Key${c}`, c]);
 const F = (gap: number): TestKey[] => [["Escape", "Esc"], ...(gap ? [gap] : []), ...Array.from({ length: 12 }, (_, i) => [...(gap && i && i % 4 === 0 ? [gap / 2] : []), [`F${i + 1}`, `F${i + 1}`]] as TestKey[]).flat()];
@@ -15,14 +16,14 @@ const pad: TestKey[][] = [[["NumLock", "Num"], ["NumpadDivide", "/"], ["NumpadMu
 const tkl: TestKey[][] = [[...F(1), 0.25, prt, ["ScrollLock", "ScrLk"], ["Pause", "Pause"]], [...digits(tick), 0.25, ins, home, pu], [...q, 0.25, del, end, pd], [...a, 3.25], [...z(2.75), 1.25, up, 1], [...wide, 0.25, ...arrows]];
 
 export const TEST_LAYOUTS: { id: string; label: string; rows: TestKey[][] }[] = [
-  { id: "60", label: "%60 (61 tuş)", rows: [digits(esc), q, a, z(2.75), wide] },
-  { id: "65", label: "%65 (67 tuş)", rows: [[...digits(esc), del], [...q, pu], [...a, pd], [...z(1.75), up, 1], small] },
-  { id: "68", label: "68 tuş", rows: [[...digits(esc), del], [...q, pu], [...a, pd], [...z(1.75), up, end], small] },
-  { id: "75", label: "%75 (82 tuş)", rows: [[...F(0.5), ins, del], [...digits(tick), end], [...q, pu], [...a, pd], [...z(1.75), up, 1], small] },
-  { id: "85", label: "84-85 tuş", rows: [[...F(0), prt, ins, del], [...digits(tick), home], [...q, pu], [...a, pd], [...z(1.75), up, end], small] },
-  { id: "87", label: "%80 TKL (87 tuş)", rows: tkl },
-  { id: "98", label: "%96 (98-100 tuş)", rows: [[...F(0), del, prt, 0.25, home, end, pu, pd], ...[digits(tick), q, a, [...z(1.75), up], small.map((k) => (Array.isArray(k) && k[0] === "Space" ? ["Space", "Space", 5.25] as TestKey : k))].map((r, i) => [...r, ...[0.25], ...pad[i]!])] },
-  { id: "104", label: "%100 (104 tuş)", rows: tkl.map((r, i) => (i ? [...r, 0.25, ...pad[i - 1]!] : [...r, 4.25])) },
+  { id: "60", label: tx("%60 (61 tuş)"), rows: [digits(esc), q, a, z(2.75), wide] },
+  { id: "65", label: tx("%65 (67 tuş)"), rows: [[...digits(esc), del], [...q, pu], [...a, pd], [...z(1.75), up, 1], small] },
+  { id: "68", label: tx("68 tuş"), rows: [[...digits(esc), del], [...q, pu], [...a, pd], [...z(1.75), up, end], small] },
+  { id: "75", label: tx("%75 (82 tuş)"), rows: [[...F(0.5), ins, del], [...digits(tick), end], [...q, pu], [...a, pd], [...z(1.75), up, 1], small] },
+  { id: "85", label: tx("84-85 tuş"), rows: [[...F(0), prt, ins, del], [...digits(tick), home], [...q, pu], [...a, pd], [...z(1.75), up, end], small] },
+  { id: "87", label: tx("%80 TKL (87 tuş)"), rows: tkl },
+  { id: "98", label: tx("%96 (98-100 tuş)"), rows: [[...F(0), del, prt, 0.25, home, end, pu, pd], ...[digits(tick), q, a, [...z(1.75), up], small.map((k) => (Array.isArray(k) && k[0] === "Space" ? ["Space", "Space", 5.25] as TestKey : k))].map((r, i) => [...r, ...[0.25], ...pad[i]!])] },
+  { id: "104", label: tx("%100 (104 tuş)"), rows: tkl.map((r, i) => (i ? [...r, 0.25, ...pad[i - 1]!] : [...r, 4.25])) },
 ];
 export const keyCodes = (rows: TestKey[][]): string[] => rows.flat().flatMap((k) => (Array.isArray(k) && k[0] ? [k[0]] : []));
 /** Bağlı klavyenin adından en yakın test düzeni. */

@@ -1,3 +1,4 @@
+import { tx } from "./dil";
 import type { Category } from "./types";
 
 export type BrandKind = "device" | "passive" | "mixed";
@@ -56,7 +57,7 @@ const more: typeof rows = [
   ...["Hawk", "Xrades", "Quantum Gaming", "Rampage", "FURYCUBE", "Everest", "Havit", "James Donkey", "Monster", "Dark", "Inca", "Frisby", "Snopy", "Hadron", "Marvo", "Onikuma", "Tronsmart", "T-Dagger", "Xtrike Me", "Redragon", "MSI", "Zalman", "Thermaltake", "Machenike", "Motospeed", "Dareu", "EDIFIER HECATE", "Gamdias", "Cougar", "Mars Gaming", "Krom", "Philips Evnia", "Sharkoon", "Genesis"].map((n): (typeof rows)[number] => [n, MKA, "device"]),
   ["A4Tech / Bloody", MKA, "device", [0x09da]], ["Rapoo", MKA, "device", [0x24ae]], ["Cooler Master", MKA, "device", [0x2516]], ["Microsoft", MK, "device", [0x045e]], ["Lenovo", MKA, "device", [0x17ef]], ["Dell", MKA, "device", [0x413c]], ["Trust", MKA, "device", [0x145f]], ["Genius", MKA, "device", [0x0458]],
   ["Wooting", K, "device", [0x31e3]], ["VAXEE", M, "device", [0x3057]],
-  ...["AULA", "Attack Shark", "AJAZZ", "Ninjutso", "Incott", "Delux", "Machenike", "Xiaomi", "Huawei", "Skyloong"].map((n): (typeof rows)[number] => [n, MK, "device"]),
+  ...["AULA", "Attack Shark", "AJAZZ", "Ninjutso", "Incott", "Delux", "Machenike", "Xiaomi", "Huawei", "Skyloong", "CoolKiller", "Keydous", "Durgod", "Thunderobot", "Newmen", "Xinmeng", "8BitDo", "GravaStar", "Royalaxe", "NIZ"].map((n): (typeof rows)[number] => [n, MK, "device"]),
   ...["Royal Kludge", "NuPhy", "MonsGeek", "Ducky", "Drop", "Das Keyboard", "IQUNIX", "Epomaker", "SteelSeries Apex", "Polyphony", "Meletrix", "Redmagic", "Mountain", "Vortex", "Filco", "Realforce", "HHKB", "KBDcraft", "CIDOO", "Leobog", "FL ESPORTS", "Gamakay", "Feker", "YUNZII"].map((n): (typeof rows)[number] => [n, K, "device"]),
   ...["Blue", "Rode", "Elgato", "TONOR", "Samson", "Trust GXT", "BOYA"].map((n): (typeof rows)[number] => [n, ["mic"], "device"]),
 ];
@@ -83,14 +84,14 @@ for (const b of make(more, true)) if (!BRANDS.some((x) => x.id === b.id)) BRANDS
  * Ortak üretici numaraları (CompX 0x3554 gibi) birden çok markada kullanıldığı için
  * katalogda tek markaya bağlanmaz; önce ürün adına, sonra markaya özel numaraya bakılır.
  */
-export function findBrand(info: { vendorId: number; name: string; manufacturer: string }): Brand | null {
+export function findBrand(info: { vendorId: number; name: string; manufacturer: string }, listed?: string): Brand | null {
   const text = `${info.manufacturer} ${info.name}`;
-  return BRANDS.find((b) => b.match.test(text)) ?? BRANDS.find((b) => b.vids.includes(info.vendorId)) ?? null;
+  return BRANDS.find((b) => b.match.test(text)) ?? (listed ? BRANDS.find((b) => b.id === listed) : undefined) ?? BRANDS.find((b) => b.vids.includes(info.vendorId)) ?? null;
 }
 
 /** Yalnızca mousepad üreten markalar cihaz listesinden ayrı tutulur. */
 export const padOnly = (b: Brand): boolean => b.categories.every((c) => c === "mousepad");
 
 export const CATEGORY_TEXT: Record<Category, string> = {
-  mouse: "Mouse", keyboard: "Klavye", audio: "Ses", gamepad: "Kontrolcü", accessory: "Aksesuar", display: "Ekran ve yayın", mousepad: "Mousepad", mic: "Mikrofon",
+  mouse: "Mouse", keyboard: tx("Klavye"), audio: tx("Ses"), gamepad: tx("Kontrolcü"), accessory: tx("Aksesuar"), display: tx("Ekran ve yayın"), mousepad: "Mousepad", mic: tx("Mikrofon"),
 };

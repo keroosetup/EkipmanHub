@@ -1,9 +1,10 @@
+import { tx } from "./dil";
 /** Kulaklık ses modları. Ayrıntılı ekolayzerdeki hazır ayarlardan bağımsız, tek tıkla uygulanır. */
 export const MODES: { id: string; name: string; help: string; gains: number[] }[] = [
-  { id: "off", name: "Kapalı", help: "Sese dokunmaz, kulaklığın kendi sesi.", gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-  { id: "game", name: "Oyun", help: "Bası kısar, ayak sesi ve şarjör gibi ince sesleri öne çıkarır.", gains: [-6, -5, -3, -1, 0, 1, 4, 5, 2, 0] },
-  { id: "film", name: "Film", help: "Patlamalara derinlik verir, konuşmaları belirginleştirir.", gains: [5, 4, 2, 0, 1, 2, 3, 2, 1, 1] },
-  { id: "music", name: "Müzik", help: "Bas ve tizi dengeli biçimde canlandırır.", gains: [3, 2, 1, 0, -1, 0, 1, 2, 3, 3] },
+  { id: "off", name: tx("Kapalı"), help: tx("Sese dokunmaz, kulaklığın kendi sesi."), gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  { id: "game", name: tx("Oyun"), help: tx("Bası kısar, ayak sesi ve şarjör gibi ince sesleri öne çıkarır."), gains: [-6, -5, -3, -1, 0, 1, 4, 5, 2, 0] },
+  { id: "film", name: tx("Film"), help: tx("Patlamalara derinlik verir, konuşmaları belirginleştirir."), gains: [5, 4, 2, 0, 1, 2, 3, 2, 1, 1] },
+  { id: "music", name: tx("Müzik"), help: tx("Bas ve tizi dengeli biçimde canlandırır."), gains: [3, 2, 1, 0, -1, 0, 1, 2, 3, 3] },
 ];
 type Saved = Record<string, { gains: number[] }>;
 const load = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? "") as T; } catch { return d; } };

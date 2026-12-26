@@ -9,7 +9,7 @@ import path from "node:path";
 /* Windows ses ayarları için küçük yardımcı (Core Audio). Komut metni sabittir; adlar borudan base64 olarak gider.
    Uygulama kapanır veya çökerse boru kopar ve yardımcı, değiştirdiği her şeyi (varsayılan çıkış, mikrofon düzeyi) eski haline alır. */
 const CS = `
-using System; using System.IO; using System.IO.Pipes; using System.Text; using System.Globalization; using System.Runtime.InteropServices;
+using System; using System.IO; using System.IO.Pipes; using System.Text; using System.Globalization; using System.Diagnostics; using System.Runtime.InteropServices;
 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Enumr {}
 [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")] class Policy {}
 [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IPolicy { [PreserveSig] int A(); [PreserveSig] int B(); [PreserveSig] int C(); [PreserveSig] int D(); [PreserveSig] int E(); [PreserveSig] int F(); [PreserveSig] int G(); [PreserveSig] int H(); [PreserveSig] int I(); [PreserveSig] int J(); [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role); }
@@ -22,6 +22,10 @@ using System; using System.IO; using System.IO.Pipes; using System.Text; using S
 [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IVol { [PreserveSig] int R(IntPtr n); [PreserveSig] int U(IntPtr n); [PreserveSig] int Ch(out int n); [PreserveSig] int SetDb(float f, IntPtr g); [PreserveSig] int SetScalar(float f, IntPtr g); [PreserveSig] int GetDb(out float f); [PreserveSig] int GetScalar(out float f); [PreserveSig] int SCh(int i, float f, IntPtr g); [PreserveSig] int SChS(int i, float f, IntPtr g); [PreserveSig] int GCh(int i, out float f); [PreserveSig] int GChS(int i, out float f); [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool m, IntPtr g); [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool m); [PreserveSig] int St(out int a, out int b); [PreserveSig] int Up(IntPtr g); [PreserveSig] int Dn(IntPtr g); [PreserveSig] int Hw(out int m); [PreserveSig] int Range(out float lo, out float hi, out float step); }
 public static class EkipmanHub {
   static string back = null, carId = null; static IVol car = null, head = null; static float carVol = 0, last = 0; static bool carMute = false; static string gateName = null; static IVol gate = null; static float gateDb = 0, gateLo = -96; static CultureInfo I = CultureInfo.InvariantCulture;
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  static string Front() { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); if (pid == 0) return "none"; using (Process p = Process.GetProcessById((int)pid)) return "ok;" + B(p.ProcessName); }
+  static string Apps() { StringBuilder b = new StringBuilder("ok"); foreach (Process p in Process.GetProcesses()) { try { if (p.MainWindowHandle != IntPtr.Zero && p.MainWindowTitle != "") b.Append("|" + B(p.ProcessName) + ";" + B(p.MainWindowTitle)); } catch (Exception) { } p.Dispose(); } return b.ToString(); }
   static IEnumr En() { return (IEnumr)(object)new Enumr(); }
   static string U(string s) { return Encoding.UTF8.GetString(Convert.FromBase64String(s)); }
   static string B(string s) { return Convert.ToBase64String(Encoding.UTF8.GetBytes(s)); }
@@ -34,6 +38,7 @@ public static class EkipmanHub {
   static IVol Vol(string name) { IColl c; En().EnumAudioEndpoints(1, 1, out c); int n; c.GetCount(out n); for (int i = 0; i < n; i++) { IDev d; c.Item(i, out d); if (Name(d) == name) return Open(d); } return null; }
   static bool SetDef(string id) { IPolicy p = (IPolicy)(object)new Policy(); bool ok = true; for (int r = 0; r < 2; r++) if (p.SetDefaultEndpoint(id, r) != 0) ok = false; return ok; }
   static string Do(string[] a) {
+    if (a[0] == "front") return Front(); if (a[0] == "apps") return Apps();
     if (a[0] == "list") return List(int.Parse(a[1]));
     if (a[0] == "mic") { IVol v = Vol(U(a[1])); bool gated = gate != null && gateName == U(a[1]); if (gated) gate.SetDb(gateDb, IntPtr.Zero); if (v == null) return "missing"; if (a[2] != "") v.SetScalar(int.Parse(a[2]) / 100f, IntPtr.Zero); if (a[3] != "") v.SetMute(a[3] == "1", IntPtr.Zero); float x; bool m; v.GetScalar(out x); v.GetMute(out m); if (gated) gate.GetDb(out gateDb); return ((int)Math.Round(x * 100)).ToString() + ";" + (m ? "1" : "0"); }
     if (a[0] == "route") { Unroute(true); IVol c = ById(U(a[1])), h = ById(U(a[2])); if (c == null || h == null) return "missing"; c.GetScalar(out carVol); c.GetMute(out carMute); float hv; h.GetScalar(out hv);
@@ -71,6 +76,9 @@ export function pickCarrier(list: readonly Endpoint[], headset: string): Endpoin
   return [...list].filter((e) => e.id !== headset).sort((a, b) => score(a) - score(b))[0] ?? null;
 }
 
+export const parseFront = (line: string): string | null => { const m = /^ok;(\S+)$/.exec(line.trim()); return m ? un(m[1]!) : null; };
+export const parseApps = (line: string): { app: string; title: string }[] => { const p = line.split("|"); return p[0] === "ok" ? p.slice(1).map((x) => { const [a, t] = x.split(";"); return { app: un(a ?? ""), title: un(t ?? "") }; }).filter((x) => x.app) : []; };
+
 type Launch = (pipe: string) => ChildProcess | null;
 /** Betik, uygulamanın kendi klasörüne yazılır ve gizli pencerede çalışır. */
 const powershell = (dir: string): Launch => (pipe) => {
@@ -93,6 +101,9 @@ export function createSound(dir: string, launch: Launch = powershell(dir)) {
   const file = path.join(dir, "ses-geri-al.json");
   const note = async (change: Record<string, unknown>) => { let old = {}; try { old = JSON.parse(await readFile(file, "utf8")); } catch { /* kayıt yok */ } const next = Object.fromEntries(Object.entries({ ...old, ...change }).filter(([, v]) => v != null)); if (Object.keys(next).length) { await mkdir(dir, { recursive: true }); await writeFile(file, JSON.stringify(next)); } else await rm(file, { force: true }); };
   const api = {
+    /** Öndeki pencerenin program adı. Programın kendisine dokunulmaz. */
+    front: async () => parseFront(await ask("front")),
+    apps: async () => parseApps(await ask("apps")),
     outputs: async () => parseList(await ask("list|0")),
     async mic(name: unknown, change?: { volume?: unknown; muted?: unknown }): Promise<MicState | null> {
       if (typeof name !== "string" || !name) return null;

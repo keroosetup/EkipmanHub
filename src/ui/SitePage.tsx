@@ -1,3 +1,4 @@
+import { tx } from "../core/dil";
 import { RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Site } from "../core/sites";
@@ -20,12 +21,12 @@ export function SitePage({ site, device }: { site: Site; device: Peripheral }) {
   }, [menu, state, missing]);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {missing && <p role="status" className="mb-3 text-amber">{site.name} sayfası takılı bir cihaz bulamadı. Kabloyu veya alıcıyı çıkarıp yeniden tak, sonra sayfadaki bağlanma düğmesine tekrar bas.</p>}
+      {missing && <p role="status" className="mb-3 text-amber">{site.name}{" "}{tx("sayfası takılı bir cihaz bulamadı. Kabloyu veya alıcıyı çıkarıp yeniden tak, sonra sayfadaki bağlanma düğmesine tekrar bas.")}</p>}
       <div ref={box} className="grid min-h-0 flex-1 place-items-center rounded-lg bg-tray">
-        {state === "error" ? <div className="text-center"><p>{site.name} sayfası açılamadı. İnternet bağlantını kontrol et.</p><button type="button" className="cap mt-4" onClick={() => { setState("loading"); window.uph?.siteReload(); }}>Yeniden dene</button></div>
-          : state === "loading" ? <p className="text-dim">{site.name} ayar sayfası açılıyor…</p> : null}
+        {state === "error" ? <div className="text-center"><p>{site.name}{" "}{tx("sayfası açılamadı. İnternet bağlantını kontrol et.")}</p><button type="button" className="cap mt-4" onClick={() => { setState("loading"); window.uph?.siteReload(); }}>{tx("Yeniden dene")}</button></div>
+          : state === "loading" ? <p className="text-dim">{site.name}{" "}{tx("ayar sayfası açılıyor…")}</p> : null}
       </div>
     </div>
   );
 }
-export const SiteReload = () => <button type="button" className="cap flex items-center gap-2" onClick={() => window.uph?.siteReload()}><RefreshCw size={15} />Sayfayı yenile</button>;
+export const SiteReload = () => <button type="button" className="cap flex items-center gap-2" onClick={() => window.uph?.siteReload()}><RefreshCw size={15} />{tx("Sayfayı yenile")}</button>;

@@ -1,3 +1,4 @@
+import { tx } from "./dil";
 import type { LinkState, TransportKind } from "./types";
 
 /**
@@ -16,9 +17,9 @@ export function linkState(input: { present: boolean; transport: TransportKind; o
 }
 
 export const LINK_TEXT: Record<LinkState, string> = {
-  DISCONNECTED: "Bağlı değil",
-  DONGLE_ONLY_IDLE: "Alıcı takılı, cihaz kapalı veya uykuda",
-  CONNECTED_WIRELESS: "Kablosuz bağlı",
-  CONNECTED_WIRED: "Kabloyla bağlı",
-  UNKNOWN: "Takılı, durumu okunamıyor",
+  DISCONNECTED: tx("Bağlı değil"),
+  DONGLE_ONLY_IDLE: tx("Alıcı takılı, cihaz kapalı veya uykuda"),
+  CONNECTED_WIRELESS: tx("Kablosuz bağlı"),
+  CONNECTED_WIRED: tx("Kabloyla bağlı"),
+  UNKNOWN: tx("Takılı, durumu okunamıyor"),
 };

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Product } from "../src/core/products";
+import { clean, SHOPS, unique } from "../src/core/shops";
 
 export const SHOP = "https://wraithesports.com", CDN = "cdn.shopify.com", WEEK = 7 * 864e5;
 type Fetch = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>;
@@ -37,17 +38,29 @@ export function ownProduct(p: Product, vendor: string): Product[] {
 }
 const audioOnly = (list: Product[]) => list.filter((p) => /headset|headphone|earphone|in-ear|iem|earbud/i.test(`${p.type} ${p.title}`) && !/bundle|open box|b-stock|microphone|\bdac\b|\bamp\b|cable|stand|pads?\b|case\b/i.test(p.title)).map((p) => (/headphone|headset|earphone|in-ear|iem|earbud/i.test(p.type) ? p : { ...p, type: "Headset" }));
 const keep = (p: Product) => !/evo ?x/i.test(p.title) && (!/fifine/i.test(p.vendor) || /\bH13\b/i.test(p.title));
-/** ready: diskte ne varsa hemen verir; ardından her mağaza geldikçe liste büyür. */
-export async function loadAll(dir: string, get: Fetch, ready: (list: Product[]) => void = () => {}): Promise<Product[]> {
-  const shops: (readonly [string, string])[] = [[SHOP, "urunler3.json"], ...EXTRA], parts: Product[][] = shops.map(() => []);
-  const all = () => parts.flatMap((l, i) => (i === 0 ? l : MAKERS[shops[i]![1]] ? l.flatMap((p) => ownProduct(p, MAKERS[shops[i]![1]]!)) : audioOnly(l))).filter(keep);
-  await Promise.all(shops.map(async ([, file], i) => { try { const old = JSON.parse(await readFile(path.join(dir, file), "utf8")); if (Array.isArray(old.list)) parts[i] = old.list; } catch { /* ilk açılış */ } }));
-  if (all().length) ready(all());
-  await Promise.all(shops.map(async ([shop, file], i) => { const now = await loadProducts(dir, get, Date.now(), 100, shop, file); if (now.length && JSON.stringify(now) !== JSON.stringify(parts[i])) { parts[i] = now; ready(all()); } }));
-  return all();
+type Source = { url: string; file: string; map(l: Product[]): Product[] };
+const SOURCES: Source[] = [
+  { url: SHOP, file: "urunler3.json", map: (l) => l },
+  ...EXTRA.map(([url, file]): Source => ({ url, file, map: (l) => (MAKERS[file] ? l.flatMap((p) => ownProduct(p, MAKERS[file]!)) : audioOnly(l)) })),
+  ...SHOPS.map((s): Source => ({ url: s.url, file: `1-${s.file}`, map: (l) => clean(l, s) })),
+];
+/** ready: diskte ne varsa hemen verir; ardından mağazalar geldikçe liste büyür. Aynı anda en çok 5 mağazaya bağlanılır. */
+export async function loadAll(dir: string, get: Fetch, ready: (list: Product[]) => void = () => {}, gap = 1500): Promise<Product[]> {
+  const parts: Product[][] = SOURCES.map(() => []), all = () => unique(parts.flat().filter(keep));
+  // Büyük mağazalar bağlanınca süzülüp saklanır; diskteki küçük mağaza listeleri okunurken süzülür.
+  const early = (i: number) => i > EXTRA.length, seen = (i: number, l: Product[]) => (early(i) ? l : SOURCES[i]!.map(l));
+  await Promise.all(SOURCES.map(async ({ file }, i) => { try { const old = JSON.parse(await readFile(path.join(dir, file), "utf8")); if (Array.isArray(old.list)) parts[i] = seen(i, old.list); } catch { /* ilk açılış */ } }));
+  if (parts.some((p) => p.length)) ready(all());
+  let last = 0, dirty = false; const queue = SOURCES.map((_, i) => i);
+  await Promise.all([1, 2, 3, 4, 5].map(async () => { for (let i = queue.shift(); i != null; i = queue.shift()) {
+    const s = SOURCES[i]!, now = seen(i, await loadProducts(dir, get, Date.now(), 100, s.url, s.file, early(i) ? s.map : undefined));
+    if (!now.length || JSON.stringify(now) === JSON.stringify(parts[i])) continue;
+    parts[i] = now; dirty = true; if (Date.now() - last >= gap) { last = Date.now(); dirty = false; ready(all()); }
+  } }));
+  const list = all(); if (dirty) ready(list); return list;
 }
 /** Listeyi haftada bir yeniler. İnternet yoksa eldeki listeyi, o da yoksa boş liste döner. */
-export async function loadProducts(dir: string, get: Fetch, now = Date.now(), pause = 400, shop: string = SHOP, name = "urunler3.json"): Promise<Product[]> {
+export async function loadProducts(dir: string, get: Fetch, now = Date.now(), pause = 400, shop: string = SHOP, name = "urunler3.json", map: (l: Product[]) => Product[] = (l) => l): Promise<Product[]> {
   const file = path.join(dir, name);
   let old: { at: number; list: Product[] } | null = null;
   try { old = JSON.parse(await readFile(file, "utf8")); } catch { /* ilk açılış */ }
@@ -58,7 +71,7 @@ export async function loadProducts(dir: string, get: Fetch, now = Date.now(), pa
       const r = await get(`${shop}/products.json?limit=250&page=${page}`, { signal: AbortSignal.timeout(20000) });
       if (!r.ok) throw new Error(`Mağaza ${r.status} döndürdü`);
       const json = await r.json(), part = parsePage(json);
-      list.push(...part);
+      list.push(...map(part));
       if (!(json as { products: unknown[] }).products.length) break;
       await new Promise((done) => setTimeout(done, pause));
     }

@@ -1,3 +1,4 @@
+import { tx } from "./dil";
 import { JACK_ID } from "./enumeration";
 import type { Product } from "./products";
 import type { Category, Peripheral } from "./types";
@@ -5,7 +6,7 @@ import type { Category, Peripheral } from "./types";
 /** Bu bilgisayara takılmış bir cihaz. Liste yalnızca bu bilgisayarda durur, hiçbir yere gönderilmez. */
 export interface KnownDevice { key: string; name: string; category: Category; brandId: string | null; pick?: Product; last: number }
 /** Takılı olmayan cihaz seçilince gösterilen yazı. */
-export const notPlugged = (c: Category | undefined): string => `Bu ${c === "keyboard" ? "klavye" : c === "mouse" ? "mouse" : c === "audio" ? "kulaklık" : c === "mic" ? "mikrofon" : "cihaz"} şu an takılı değil.`;
+export const notPlugged = (c: Category | undefined): string => tx("Bu {0} şu an takılı değil.", c === "keyboard" ? tx("klavye") : c === "mouse" ? "mouse" : c === "audio" ? tx("kulaklık") : c === "mic" ? tx("mikrofon") : tx("cihaz"));
 const HOUR = 36e5;
 /** Takılı cihazları listeye işler; değişen bir şey yoksa aynı listeyi döndürür (gereksiz kayıt olmaz). */
 export function remember(list: readonly KnownDevice[], plugged: readonly { device: Peripheral; name: string; pick?: Product }[], now: number): readonly KnownDevice[] {

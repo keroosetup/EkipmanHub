@@ -1,16 +1,17 @@
+import { tx } from "../core/dil";
 import { ANSI_60, keyId } from "../core/keys";
 import type { KeyboardClient, KeyboardState, KeySetting, MouseClient, MouseState, Peripheral } from "../core/types";
 
 /** VirtualMockTransport: gerçek cihaz yokken ekranları gezmek için bellekte tutulan cihazlar. */
 const base = { manufacturer: "Demo", serial: "", transport: "virtual-mock" as const, interfaces: [], demo: true };
-export const DEMO_MOUSE: Peripheral = { ...base, id: "demo:mouse", vendorId: 0xffff, productId: 1, name: "Beast X düzeni", category: "mouse", brandId: "wlmouse" };
-export const DEMO_KEYBOARD: Peripheral = { ...base, id: "demo:keyboard", vendorId: 0xffff, productId: 2, name: "60HE manyetik klavye", category: "keyboard", brandId: "wraith" };
+export const DEMO_MOUSE: Peripheral = { ...base, id: "demo:mouse", vendorId: 0xffff, productId: 1, name: tx("Beast X düzeni"), category: "mouse", brandId: "wlmouse" };
+export const DEMO_KEYBOARD: Peripheral = { ...base, id: "demo:keyboard", vendorId: 0xffff, productId: 2, name: tx("60HE manyetik klavye"), category: "keyboard", brandId: "wraith" };
 
 const wait = (ms = 25) => new Promise<void>((r) => setTimeout(r, ms));
 
 export function createDemoMouse(): MouseClient {
   const s: MouseState = {
-    name: "Beast X düzeni", firmware: ["Mouse (demo)", "Alıcı (demo)"], online: true, connection: "Wireless", batteryPercent: 78, charging: false,
+    name: tx("Beast X düzeni"), firmware: ["Mouse (demo)", tx("Alıcı (demo)")], online: true, connection: "Wireless", batteryPercent: 78, charging: false,
     dpi: 800, dpiStages: [400, 800, 1600, 3200, 6400, 26000], dpiStagesY: [400, 800, 1600, 3200, 6400, 26000],
     dpiStageColors: ["#d9655b", "#5fb3a8", "#7d9be0", "#e0a84e", "#b98ad6", "#e6e3da"], activeDpiStage: 1, separateAxes: true,
     dpiLimits: { min: 50, max: 26000, step: 50, maxStages: 6, countEditable: true },
@@ -38,7 +39,7 @@ export function createDemoKeyboard(): KeyboardClient {
   const keys = new Map<string, KeySetting>();
   ANSI_60.forEach((row, r) => row.forEach((code, c) => { if (code) keys.set(keyId(r, c), { travel: 1.2, rt: { enabled: false, press: 0.3, release: 0.3 }, color: "#5fb3a8" }); }));
   const s: KeyboardState = {
-    name: "60HE manyetik klavye", firmware: ["Klavye (demo)"], connection: "Wired", online: true, matrix: ANSI_60,
+    name: tx("60HE manyetik klavye"), firmware: [tx("Klavye (demo)")], connection: "Wired", online: true, matrix: ANSI_60,
     travelLimits: { min: 0.1, max: 4, step: 0.1 }, rtLimits: { min: 0.1, max: 2, step: 0.1 },
     pollingRateHz: 8000, pollingRates: [1000, 2000, 4000, 8000], sleepSeconds: null, deadZone: { top: 0.1, bottom: 0.1 }, gameMode: false,
     light: { modes: ["Kapalı", "Statik", "Dalga", "Nefes alma", "Reaktif", "Gökkuşağı", "Ritim"], mode: "Statik", color: "#5fb3a8", brightness: 80, speed: 3, speeds: [1, 2, 3, 4, 5], direction: "Sağ", directions: ["Sol", "Sağ", "Yukarı", "Aşağı", "Dairesel"] },

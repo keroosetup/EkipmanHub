@@ -185,18 +185,18 @@ function standIn(h: HIDDevice, productId: number): HIDDevice {
 }
 
 /** Aynı cihazın arayüzlerinden sürücünün en çok uyanını seçer. */
-export function pick(real: readonly HIDDevice[]): Session | null {
+export function pick(real: readonly HIDDevice[], kind?: string): Session | null {
   const names = new Map<HIDDevice, string>(), hid = real.map((h) => { const s = atkStandIn(h); if (!s) return h; const f = standIn(h, s.id); names.set(f, s.name); return f; });
   const best = (score: (h: HIDDevice) => number) => [...hid].map((h) => ({ h, s: score(h) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s)[0]?.h;
-  const k = best(keyScore as (h: HIDDevice) => number);
+  // Aynı kimliği kullanan mouse ve klavye alıcıları var: kartın türü hangisiyse önce o denenir.
+  const m = real.some((h) => h.vendorId === 0x093a && h.productId === 0x522c && !/incott/i.test(h.productName)) ? undefined : best(mouseScore as (h: HIDDevice) => number), k = kind === "mouse" && m ? undefined : best(keyScore as (h: HIDDevice) => number);
   if (k) { const c = keyClient(k as never); if (c) return { kind: "keyboard", client: wrapKeyboard(c, names.get(k)) }; }
   // Wraith W1 aynı kimliği kullanan Incott protokolüyle doğrulanmadı; Wraith'in kendi sayfasına bırakılır.
-  const m = real.some((h) => h.vendorId === 0x093a && h.productId === 0x522c && !/incott/i.test(h.productName)) ? undefined : best(mouseScore as (h: HIDDevice) => number);
   if (m) { const c = mouseClient(m as never); if (c) return { kind: "mouse", client: wrapMouse(c) }; }
   return null;
 }
 export const openmouse: DriverModule = {
   id: "openmouse", level: "exact",
   brandIds: ["angry-miao", "arbiter-studio", "atk", "darmoshark", "fantech", "fgg-madlions", "finalmouse", "g-wolves", "hitscan", "ipi", "lamzu", "mchose", "ninjutso", "orbitalworks", "pulsar", "pwnage", "rawm", "scyrox", "teevolution", "valkyrie", "velota", "vgn", "vxe", "wallhack", "wlmouse", "wuque-studio", "zaopin", "razer", "logitech-g", "steelseries", "corsair", "hyperx", "asus-rog", "endgame-gear", "keychron", "glorious", "turtle-beach-roccat"],
-  open: async (_d, hid) => (hid.length ? pick(hid) : null),
+  open: async (d, hid) => (hid.length ? pick(hid, d.category) : null),
 };
