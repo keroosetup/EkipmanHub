@@ -11,7 +11,7 @@ h1, h2 { font-stretch: 112%; }
 :focus-visible { outline: 2px solid var(--color-teal); outline-offset: 2px; }
 /* Tuş kapağı: programdaki her seçim aynı fiziksel dili kullanır */
 .cap { background: var(--color-cap); border-radius: 5px; box-shadow: 0 3px 0 var(--color-capedge); padding: 5px 12px; cursor: pointer; white-space: nowrap; }
-.cap:hover:not(:disabled) { background: #485161; }
+.cap:hover:not(:disabled, [aria-pressed="true"], [aria-checked="true"]) { background: #485161; }
 .cap:active:not(:disabled), .cap[aria-pressed="true"], .cap[aria-checked="true"] { transform: translateY(2px); box-shadow: 0 1px 0 var(--color-capedge); }
 .cap[aria-pressed="true"], .cap[aria-checked="true"] { background: var(--color-tealdeep); color: #fff; }
 .cap:disabled { opacity: .45; cursor: not-allowed; }

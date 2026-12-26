@@ -73,7 +73,7 @@ export function audioDevices(list: { kind: string; label: string; deviceId: stri
     const ids = /\(([0-9a-f]{4}):([0-9a-f]{4})\)\s*$/i.exec(d.label);
     if (!ids) continue;
     const label = d.label.replace(ids[0], "").trim();
-    const vendorId = parseInt(ids[1]!, 16), productId = parseInt(ids[2]!, 16), raw = (/\((.+)\)\s*$/.exec(label)?.[1] ?? label).replace(/^\d+- ?/, "");
+    const vendorId = parseInt(ids[1]!, 16), productId = parseInt(ids[2]!, 16), raw = (/\((.+)\)\s*$/.exec(label)?.[1] ?? label).replace(/^\d+- ?/, "").replace(/\s+(chat|game)$/i, "");
     const known = headsetName(vendorId, productId);
     // Ses kartı, DAC, mikrofon ve arayüzler kulaklık değildir.
     if (/\bevo ?x\b/i.test(d.label) || (!known && NOT_HEADSET.test(raw))) continue;

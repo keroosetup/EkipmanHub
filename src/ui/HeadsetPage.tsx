@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { MODES, plainLabel, savedEq } from "../core/audio";
-import { endpointOf, modeOf, setGains as send, useSound } from "../core/engine";
+import { endpointOf, modeOf, setGains as send, soundKey, useSound } from "../core/engine";
 import { BANDS, EQ_LIMIT, PRESETS } from "../core/eq";
 import { notify } from "../core/store";
 import type { Peripheral } from "../core/types";
@@ -11,9 +11,9 @@ import { AudioTest } from "./tests/TestsPage";
 const f = (n: number) => (n >= 1000 ? `${n / 1000}k` : String(n));
 const TABS = [["mode", "Ses modu"], ["mic", "Mikrofon"], ["eq", "Ekolayzer"], ["test", "Ses testi"]] as const;
 export function HeadsetPage({ device }: { device: Peripheral }) {
-  const start = () => savedEq()[device.id]?.gains ?? [...MODES[0]!.gains];
+  const start = () => savedEq()[soundKey(device)]?.gains ?? [...MODES[0]!.gains];
   const [gains, setGains] = useState<number[]>(start), [live, setLive] = useState<number[]>(start), [tab, setTab] = useState<(typeof TABS)[number][0]>("mode"), [micLabel, setMic] = useState<string | null>(null);
-  const on = useSound((s) => s.on === device.id), busy = useSound((s) => s.busy), problem = useSound((s) => s.problem);
+  const on = useSound((s) => s.on === soundKey(device)), busy = useSound((s) => s.busy), problem = useSound((s) => s.problem);
   useEffect(() => { void navigator.mediaDevices?.enumerateDevices().then((l) => setMic(endpointOf(device, "audioinput", l)?.label ?? null)); }, [device.id]);
   const now = on ? live : MODES[0]!.gains, mode = modeOf(now), preset = PRESETS.find((p) => p.gains.every((g, i) => g === gains[i]))?.name;
   const apply = async (next: number[]) => { setGains(next); const bad = await send(device, next); if (bad) return notify(bad, "bad"); setLive(next); notify(next.every((g) => g === 0) ? "Ses modu kapatıldı." : "Ses ayarı uygulandı."); };

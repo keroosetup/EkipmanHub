@@ -10,11 +10,17 @@ const set = useSound.setState, get = useSound.getState;
 const flat = (g: readonly number[] | undefined) => !g || g.every((x) => x === 0);
 const real = (d: MediaDeviceInfo) => d.deviceId !== "default" && d.deviceId !== "communications";
 const USB = /\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i;
+const hex = (n: number) => n.toString(16).padStart(4, "0");
+/** Aynı kulaklık HID listesinde "3142:0a13:seri", ses listesinde "audio:3142:0a13" kimliğiyle durur; ses ayarları hep bu ortak anahtarla tutulur. */
+export const soundKey = (d: Pick<Peripheral, "id" | "vendorId" | "productId">): string => (d.id === JACK_ID ? JACK_ID : `audio:${hex(d.vendorId)}:${hex(d.productId)}`);
 /** Cihazın Windows'taki hoparlör veya mikrofon ucu. */
 export function endpointOf(device: Pick<Peripheral, "id" | "vendorId" | "productId">, kind: "audioinput" | "audiooutput", list: readonly MediaDeviceInfo[]): MediaDeviceInfo | undefined {
   const id = `(${device.vendorId.toString(16).padStart(4, "0")}:${device.productId.toString(16).padStart(4, "0")})`;
   const jack = (d: MediaDeviceInfo) => !USB.test(d.label) && /realtek|high definition/i.test(d.label);
-  return list.find((d) => d.kind === kind && real(d) && (device.id === JACK_ID ? jack(d) : d.label.toLowerCase().includes(id)));
+  const found = list.filter((d) => d.kind === kind && real(d) && (device.id === JACK_ID ? jack(d) : d.label.toLowerCase().includes(id)));
+  // Oyun ve sohbet diye iki çıkışı olan kulaklıkta Windows'un şu an kullandığı seçilir.
+  const now = list.find((d) => d.kind === kind && d.deviceId === "default")?.label ?? "";
+  return found.find((d) => d.label && now.endsWith(d.label)) ?? found.find((d) => !/\bchat\b/i.test(d.label)) ?? found[0];
 }
 
 /* ---- Ses modu: Windows'un sesi → ekolayzer → kulaklık ---- */
@@ -49,15 +55,15 @@ async function begin(device: Pick<Peripheral, "id" | "vendorId" | "productId">, 
   if (get().on) await halt(true);
   want = gains; sink = out.deviceId; set({ busy: true, problem: null });
   const problem = window.uph ? await window.uph.soundStart(plainLabel(out.label)).catch(() => "Ses modu başlatılamadı.") : "Ses modları yalnızca masaüstü programında çalışır.";
-  set({ busy: false, on: problem ? null : device.id, problem }); if (problem) { drop(); paused = true; }
+  set({ busy: false, on: problem ? null : soundKey(device), problem }); if (problem) { drop(); paused = true; }
   return problem;
 }
 /** Bütün Windows seslerine uygulanır. Hepsi sıfırsa mod kapanır ve ses doğrudan kulaklığa döner. */
 export const setGains = (device: Peripheral, gains: number[]): Promise<string | null> => serial(async () => {
-  paused = false;
-  if (flat(gains)) { saveEq(device.id, gains); if (get().on === device.id) await halt(true); set({ problem: null }); return null; }
-  if (get().on === device.id && ctx && pre) { want = gains; const t = ctx.currentTime; pre.gain.setTargetAtTime(10 ** (preamp(gains) / 20), t, 0.03); bands.forEach((b, i) => b.gain.setTargetAtTime(gains[i] ?? 0, t, 0.03)); saveEq(device.id, gains); return null; }
-  const problem = await begin(device, gains); if (!problem) saveEq(device.id, gains); return problem;
+  paused = false; const key = soundKey(device);
+  if (flat(gains)) { saveEq(key, gains); if (get().on === key) await halt(true); set({ problem: null }); return null; }
+  if (get().on === key && ctx && pre) { want = gains; const t = ctx.currentTime; pre.gain.setTargetAtTime(10 ** (preamp(gains) / 20), t, 0.03); bands.forEach((b, i) => b.gain.setTargetAtTime(gains[i] ?? 0, t, 0.03)); saveEq(key, gains); return null; }
+  const problem = await begin(device, gains); if (!problem) saveEq(key, gains); return problem;
 });
 export const modeOf = (gains: readonly number[]) => MODES.find((m) => m.gains.every((g, i) => g === gains[i]))?.id;
 
@@ -99,10 +105,10 @@ export const setGate = (name: string, on: boolean): Promise<string | null> => se
 export function ensureAudio(devices: readonly Peripheral[], list: readonly MediaDeviceInfo[]) {
   void serial(async () => {
     const heads = devices.filter((d) => d.category === "audio"), on = get().on;
-    if (on && !heads.some((d) => d.id === on)) { await halt(true); paused = false; }
+    if (on && !heads.some((d) => soundKey(d) === on)) { await halt(true); paused = false; }
     if (!heads.length) paused = false;
-    const next = heads.find((d) => !flat(savedEq()[d.id]?.gains));
-    if (!get().on && next && !paused) await begin(next, savedEq()[next.id]!.gains);
+    const next = heads.find((d) => !flat(savedEq()[soundKey(d)]?.gains));
+    if (!get().on && next && !paused) await begin(next, savedEq()[soundKey(next)]!.gains);
     const mic = savedGate(), there = !!mic && list.some((d) => d.kind === "audioinput" && real(d) && plainLabel(d.label) === mic);
     if (get().gate && !there) await gateOff(); else if (mic && there && get().gate !== mic) await gateOn(mic);
   });

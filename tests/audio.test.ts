@@ -2,7 +2,7 @@ import { ownProduct } from "../electron/products"; import { matchProduct, shortT
 import { mkdtemp } from "node:fs/promises"; import { tmpdir } from "node:os"; import path from "node:path";
 import { expect, test } from "vitest";
 import type { ChildProcess } from "node:child_process"; import { EventEmitter } from "node:events"; import { stat } from "node:fs/promises"; import { connect } from "node:net";
-import { createSound, parseMic } from "../electron/sound"; import { TalkGate } from "../src/core/engine";
+import { createSound, parseMic } from "../electron/sound"; import { endpointOf, soundKey, TalkGate } from "../src/core/engine";
 import { MODES, plainLabel } from "../src/core/audio"; import { BRANDS, findBrand } from "../src/core/catalog";
 import { audioDevices, micDevices } from "../src/core/enumeration"; import { siteFor, SITES } from "../src/core/sites"; import { groupDevices } from "../src/core/enumeration"; import { deviceSite, mainDevices } from "../src/core/store";
 test("mikrofon kartı: kulaklığınki ayrı çıkmaz, sanal ve kamera sayılmaz", () => {
@@ -20,6 +20,11 @@ test("ses modu: başka çıkışa alınır, kapanınca geri döner, yarım kalan
   expect(await s.route("Yok")).toContain("görünmüyor"); list = list.split("|").slice(0, 2).join("|"); expect(await s.route("Kulaklık (HyperX)")).toContain("başka bir ses çıkışı");
   expect(await s.gate("Mik")).toBe(true); expect(await s.cut(24)).toBe(24); await s.repair(); expect(log.at(-1)).toBe(`mic|${e("Mik")}|70|`); expect(await has(file)).toBe(false);
   const none = createSound(dir, () => null); expect(await none.mic("x")).toBeNull(); expect(await none.route("x")).toContain("ulaşılamadı");
+});
+test("HID ve ses listesindeki aynı kulaklık tek anahtar, iki çıkıştan kullanılan seçilir", () => {
+  const i = (label: string, deviceId = label) => ({ kind: "audiooutput", label, deviceId }) as MediaDeviceInfo, chat = i("Kulaklık (fifine H13 Chat) (3142:0a13)"), game = i("Hoparlör (fifine H13 Game) (3142:0a13)");
+  const a = audioDevices([game, chat]), h = groupDevices([{ vendorId: 0x3142, productId: 0x0a13, product: "fifine H13", serialNumber: "S1" }])[0]!; expect(a).toHaveLength(1); expect(a[0]!.name).not.toMatch(/chat|game/i); expect(soundKey(h)).toBe(soundKey(a[0]!)); expect(h.id).not.toBe(a[0]!.id);
+  expect(endpointOf(h, "audiooutput", [chat, game])).toBe(game); expect(endpointOf(h, "audiooutput", [i(`Varsayılan - ${chat.label}`, "default"), chat, game])).toBe(chat);
 });
 test("mikrofon kapısı: konuşurken açık, susunca kısık, tek tıkırtıda açılmaz", () => {
   const g = new TalkGate(); let flips = 0; for (let i = 0; i < 69; i++) if (g.feed(0)) flips++; expect([g.open, flips]).toEqual([true, 0]); g.feed(0); expect(g.open).toBe(false);
