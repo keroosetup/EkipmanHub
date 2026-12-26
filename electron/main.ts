@@ -110,9 +110,9 @@ else {
     ipcMain.handle("gate:cut", (_e, db) => sound.cut(db));
     // Bilgisayar açılınca pencere göstermeden başlar; ses modu ve mikrofon ayarı kendiliğinden sürer.
     const entry = { path: process.execPath, args: ["--gizli"] };
-    ipcMain.handle("login", (_e, on) => { if (process.platform !== "win32" || !app.isPackaged) return false; if (typeof on === "boolean") app.setLoginItemSettings({ ...entry, name: NAME, openAtLogin: on }); return app.getLoginItemSettings(entry).openAtLogin; });
+    ipcMain.handle("login", (_e, on) => { if (process.windowsStore) { if (typeof on === "boolean") void shell.openExternal("ms-settings:startupapps"); return false; } if (process.platform !== "win32" || !app.isPackaged) return false; if (typeof on === "boolean") app.setLoginItemSettings({ ...entry, name: NAME, openAtLogin: on }); return app.getLoginItemSettings(entry).openAtLogin; });
     ipcMain.handle("site:open", (_e, key, device) => site.open(key, device));
-    ipcMain.handle("site:download", (_e, key) => { const s = SITES.find((x) => x.key === key && x.download); if (s) void shell.openExternal(s.url); });
+    ipcMain.handle("site:download", (_e, key) => { if (process.windowsStore) return; const s = SITES.find((x) => x.key === key && x.download); if (s) void shell.openExternal(s.url); });
     ipcMain.on("site:place", (_e, box) => site.place(box));
     ipcMain.on("site:reload", () => site.reload());
     ipcMain.on("site:close", () => site.close());
@@ -133,8 +133,8 @@ else {
     });
 
     const updater = createUpdater({ dir: host.dir, version: host.version, base: host.base, home: (!app.isPackaged && process.env.EKIPMAN_TEST) || HOME, files: host.fs.promises, get: (url) => net.fetch(url, { cache: "no-store" }), say: (s) => { if (win && !win.isDestroyed()) win.webContents.send("update:state", s); } });
-    ipcMain.handle("update:info", () => ({ version: host.version, now: updater.state() }));
-    ipcMain.handle("update:check", () => updater.check());
+    ipcMain.handle("update:info", () => ({ version: host.version, now: updater.state(), store: !!process.windowsStore }));
+    ipcMain.handle("update:check", () => (process.windowsStore ? updater.state() : updater.check()));
     ipcMain.handle("update:apply", async () => {
       const s = updater.state().state;
       if (s === "ready") { app.relaunch({ args: process.argv.slice(1).filter((a) => a !== "--gizli") }); app.quit(); }
@@ -142,7 +142,7 @@ else {
     });
     // Pencere çizildiyse yeni sürüm sağlamdır; deneme sayacı silinir.
     ipcMain.once("ui:ready", () => { host.fs.rm(path.join(host.dir, "deneme.json"), { force: true }, () => undefined); });
-    if (app.isPackaged || process.env.EKIPMAN_TEST) { setTimeout(() => void updater.check(), 4000); setInterval(() => void updater.check(), 6 * 36e5); }
+    if (!process.windowsStore && (app.isPackaged || process.env.EKIPMAN_TEST)) { setTimeout(() => void updater.check(), 4000); setInterval(() => void updater.check(), 6 * 36e5); }
 
     createWindow();
     try {

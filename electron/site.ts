@@ -20,6 +20,7 @@ export function createSite(win: () => BrowserWindow | null, say: (state: { key: 
     s.setDevicePermissionHandler((d) => d.deviceType === "hid" && ok(d.origin) && (granted.has(id(d.device as Device)) || (!!device && id(d.device as Device) === id(device))));
     // "Bağlan"a basınca tarayıcıdaki seçim penceresi yerine, açılan cihaz kendiliğinden seçilir.
     s.on("select-hid-device", (e, d, done) => { e.preventDefault(); const hit = d.deviceList.find((x) => device && id(x) === id(device)) ?? d.deviceList[0]; if (hit) granted.add(id(hit)); else if (site) say({ key: site.key, state: "no-device" }); done(hit?.deviceId); });
+    if (process.windowsStore) s.on("will-download", (e, item) => { if (/\.(exe|msi|msix|zip|rar|7z)$/i.test(item.getFilename())) e.preventDefault(); }); // Store sürümünden program indirilmez
     return s;
   };
   const outside = (url: string) => { if (/^(https:|mailto:)/.test(url)) void shell.openExternal(url); };

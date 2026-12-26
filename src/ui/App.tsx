@@ -71,8 +71,9 @@ function UpdateButton() {
   return <button type="button" className="cap cap-main shrink-0" disabled={busy} title={u.notes?.join("\n")} onClick={() => { setBusy(true); void window.uph?.updateApply().finally(() => setBusy(false)); }}>{u.state === "ready" ? `${u.version} hazır, yeniden başlat` : `${u.version} sürümünü indir ve kur`}</button>;
 }
 function UpdateInfo() {
-  const u = useHub((s) => s.update), version = useHub((s) => s.version), wait = u.state === "checking" || u.state === "loading";
+  const u = useHub((s) => s.update), version = useHub((s) => s.version), fromStore = useHub((s) => s.fromStore), wait = u.state === "checking" || u.state === "loading";
   const text = { idle: "", checking: "Bakılıyor…", latest: "En güncel sürümü kullanıyorsun.", loading: `${u.version} indiriliyor, %${u.percent ?? 0}`, ready: `${u.version} indi. Yeniden başlatınca açılır.`, setup: `${u.version} çıktı. Bu sürüm yeniden kurulum istiyor.`, error: "Güncelleme bilgisine ulaşılamadı. İnternetini denetleyip yeniden dene." }[u.state];
+  if (fromStore) return <div className="mt-4 border-t border-line pt-3"><p>Sürüm {version}</p><p className="text-[13px] text-dim">Güncellemeler Microsoft Store'dan gelir.</p></div>;
   return <div className="mt-4 border-t border-line pt-3"><p>Sürüm {version}</p>{text && <p role="status" className="text-[13px] text-dim">{text}</p>}{(u.state === "ready" || u.state === "setup") && !!u.notes?.length && <ul className="mt-1 list-disc pl-4 text-[13px] text-dim">{u.notes.map((n) => <li key={n}>{n}</li>)}</ul>}<button type="button" className="cap mt-3" disabled={wait} onClick={() => void window.uph?.updateCheck()}>Güncelleme denetle</button></div>;
 }
 function Home({ devices }: { devices: Peripheral[] }) {
@@ -117,7 +118,7 @@ function Card({ device, wide, compact }: { device: Peripheral; wide: boolean; co
 function DevicePage({ device }: { device: Peripheral }) {
   const x = useHub((s) => s.sessions[device.id]), st = x?.status as MouseState | KeyboardState | null | undefined, pick = useHub((s) => s.picks[`${device.vendorId}:${device.productId}`]);
   const own = deviceSite(device, pick), via = device.category === "keyboard" && !device.demo && device.interfaces.some((i) => i.usagePage === 0xff60 && i.usage === 0x61);
-  const site = via && (!own || own.download) ? VIA_SITE : own, [web, setWeb] = useState(!!site?.first && !site.download);
+  const fromStore = useHub((s) => s.fromStore), found = via && (!own || own.download) ? VIA_SITE : own, site = fromStore && found?.download ? null : found, [web, setWeb] = useState(!!site?.first && !site.download);
   const link = linkState({ present: true, transport: device.transport, online: st?.online ?? null, connection: st?.connection });
   const name = pick ? shortTitle(pick) : st?.name && !device.demo ? st.name : device.name;
   // Uygulamanın kendi sürücüsü bu modele bağlanamazsa üreticinin sayfası kendiliğinden açılır.

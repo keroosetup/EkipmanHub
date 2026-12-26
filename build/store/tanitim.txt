@@ -1,0 +1,38 @@
+== AÇIKLAMA (Description) ==
+EkipmanHub, klavye, mouse, kulaklık ve mikrofonunu tek uygulamada toplar. Ekipmanını tak, kartı ana ekranda çıksın.
+
+Neler yapabilirsin:
+- Desteklenen klavye ve mouse'ların ayarlarını değiştir
+- Diğer birçok modelde üreticinin tarayıcı tabanlı ayar sayfasını uygulamanın içinde aç
+- Kulaklığın için Oyun, Film ve Müzik ses modlarını veya kendi ekolayzerini kullan
+- Mikrofonunu tek tuşla kapat, sustuğunda gürültüyü kıs
+- Klavye, mouse ve mikrofonunu test et
+- Profillerini dosyaya yedekle
+
+Bilmen gerekenler:
+- Her modelin ayarı değiştirilemez. Bazı modeller yalnızca tanınır ve test edilir.
+- Ses modları için bilgisayarda kulaklıktan başka bir ses çıkışının da açık olması gerekir.
+- Üretici sayfaları ve ürün fotoğrafları için internet gerekir.
+
+EkipmanHub bağımsız ve açık kaynak bir projedir. Adı geçen markalarla ortaklığı yoktur, markalar sahiplerine aittir.
+
+== KISA AÇIKLAMA (Short description) ==
+Klavye, mouse, kulaklık ve mikrofon ayarların tek uygulamada.
+
+== GİZLİLİK ADRESİ (Privacy policy URL) ==
+https://keroosetup.github.io/EkipmanHub/gizlilik.html
+
+== SİTE (Website) ==
+https://keroosetup.github.io/EkipmanHub/
+
+== DESTEK (Support contact info) ==
+https://github.com/keroosetup/EkipmanHub/issues
+
+== LİSANS (Additional license terms) ==
+AGPL-3.0-or-later. https://github.com/keroosetup/EkipmanHub/blob/main/LICENSE
+
+== runFullTrust GEREKÇESİ (Why do you need runFullTrust?) ==
+EkipmanHub is a packaged Win32 desktop app built with Electron. It needs runFullTrust to run its desktop process, to communicate with USB HID keyboards and mice that the user connects, and to control Windows audio endpoints (Core Audio) for the headset equalizer and microphone features. It does not install drivers or services and does not request administrator rights.
+
+== TEST NOTLARI (Notes for certification) ==
+No account is needed. The app user interface is in Turkish. If no supported keyboard or mouse is connected, demo devices appear on the home screen so all pages can be explored. Manufacturer settings pages open inside the app only when the user chooses them. The Store version does not update itself and does not offer driver or program downloads. The headset sound modes need a second active audio output on the PC.

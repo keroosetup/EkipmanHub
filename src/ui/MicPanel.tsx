@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { plainLabel } from "../core/audio";
 import { setGate, useSound } from "../core/engine";
-import { notify } from "../core/store";
+import { notify, useHub } from "../core/store";
 import { OnOff, Row, Slider } from "./parts";
 
 /** Mikrofon ayarları: Windows'taki ses düzeyi ve sessiz, gürültü engelleme ve kayıt denemesi. label Windows'taki tam addır. */
@@ -51,7 +51,8 @@ export function MicPanel({ label }: { label: string }) {
 }
 /** Ses modu ve gürültü engelleme uygulama açıkken çalışır; bu yüzden açılışta başlatma burada sunulur. */
 export function AtLogin() {
-  const [on, setOn] = useState<boolean | null>(null);
+  const [on, setOn] = useState<boolean | null>(null), fromStore = useHub((s) => s.fromStore);
   useEffect(() => { void window.uph?.login().then(setOn).catch(() => setOn(false)); }, []);
+  if (fromStore) return <Row label="Bilgisayarla birlikte aç" help="Açılan Windows sayfasında EkipmanHub'ın düğmesini aç."><button type="button" className="cap" onClick={() => void window.uph?.login(true)}>Windows ayarını aç</button></Row>;
   return <Row label="Bilgisayarla birlikte aç" help="Ses modu ve gürültü engelleme EkipmanHub açıkken çalışır. Pencereyi kapatsan da sağ alttaki simgede sürer."><OnOff label="Bilgisayarla birlikte aç" value={!!on} onPick={(v) => void window.uph?.login(v).then((r) => { setOn(r); if (r !== v) notify("Windows bu ayarı kaydetmedi.", "bad"); })} /></Row>;
 }

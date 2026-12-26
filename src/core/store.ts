@@ -14,7 +14,7 @@ import { KEYBOARD_SETTINGS, MOUSE_SETTINGS, same, type Setting } from "./setting
 import type { Category, KeyboardClient, KeyboardState, KeySetting, Macro, MouseClient, MouseState, Peripheral, RawHid, RapidTrigger } from "./types";
 
 declare global {
-  interface Window { uph?: { listHid(): Promise<{ devices: RawHid[]; error: string | null }>; onHidChanged(fn: (l: RawHid[]) => void): void; mic(name: string, change?: { volume?: number; muted?: boolean }): Promise<{ volume: number; muted: boolean } | null>; soundStart(headset: string): Promise<string | null>; soundStop(restore: boolean): Promise<void>; onSoundEnd(fn: () => void): void; gate(name: string | null): Promise<boolean>; cut(db: number): Promise<number | null>; login(on?: boolean): Promise<boolean>; saveFile(name: string, text: string): Promise<string | null>; openFile(): Promise<string | null>; products(): Promise<Product[]>; productImage(url: string, width: number): Promise<string | null>; updateInfo(): Promise<{ version: string; now: UpdateState }>; updateCheck(): Promise<UpdateState>; updateApply(): Promise<void>; onUpdate(fn: (s: UpdateState) => void): void; ready(): void; onProducts(fn: (l: Product[]) => void): void; cutLoad(): Promise<Record<string, string>>; cutSave(key: string, data?: string): Promise<void>; siteDownload(key: string): Promise<void>; siteOpen(key: string, d: { vendorId: number; productId: number }): Promise<boolean>; sitePlace(box: { x: number; y: number; width: number; height: number; shown: boolean }): void; siteReload(): void; siteClose(): void; onSite(fn: (s: { key: string; state: "loading" | "ready" | "error" | "no-device" }) => void): () => void } }
+  interface Window { uph?: { listHid(): Promise<{ devices: RawHid[]; error: string | null }>; onHidChanged(fn: (l: RawHid[]) => void): void; mic(name: string, change?: { volume?: number; muted?: boolean }): Promise<{ volume: number; muted: boolean } | null>; soundStart(headset: string): Promise<string | null>; soundStop(restore: boolean): Promise<void>; onSoundEnd(fn: () => void): void; gate(name: string | null): Promise<boolean>; cut(db: number): Promise<number | null>; login(on?: boolean): Promise<boolean>; saveFile(name: string, text: string): Promise<string | null>; openFile(): Promise<string | null>; products(): Promise<Product[]>; productImage(url: string, width: number): Promise<string | null>; updateInfo(): Promise<{ version: string; now: UpdateState; store: boolean }>; updateCheck(): Promise<UpdateState>; updateApply(): Promise<void>; onUpdate(fn: (s: UpdateState) => void): void; ready(): void; onProducts(fn: (l: Product[]) => void): void; cutLoad(): Promise<Record<string, string>>; cutSave(key: string, data?: string): Promise<void>; siteDownload(key: string): Promise<void>; siteOpen(key: string, d: { vendorId: number; productId: number }): Promise<boolean>; sitePlace(box: { x: number; y: number; width: number; height: number; shown: boolean }): void; siteReload(): void; siteClose(): void; onSite(fn: (s: { key: string; state: "loading" | "ready" | "error" | "no-device" }) => void): () => void } }
 }
 
 export type Outcome = { state: "busy" } | { state: "verified" } | { state: "mismatch"; got: string } | { state: "error"; message: string };
@@ -42,14 +42,14 @@ interface State {
   /** Üretici sayfası açıkken cihaz ona bırakılır; menuOpen: üst menü sayfanın altında kalmasın. */
   site: string | null; menuOpen: boolean;
   /** Uygulamanın sürümü ve güncelleme durumu. */
-  version: string; update: UpdateState;
+  version: string; /** Microsoft Store'dan kuruldu: güncelleme ve açılışta başlatma Windows'a aittir. */ fromStore: boolean; update: UpdateState;
   tabs: string[]; photos: Record<string, string>;
   view: View; sessions: Record<string, LiveSession>; profiles: Profile[]; macros: Macro[]; notice: { text: string; tone: "ok" | "bad" } | null;
 }
 export const useHub = create<State>(() => ({
   raw: [], audio: [], showDemo: load("uph.demo", true), custom: load("uph.custom", []), scanError: null, scanned: false,
   products: [], picks: load("uph.picks", {}), colors: load("uph.colors", {}), hidden: load("uph.hidden", []), showUnknown: load("uph.unknown", false),
-  known: load("uph.known", []), site: null, menuOpen: false, version: "", update: { state: "idle" },
+  known: load("uph.known", []), site: null, menuOpen: false, version: "", fromStore: false, update: { state: "idle" },
   tabs: [], photos: load("uph.photos", {}),
   view: { page: "home" }, sessions: {}, profiles: load("uph.profiles", []), macros: load("uph.macros", []), notice: null,
 }));
@@ -330,7 +330,7 @@ export async function start() {
   const sound = readAudio();
   if (!window.uph) return set({ scanned: true, scanError: "Cihaz taraması yalnızca masaüstü programında çalışır." });
   window.uph.onUpdate((update) => set({ update }));
-  void window.uph.updateInfo().then(({ version, now }) => { set({ version, update: now }); const old = load("uph.version", ""); save("uph.version", version); if (old && old !== version) notify(`EkipmanHub ${version} sürümüne güncellendi.`); });
+  void window.uph.updateInfo().then(({ version, now, store }) => { set({ version, update: now, fromStore: store }); const old = load("uph.version", ""); save("uph.version", version); if (old && old !== version) notify(`EkipmanHub ${version} sürümüne güncellendi.`); });
   window.uph.onHidChanged(onList);
   const products = loadProducts();
   // Uykudaki kablosuz mouse uyanınca kendiliğinden görünsün.

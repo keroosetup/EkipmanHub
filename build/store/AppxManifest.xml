@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap desktop rescap">
+  <Identity Name="KerooStudio.EkipmanHub" Publisher="CN=A523303F-3760-4742-8EE2-84A441458C86" Version="@SURUM@.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>EkipmanHub</DisplayName>
+    <PublisherDisplayName>Keroo Studio</PublisherDisplayName>
+    <Logo>assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="tr-TR" />
+  </Resources>
+  <Applications>
+    <Application Id="EkipmanHub" Executable="app\EkipmanHub.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="EkipmanHub" Description="Klavye, mouse, kulaklık ve mikrofon ayar merkezi" BackgroundColor="transparent" Square150x150Logo="assets\Square150x150Logo.png" Square44x44Logo="assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <desktop:Extension Category="windows.startupTask" Executable="app\EkipmanHub.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="EkipmanHubAcilis" Enabled="false" DisplayName="EkipmanHub" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <rescap:Capability Name="runFullTrust" />
+    <DeviceCapability Name="microphone" />
+  </Capabilities>
+</Package>

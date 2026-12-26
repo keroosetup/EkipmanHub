@@ -34,7 +34,7 @@ function List({ items, onOpen, count }: { items: Brand[]; onOpen(b: Brand): void
 }
 const kindOf = (p: Product): Category | null => (["keyboard", "mouse", "audio"] as const).find((c) => TYPE[c]!.test(p.type)) ?? null;
 function BrandProducts({ brand, back }: { brand: Brand; back(): void }) {
-  const all = useHub((s) => s.products), list = all.filter((p) => sameBrand(p, brand.name)), [max, setMax] = useState(24), sites = sitesOf(brand.id), [tab, setTab] = useState<"models" | "drivers">("models");
+  const all = useHub((s) => s.products), list = all.filter((p) => sameBrand(p, brand.name)), [max, setMax] = useState(24), fromStore = useHub((s) => s.fromStore), sites = sitesOf(brand.id).filter((s) => !fromStore || !s.download), [tab, setTab] = useState<"models" | "drivers">("models");
   const of = (p: Product): Site | null => { const c = kindOf(p); return c ? siteFor(brand.id, c, p.title) : null; };
   return <><button type="button" className="cap" onClick={back}>Tüm markalar</button><h1 className="mt-5 text-2xl font-semibold">{brand.name}</h1><p className="mb-4 text-dim">{list.length} ürün. Fotoğraflar üreticinin veya mağazanın sitesinden iner.</p>
     {sites.length > 0 && <div className="mb-5"><Tabs tabs={[["models", "Modeller"], ["drivers", "Sürücüler"]] as const} tab={tab} onTab={(t) => setTab(t)} /></div>}
