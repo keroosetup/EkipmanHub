@@ -57,7 +57,7 @@ export const useHub = create<State>(() => ({
 }));
 const { setState: set, getState: get } = useHub;
 
-export function allDevices(s: Pick<State, "raw" | "audio" | "showDemo" | "custom">): Peripheral[] {
+export function allDevices(s: Pick<State, "raw" | "audio" | "showDemo" | "custom"> & Partial<Pick<State, "sessions">>): Peripheral[] {
   const hid = groupDevices(s.raw);
   // Aynı USB ses aygıtı hem HID hem ses listesinde olabilir; tek kayıt göster.
   for (const a of s.audio) {
@@ -67,6 +67,9 @@ export function allDevices(s: Pick<State, "raw" | "audio" | "showDemo" | "custom
   }
   for (const d of hid) {
     const c = s.custom.find((x) => x.vendorId === d.vendorId && x.productId === d.productId);
+    // Mouse alıcıları klavye arayüzü de bildirir; bağlanan sürücü türü kesin bilir.
+    const x = s.sessions?.[d.id], pointing = (k: string) => k === "mouse" || k === "keyboard";
+    if (x?.client && pointing(x.kind) && pointing(d.category)) d.category = x.kind as "mouse" | "keyboard";
     if (c) Object.assign(d, { name: c.name, brandId: c.brandId, category: c.category });
   }
   return s.showDemo ? [...hid, DEMO_MOUSE, DEMO_KEYBOARD] : hid;

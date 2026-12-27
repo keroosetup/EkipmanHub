@@ -118,3 +118,11 @@ test("Attack Shark R1: adsız alıcı ve kablo tanınır, model ve pil okunur, d
   setTimeout(() => on.forEach((f) => f({ device: dev, reportId: 3, data: new DataView(new Uint8Array([0x10, 0x40, 1, 7]).buffer) })), 50);
   const st = await c.readStatus() as import("../src/core/types").MouseState; expect(st).toMatchObject({ name: "Attack Shark R1", batteryPercent: 70, pollingRates: [] }); expect(st.dpiLimits).toBeUndefined(); expect(wrote).toEqual([]);
 });
+test("GK50 Pro kulaklık değil mikrofondur; sürücünün bildirdiği tür karttakini düzeltir", async () => {
+  const { audioDevices, micDevices } = await import("../src/core/enumeration"), { allDevices } = await import("../src/core/store");
+  const l = [{ kind: "audiooutput", label: "Hoparlör (GK50 Pro) (31b2:0011)", deviceId: "a" }, { kind: "audioinput", label: "Mikrofon (GK50 Pro) (31b2:0011)", deviceId: "b" }], h = audioDevices(l);
+  expect(h).toEqual([]); expect(micDevices(l, h)).toMatchObject([{ name: "GK50 Pro", category: "mic", brandId: "havit" }]);
+  expect(audioDevices([{ kind: "audiooutput", label: "Kulaklık (fifine H13) (3142:0a13)", deviceId: "c" }])).toHaveLength(1);
+  const raw = [6, 2].map((usage, i) => ({ vendorId: 0x9998, productId: 1, product: "2.4G Wireless Device", usagePage: 1, usage, interface: i })), s = { raw, audio: [], showDemo: false, custom: [] }, id = allDevices(s)[0]!.id;
+  expect(allDevices(s)[0]!.category).toBe("keyboard"); expect(allDevices({ ...s, sessions: { [id]: { kind: "mouse", client: {} } } as never })[0]!.category).toBe("mouse");
+});

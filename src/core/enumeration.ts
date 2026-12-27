@@ -80,6 +80,8 @@ export function groupDevices(raw: RawHid[]): Peripheral[] {
 }
 
 const NOT_HEADSET = /ses kart|\bevo ?x\b|sound ?(card|blaster)|\bdac\b|\bamp\b|interface|mixer|scarlett|audient|\bevo ?(4|8|16)\b|\bvolt\b|goxlr|wave ?(xlr|3)|\bmic\b|microphone|mikrofon|speaker bar|monit|display/i;
+/** Dinleme çıkışı olan masa mikrofonları: Windows'ta hoparlör gibi de görünürler ama kulaklık değildirler. */
+const DESK_MIC = /\bgk[ -]?(50|60)( ?pro)?\b|quadcast|solocast|duocast|\byeti\b|snowball|seiren|\bnt-?usb|\bat2020|\bmv7|\bmv88|ampligame ?a\d/i;
 export const JACK_ID = "audio:jack";
 /** Windows'ta Chromium USB ses aygıtlarının adına "(046d:0a66)" biçiminde kimlik ekler. */
 export function audioDevices(list: { kind: string; label: string; deviceId: string }[]): Peripheral[] {
@@ -92,7 +94,7 @@ export function audioDevices(list: { kind: string; label: string; deviceId: stri
     const vendorId = parseInt(ids[1]!, 16), productId = parseInt(ids[2]!, 16), raw = (/\((.+)\)\s*$/.exec(label)?.[1] ?? label).replace(/^\d+- ?/, "").replace(/\s+(chat|game)$/i, "");
     const known = headsetName(vendorId, productId);
     // Ses kartı, DAC, mikrofon ve arayüzler kulaklık değildir.
-    if (/\bevo ?x\b/i.test(d.label) || (!known && NOT_HEADSET.test(raw))) continue;
+    if (/\bevo ?x\b/i.test(d.label) || (!known && (NOT_HEADSET.test(raw) || DESK_MIC.test(raw)))) continue;
     const maker = headsetVendor(vendorId), name = known ?? (maker && !raw.toLowerCase().includes(maker.toLowerCase()) ? `${maker} ${raw}` : raw);
     const id = `audio:${ids[1]}:${ids[2]}`.toLowerCase();
     seen.set(id, { id, vendorId, productId, name, manufacturer: "", serial: "", category: "audio", transport: "usb", audioMatch: raw,

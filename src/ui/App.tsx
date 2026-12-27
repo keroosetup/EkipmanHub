@@ -27,7 +27,7 @@ const ICON: Record<Category, LucideIcon> = { mouse: Mouse, keyboard: Keyboard, a
 const OPEN: Partial<Record<Category, string>> = { mouse: tx("Mouse ayarları"), keyboard: tx("Klavye ayarları"), audio: tx("Kulaklık ayarları"), mic: tx("Mikrofon ayarları") };
 const LINK: Record<TransportKind, string> = { "usb-wired": tx("Kabloyla takılı"), usb: tx("USB ile takılı"), "dongle-24ghz": tx("2.4 GHz alıcı takılı"), bluetooth: tx("Bluetooth ile bağlı"), "virtual-mock": tx("Sanal cihaz") };
 const PAGES = [["tests", tx("Testler"), Stethoscope], ["macros", tx("Makrolar"), ListVideo], ["catalog", tx("Markalar"), LayoutGrid]] as const;
-function useDevices() { const raw = useHub((s) => s.raw), audio = useHub((s) => s.audio), showDemo = useHub((s) => s.showDemo), custom = useHub((s) => s.custom); return allDevices({ raw, audio, showDemo, custom }); }
+function useDevices() { const raw = useHub((s) => s.raw), audio = useHub((s) => s.audio), showDemo = useHub((s) => s.showDemo), custom = useHub((s) => s.custom), sessions = useHub((s) => s.sessions); return allDevices({ raw, audio, showDemo, custom, sessions }); }
 const Demo = () => <span className="rounded bg-amber px-1.5 text-[12px] font-semibold text-capedge">{tx("Demo")}</span>;
 
 export function App() {
@@ -48,15 +48,15 @@ export function App() {
   );
 }
 function TopBar({ devices }: { devices: Peripheral[] }) {
-  const view = useHub((s) => s.view), tabs = useHub((s) => s.tabs), demo = useHub((s) => s.showDemo), unknown = useHub((s) => s.showUnknown), hidden = useHub((s) => s.hidden), menu = useHub((s) => s.menuOpen), setMenu = (menuOpen: boolean) => useHub.setState({ menuOpen }), box = useRef<HTMLDivElement>(null);
+  const view = useHub((s) => s.view), tabs = useHub((s) => s.tabs), sessions = useHub((s) => s.sessions), picks = useHub((s) => s.picks), demo = useHub((s) => s.showDemo), unknown = useHub((s) => s.showUnknown), hidden = useHub((s) => s.hidden), menu = useHub((s) => s.menuOpen), setMenu = (menuOpen: boolean) => useHub.setState({ menuOpen }), box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!menu) return; const off = (e: Event) => { if (!(e instanceof KeyboardEvent) ? !box.current?.contains(e.target as Node) : e.key === "Escape") setMenu(false); }; window.addEventListener("pointerdown", off); window.addEventListener("keydown", off); return () => { window.removeEventListener("pointerdown", off); window.removeEventListener("keydown", off); }; }, [menu]);
   const icon = (on: boolean) => `grid size-9 cursor-pointer place-items-center rounded-md ${on ? "bg-cap text-teal" : "text-dim hover:bg-cap/60 hover:text-legend"}`;
   return (
     <header className="flex h-14 min-w-0 items-center gap-3 bg-tray px-4">
       <button type="button" className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-bold [font-stretch:118%] ${view.page === "home" ? "text-teal" : "hover:text-teal"}`} onClick={() => useHub.setState({ view: { page: "home" } })}><HomeIcon size={18} />{tx("EkipmanHub")}</button>
       <nav aria-label={tx("Açık cihazlar")} className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
-        {tabs.map((id) => devices.find((d) => d.id === id)).filter((d) => !!d).map((d) => { const on = view.page === "device" && view.id === d.id; return (
-          <span key={d.id} className={`flex shrink-0 items-center rounded-md ${on ? "bg-cap" : "bg-desk"}`}><button type="button" className="max-w-52 cursor-pointer truncate py-1.5 pl-3" aria-current={on ? "page" : undefined} onClick={() => openDevice(d.id)}>{d.name}</button><button type="button" className="cursor-pointer p-2 text-dim hover:text-legend" aria-label={tx("{0} sekmesini kapat", d.name)} onClick={() => closeTab(d.id)}><X size={14} /></button></span>); })}
+        {tabs.map((id) => devices.find((d) => d.id === id)).filter((d) => !!d).map((d) => { const on = view.page === "device" && view.id === d.id, pick = picks[`${d.vendorId}:${d.productId}`], title = pick ? shortTitle(pick) : (!d.demo && sessions[d.id]?.status?.name) || d.name; return (
+          <span key={d.id} className={`flex shrink-0 items-center rounded-md ${on ? "bg-cap" : "bg-desk"}`}><button type="button" className="max-w-52 cursor-pointer truncate py-1.5 pl-3" aria-current={on ? "page" : undefined} onClick={() => openDevice(d.id)}>{title}</button><button type="button" className="cursor-pointer p-2 text-dim hover:text-legend" aria-label={tx("{0} sekmesini kapat", title)} onClick={() => closeTab(d.id)}><X size={14} /></button></span>); })}
       </nav>
       <UpdateButton />
       <div className="flex shrink-0 gap-1">{PAGES.map(([page, text, I]) => <button key={page} type="button" title={text} aria-label={text} className={icon(view.page === page)} onClick={() => useHub.setState({ view: { page } })}><I size={19} /></button>)}
