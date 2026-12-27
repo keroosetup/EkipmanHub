@@ -23,3 +23,14 @@ test("Store sürümü: yalnızca Store'da onaylanan yeni sürümü haber verir, 
   expect(await checkStore("1.5.1", get('{"version":"1.6.0"}'))).toEqual({ state: "store", version: "1.6.0" }); expect(await checkStore("1.5.1", get('{"version":"1.2.1"}'))).toEqual({ state: "latest" });
   for (const bad of [get("bozuk"), get('{"version":"../x"}'), get("{}", 404), get("null")]) expect(await checkStore("1.5.1", bad)).toEqual({ state: "error" }); expect(seen.every((u) => /\/store\.json\?t=\d+$/.test(u))).toBe(true);
 });
+
+test("Store sürümü uygulamanın içinden güncellenir, yardımcı çalışmazsa Store açılır", async () => {
+  const { createStore } = await import("../electron/update"); const { askStore } = await import("../electron/magaza");
+  const make = (look: string, install = "tamam", id: string | null = "7") => { const log: string[] = [], u = createStore({ version: "1.5.2", get: async () => new Response('{"version":"1.6.0"}'), window: () => id, open: async () => { log.push("store açıldı"); }, say: (s) => log.push(s.state + (s.percent ?? "")), ask: async (a, part) => { log.push(a.join(" ")); if (a[0] === "bak") return look as "var"; part?.(40); return install as "tamam"; } }); return { u, log }; };
+  const ok = make("var"); expect(await ok.u.check()).toEqual({ state: "store", version: "1.6.0" }); await ok.u.apply(); expect(ok.log).toEqual(["bak", "store", "loading0", "kur 7", "loading40", "latest"]);
+  const no = make("var", "vazgecti"); await no.u.check(); await no.u.apply(); expect(no.log.at(-1)).toBe("store"); expect(no.u.state().state).toBe("store");
+  const bad = make("hata", "hata"); expect((await bad.u.check()).state).toBe("store"); await bad.u.apply(); expect(bad.log.at(-1)).toBe("store açıldı");
+  const none = make("yok"); expect(await none.u.check()).toEqual({ state: "latest" }); await none.u.apply(); expect(none.log).not.toContain("kur 7");
+  const parts: number[] = []; expect(await askStore("/bin/sh", ["-c", "printf 'yuzde 3\\r\\nyuz'; sleep 0.1; printf 'de 80\\r\\ntamam\\r\\n'"], (n) => parts.push(n))).toBe("tamam"); expect(parts).toEqual([3, 80]);
+  expect(await askStore("/yok/magaza.exe", ["bak"])).toBe("hata"); expect(await askStore("/bin/sleep", ["9"], undefined, 100)).toBe("hata");
+});

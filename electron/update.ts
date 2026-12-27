@@ -2,6 +2,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { newer, type Release, type UpdateState } from "../src/core/release";
 import { readRelease, sha } from "./release";
+import type { StoreAnswer } from "./magaza";
 
 type Files = Pick<typeof import("node:fs/promises"), "mkdir" | "writeFile" | "rename">;
 type Get = (url: string) => Promise<Response>;
@@ -14,6 +15,23 @@ export async function checkStore(version: string, get: Get): Promise<UpdateState
     const r = await get(`${HOME}store.json?t=${Date.now()}`); if (!r.ok) throw new Error("ulaşılamadı"); const v = JSON.parse(await r.text())?.version;
     if (typeof v !== "string" || !/^\d+\.\d+\.\d+$/.test(v)) throw new Error("geçersiz"); return newer(v, version) ? { state: "store", version: v } : { state: "latest" };
   } catch { return { state: "error" }; }
+}
+/** Store sürümünün güncelleyicisi: önce Windows'a sorar, kurulumu uygulamanın içinden Windows'a yaptırır. Yardımcı çalışmazsa Store sayfasını açar. */
+export function createStore(o: { version: string; get: Get; ask: (args: string[], onPart?: (percent: number) => void, wait?: number) => Promise<StoreAnswer>; window: () => string | null; open: () => Promise<void>; say: (s: UpdateState) => void }) {
+  let now: UpdateState = { state: "idle" }, busy = false; const say = (s: UpdateState) => { now = s; o.say(s); return s; };
+  return {
+    state: () => now,
+    async check(): Promise<UpdateState> {
+      if (busy) return now; const [a, page] = await Promise.all([o.ask(["bak"], undefined, 60_000), checkStore(o.version, o.get)]); if (busy) return now;
+      return say(a === "var" ? { state: "store", version: page.version } : a === "yok" ? { state: "latest" } : page);
+    },
+    async apply(): Promise<void> {
+      const id = o.window(), { version } = now; if (busy || now.state !== "store") return; if (!id) return o.open();
+      busy = true; say({ state: "loading", percent: 0, version });
+      const a = await o.ask(["kur", id], (percent) => say({ state: "loading", percent, version })); busy = false;
+      if (a === "tamam" || a === "yok") say({ state: "latest" }); else { say({ state: "store", version }); if (a !== "vazgecti") await o.open(); }
+    },
+  };
 }
 /** Yeni sürümü denetler ve arkada indirir. Çalışan dosyalara dokunmaz: yeni sürüm yanına konur, bir sonraki açılışta baslat.ts onu seçer. */
 export function createUpdater(o: { dir: string; version: string; base: string; home: string; key?: string; files: Files; get: Get; say: (s: UpdateState) => void }) {

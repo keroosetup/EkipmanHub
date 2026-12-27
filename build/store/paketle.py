@@ -7,6 +7,8 @@ root = pathlib.Path(__file__).resolve().parents[2]; out = root/'release/store'; 
 v = json.loads((root/'package.json').read_text())['version']
 shutil.rmtree(out, ignore_errors=True); (tree/'assets').mkdir(parents=True)
 shutil.copytree(root/'release/win-unpacked', tree/'app', copy_function=os.link)
+# Uygulama içinden Store güncellemesi (apt install gcc-mingw-w64-x86-64)
+subprocess.run(['x86_64-w64-mingw32-gcc', '-O2', '-s', '-Wall', '-mwindows', '-static', '-o', str(tree/'app/resources/magaza.exe'), str(root/'native/magaza.c')], check=True)
 (tree/'AppxManifest.xml').write_text((root/'build/store/AppxManifest.xml').read_text(encoding='utf-8').replace('@SURUM@', v), encoding='utf-8')
 icon = Image.open(root/'build/icon.png').convert('RGBA')
 for name, w, h, s in (('StoreLogo', 50, 50, 50), ('Square44x44Logo', 44, 44, 44), ('Square150x150Logo', 150, 150, 100), ('Wide310x150Logo', 310, 150, 100)):
