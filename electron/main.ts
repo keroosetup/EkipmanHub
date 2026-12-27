@@ -165,7 +165,7 @@ else {
     let told2 = "";
     // Pencere arkadaysa Windows bildirimi de çıkar; her sürüm için bir kez.
     const announce = (s: UpdateState) => { if (!["ready", "setup", "store"].includes(s.state) || told2 === (s.version ?? s.state) || !Notification.isSupported()) return; told2 = s.version ?? s.state; if (win && !win.isDestroyed() && win.isFocused()) return;
-      const n = new Notification({ title: tx("Bir güncelleme geldi"), body: s.version ? tx("{0} sürümü hazır. Kurmak için tıkla.", s.version) : tx("Yeni sürüm hazır. Kurmak için tıkla."), icon: path.join(__dirname, "../build/icon.png") }); n.on("click", () => { if (!win) createWindow(); win?.show(); win?.focus(); }); n.show(); };
+      const n = new Notification({ title: tx("Yeni Güncelleme mevcut"), icon: path.join(__dirname, "../build/icon.png") }); n.on("click", () => { if (!win) createWindow(); win?.show(); win?.focus(); }); n.show(); };
     const tell = (s: UpdateState) => { announce(s); if (win && !win.isDestroyed()) win.webContents.send("update:state", s); };
     const updater = createUpdater({ dir: host.dir, version: host.version, base: host.base, home: (!app.isPackaged && process.env.EKIPMAN_TEST) || HOME, files: host.fs.promises, get: (url) => net.fetch(url, { cache: "no-store" }), say: (s) => { if (!(process.windowsStore && s.state === "setup")) tell(s); } });
     // Store sürümü de küçük güncellemeleri kendi indirir. Yalnızca motor değişirse kurulum gerekir; onu Windows, Store paketiyle yapar.

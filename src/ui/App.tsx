@@ -83,10 +83,10 @@ function BatteryAlert() {
   return <label className="mt-3 flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 accent-teal" checked={on} onChange={(e) => setBatteryAlert(e.target.checked)} /><span>{tx("Pil azalınca haber ver")}<span className="block text-[13px] text-dim">{tx("Pil bilgisi veren kablosuz cihazlarda %20'nin altında bildirim çıkar.")}</span></span></label>;
 }
 /** Yalnızca yapılacak bir şey varken görünür. */
-function UpdateButton() {
+function UpdateButton({ short }: { short?: boolean }) {
   const u = useHub((s) => s.update), [busy, setBusy] = useState(false);
   if (u.state !== "ready" && u.state !== "setup" && u.state !== "store") return null;
-  return <button type="button" className="cap cap-main shrink-0" disabled={busy} title={u.notes?.join("\n")} onClick={() => { setBusy(true); useHub.setState({ updating: true }); void window.uph?.updateApply().finally(() => setBusy(false)); }}>{u.state === "store" ? (u.version ? tx("{0} sürümüne güncelle", u.version) : tx("Güncelle")) : u.state === "ready" ? tx("{0} hazır, yeniden başlat", u.version) : tx("{0} sürümünü indir ve kur", u.version)}</button>;
+  return <button type="button" className="cap cap-main shrink-0" disabled={busy} title={u.notes?.join("\n")} onClick={() => { setBusy(true); useHub.setState({ updating: true }); void window.uph?.updateApply().finally(() => setBusy(false)); }}>{short ? tx("Güncelle") : u.state === "store" ? (u.version ? tx("{0} sürümüne güncelle", u.version) : tx("Güncelle")) : u.state === "ready" ? tx("{0} hazır, yeniden başlat", u.version) : tx("{0} sürümünü indir ve kur", u.version)}</button>;
 }
 /** Ayarları açmaya gerek kalmadan yeni sürümü haber verir; "Sonra" denirse bu sürüm için kapanır. */
 function UpdateBanner() {
@@ -95,8 +95,8 @@ function UpdateBanner() {
   if (started && (u.state === "loading" || u.state === "error" || u.state === "checking")) return <section role="status" className="flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-line bg-cap px-6 py-3"><b className="min-w-0 flex-1 text-base">{u.state === "loading" ? tx("{0} indiriliyor, %{1}", u.version ?? "", u.percent ?? 0) : u.state === "checking" ? tx("Bakılıyor…") : tx("Güncelleme indirilemedi. İnternetini denetleyip yeniden dene.")}</b>
     {u.state === "error" && <button type="button" className="cap cap-main shrink-0" onClick={() => void window.uph?.updateCheck()}>{tx("Yeniden dene")}</button>}</section>;
   if ((u.state !== "ready" && u.state !== "setup" && u.state !== "store") || later === key) return null;
-  return <section role="alert" className="flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-line bg-cap px-6 py-3"><div className="min-w-0 flex-1"><b className="text-base">{tx("Bir güncelleme geldi")}{u.version ? `: ${u.version}` : ""}</b>{!!u.notes?.length && <p className="truncate text-dim">{u.notes.join(". ")}</p>}</div>
-    <UpdateButton /><button type="button" className="cursor-pointer rounded-md px-3 py-1.5 text-dim hover:text-legend" onClick={() => setLater(key)}>{tx("Sonra")}</button></section>;
+  return <section role="alert" className="flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-line bg-cap px-6 py-3"><b className="min-w-0 flex-1 text-base">{tx("Yeni Güncelleme mevcut")}</b>
+    <UpdateButton short /><button type="button" className="cursor-pointer rounded-md px-3 py-1.5 text-dim hover:text-legend" onClick={() => setLater(key)}>{tx("Sonra")}</button></section>;
 }
 function UpdateInfo() {
   const u = useHub((s) => s.update), version = useHub((s) => s.version), wait = u.state === "checking" || u.state === "loading";

@@ -104,9 +104,6 @@
 "Sistem": "System",
 "Arayüz ayarları": "Interface settings",
 "Tema": "Theme",
-"Bir güncelleme geldi": "An update is available",
-"{0} sürümü hazır. Kurmak için tıkla.": "Version {0} is ready. Click to install.",
-"Yeni sürüm hazır. Kurmak için tıkla.": "A new version is ready. Click to install.",
 "Sonra": "Later",
 "Cihaz okunuyor…": "Reading the device…",
 "Mouse kablosuzsa hareket ettirip uyandır. Üreticinin programı veya web sayfası açıksa kapat, sonra \"Yeniden oku\"ya bas.": "If the mouse is wireless, move it to wake it up. Close the maker's app or web page if it is open, then press \"Read again\".",
@@ -685,5 +682,6 @@
 "Mouse ayarı kabul etmedi, eski ayar geri yüklendi.": "The mouse rejected the setting, so the old one was restored.",
 "Bu ışık ayarı geçersiz.": "This light setting is not valid.",
 "Bu mouse bilinen Rampage düzenini kullanmıyor.": "This mouse does not use the known Rampage layout.",
-"Bu tuşa bu görev atanamaz.": "This action cannot be assigned to this button."
+"Bu tuşa bu görev atanamaz.": "This action cannot be assigned to this button.",
+"Yeni Güncelleme mevcut": "New update available"
 }

@@ -1,4 +1,5 @@
 [
+ {"surum":"1.7.4","tarih":"2026-12-27","notlar":["Güncelleme uyarısı sadeleşti: yalnızca 'Yeni Güncelleme mevcut' yazıyor"]},
  {"surum":"1.7.3","tarih":"2026-12-27","notlar":["Uyuyan mouse beklenirken bağlantılar birikmiyor, çıkarıp hemen takınca cihaz kendiliğinden geri geliyor","Yeni makro kaydedince eskisinin üstüne yazılmıyor","Güncelleme inerken ilerlemesi üstte görünüyor, inmezse yeniden deneme düğmesi çıkıyor","Seçili tuşlardaki RT yazısı ve çok sekme açılınca seçili sekme artık görünüyor","İngilizcede Türkçe kalan yazılar düzeltildi"]},
  {"surum":"1.7.2","tarih":"2026-12-27","notlar":["Yeni sürüm çıkınca ayarları açmadan 'Bir güncelleme geldi' uyarısı çıkıyor"]},
  {"surum":"1.7.1","tarih":"2026-12-27","notlar":["Koyu tema siyah ve gri, aydınlık tema beyaz ve siyah oldu"]},
