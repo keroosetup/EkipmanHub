@@ -60,6 +60,7 @@
 "Bilgisayarın kendi girişi": "Built-in computer input",
 "Yeniden oku": "Read again",
 "Bu sanal bir cihaz. Buradaki değişiklikler gerçek donanımına yazılmaz.": "This is a virtual device. Changes here are not written to your real hardware.",
+"Bu mouse'un DPI ve tuş ayarlarını Windows yalnızca üreticinin kendi programına açıyor. Buradan modeli ve pili görürsün.": "Windows only lets the maker's own program change this mouse's DPI and button settings. Here you can see the model and battery.",
 "Cihaz okunuyor…": "Reading the device…",
 "Mouse kablosuzsa hareket ettirip uyandır. Üreticinin programı veya web sayfası açıksa kapat, sonra \"Yeniden oku\"ya bas.": "If the mouse is wireless, move it to wake it up. Close the maker's app or web page if it is open, then press \"Read again\".",
 "Programa göre değişsin": "Change with the app I use",

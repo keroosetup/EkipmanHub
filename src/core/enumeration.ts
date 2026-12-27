@@ -5,7 +5,13 @@ import { headsetName, headsetVendor } from "./headsets";
 import { tx } from "./dil";
 import type { Category, Peripheral, RawHid, TransportKind } from "./types";
 
-const IDS = { ...VIA, ...USB } as unknown as Record<string, [string, string, string?]>;
+/**
+ * Attack Shark R1, X3, X6, X11 ve kardeşleri aynı numaraları paylaşır, kendini yalnızca "2.4G Wireless Device" diye tanıtır.
+ * Kaynak: davifontesm/attack-shark-r1-linux, OpenMouse. Birkaç Delux ve VortexSeries mouse'u da aynı alıcıyı kullanır; model bu yüzden yazılmaz.
+ */
+const SHARK = Object.fromEntries(["fa55", "fa60", "fa61"].map((p) => [`1d57:${p}`, ["attack-shark", "m", "mouse"]]));
+export const sharedId = (d: { vendorId?: number; productId?: number }): boolean => d.vendorId === 0x1d57 && [0xfa55, 0xfa60, 0xfa61].includes(d.productId ?? 0);
+const IDS = { ...VIA, ...USB, ...SHARK } as unknown as Record<string, [string, string, string?]>;
 const hex = (n: number) => n.toString(16).padStart(4, "0");
 
 /** Adını genel bildiren ama kimliği bilinen cihazlar (kaynak: Oztturk/WraithLinux). */

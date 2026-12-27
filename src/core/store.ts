@@ -4,7 +4,7 @@ import { DEMO_KEYBOARD, DEMO_MOUSE } from "../adapters/demo";
 import { resolveDriver } from "../adapters/registry";
 import { remember, type KnownDevice } from "./known";
 import { siteFor, type Site } from "./sites";
-import { audioDevices, groupDevices, micDevices } from "./enumeration";
+import { audioDevices, groupDevices, micDevices, sharedId } from "./enumeration";
 import type { UpdateState } from "./release";
 import { ensureAudio, rest, startEngine } from "./engine";
 import { keyId } from "./keys";
@@ -99,12 +99,13 @@ export function openDevice(id: string) {
 /** Cihazın üretici sayfası; kullanıcı modeli listeden seçtiyse onun markası geçerlidir. */
 export function deviceSite(d: Peripheral, pick: Product | undefined): Site | null {
   if (d.demo) return null;
-  return siteFor(d.brandId ?? (pick ? BRANDS.find((b) => sameBrand(pick, b.name))?.id ?? null : null), d.category, `${d.name} ${pick?.title ?? ""}`);
+  const chosen = pick ? BRANDS.find((b) => sameBrand(pick, b.name))?.id ?? null : null;
+  return siteFor(sharedId(d) ? chosen ?? d.brandId : d.brandId ?? chosen, d.category, `${d.name} ${pick?.title ?? ""}`);
 }
 const ATK_FAMILY = ["atk", "vxe", "vgn", "velota"];
 /** Kimliğinden markası belli olan cihaza başka markanın modeli verilemez: RS7 takılıyken W65 seçilip Wraith sayfası açılmasın. */
-export function pickFits(d: Pick<Peripheral, "brandId">, p: Product): boolean {
-  if (!d.brandId) return true;
+export function pickFits(d: Pick<Peripheral, "brandId"> & Partial<Peripheral>, p: Product): boolean {
+  if (!d.brandId || sharedId(d)) return true;
   return (ATK_FAMILY.includes(d.brandId) ? ATK_FAMILY : [d.brandId]).some((id) => { const b = BRANDS.find((x) => x.id === id); return !!b && sameBrand(p, b.name); });
 }
 function dropWrongPicks(devices: readonly Peripheral[]) {

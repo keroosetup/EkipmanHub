@@ -40,7 +40,10 @@ const TABLE: Row[] = [
   ["monsgeek", "keyboard", S("monsgeek-eski", "MonsGeek", "https://monsgeek.rongyuan.tech/"), /mg ?(108|75)/i], ["monsgeek", "keyboard", S("monsgeek", "MonsGeek", "https://app.monsgeek.com/")],
   ["g-wolves", "mouse", S("gwolves", "G-Wolves", "https://www.mouse.xyz/")],
   ["royal-kludge", "keyboard", S("rk", "RK HUB", "https://drive.rkgaming.com/")], ["nuphy", "keyboard", S("nuphy", "NuPhy IO", "https://www.nuphy.io/en-US")],
-  ["attack-shark", "keyboard", S("shark-klavye", "Attack Shark", "https://www.qmk.top/")], ["attack-shark", "mouse", S("shark-eski", "Attack Shark", "https://www.qmk.top/"), /\b(X3 ?PRO|R2|R3|X1)\b/i], ["attack-shark", "mouse", S("shark-mouse", "Attack Shark HUB", "https://controlhub.top/AttackShark/")],
+  ["attack-shark", "keyboard", S("shark-klavye", "Attack Shark", "https://www.qmk.top/")], ["attack-shark", "mouse", S("shark-eski", "Attack Shark", "https://www.qmk.top/"), /\b(X3 ?PRO|R2|R3|X1)\b/i], 
+  // Kaynak: attackshark.cn/system.aspx?ClassID=18 (27.12.2026). Bu modellerin web sayfası da önce Windows programı kurduruyor; doğrudan resmi indirme sayfası verilir.
+  ["attack-shark", "mouse", D("shark-indir", "Attack Shark", "https://attackshark.com/pages/driver-download"), /^attack shark mouse\s*$|\b(R1|X6|G3( ?PRO)?|V3( ?PRO)?|V6|X8 ?(SE|PLUS|PRO)|(X3|X11)( ?(SE|MAX))?)\b(?! ?(ultra|ultimate|pro|V ?2))/i],
+  ["attack-shark", "mouse", S("shark-mouse", "Attack Shark HUB", "https://controlhub.top/AttackShark/")],
   ["dareu", "mouse", S("dareu-yeni", "Dareu UniHub", "https://webhub.dareu.com/"), /ultra ?09|A950 ?G|\bAE ?[56]\b/i], ["dareu", "keyboard", S("dareu-yeni", "Dareu UniHub", "https://webhub.dareu.com/"), /flex ?(87|98)|cool ?98|A98 ?pro|blade/i], ...both("dareu", S("dareu", "Dareu", "https://driver.dareu.com/")),
   ...both("ajazz", S("ajazz", "AJAZZ", "https://ajazz.driveall.cn/#/")),
   ["yunzii", "mouse", S("yunzii-mouse", "YUNZII", "https://controlhub.top/YUNZII/")], ["yunzii", "keyboard", S("yunzii-al21", "YUNZII", "https://qmk.top/"), /AL ?21/i], ["yunzii", "keyboard", S("yunzii-c75", "YUNZII", "https://yunzii.hubx.pro/"), /C ?75/i], ["yunzii", "keyboard", S("yunzii", "YUNZII", "https://yunzii.driveall.cn/")],

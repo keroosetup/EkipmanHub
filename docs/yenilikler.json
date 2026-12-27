@@ -1,4 +1,5 @@
 [
+ {"surum":"1.5.8","tarih":"2026-12-27","notlar":["Attack Shark R1, X3, X6 ve X11 gibi mouse'ların görünmemesi düzeltildi","R1 takılıyken modeli ve pili görünür, resmi indirme sayfası tek tıkla açılır","Attack Shark modelleri artık doğru ayar sayfasına gidiyor"]},
  {"surum":"1.5.7","tarih":"2026-12-27","notlar":["AULA ve Wooting ayar sayfalarının \"pencere çok küçük\" deyip açılmaması düzeltildi","Bütün ayar sayfaları pencere boyuna göre kendiliğinden küçülüyor"]},
  {"surum":"1.5.6","tarih":"2026-12-27","notlar":["Fotoğraflarda sıkı kontrol: arka planı tam temizlenemeyen ürün fotoğrafı artık bozuk gösterilmiyor","Eski hazırlanmış fotoğraflar yeni kontrolle baştan hazırlanıyor"]},
  {"surum":"1.5.5","tarih":"2026-12-27","notlar":["Ducky, Varmilo, Waizowl, Keydous, Chilkey, Weikav, Gamakay, Havit ve Onikuma'nın resmî ayar sayfaları uygulamanın içinde açılıyor","Cherry, CoolKiller, LUMINKEY, Newmen, Cougar ve Marvo için resmî indirme sayfası eklendi"]},

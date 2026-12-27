@@ -25,7 +25,7 @@ export function mapMouse(st: MouseStatus, c: Any): MouseState {
   const rates = st.supportedPollingRates ?? call<number[]>("getSupportedPollingRates") ?? [];
   const l = st.lighting;
   return {
-    name: st.name.toLowerCase().startsWith(st.brand.toLowerCase()) ? st.name : `${st.brand} ${st.name}`, firmware: st.firmware ?? [], online: !ui.receiverOnly, connection: st.connectionType ?? null,
+    name: st.name.toLowerCase().startsWith(st.brand.toLowerCase()) ? st.name.replace(/^(Attack Shark mouse) \(.*\)$/, "$1") : `${st.brand} ${st.name}`, firmware: st.firmware ?? [], online: !ui.receiverOnly, connection: st.connectionType ?? null,
     batteryPercent: st.batteryPercent, charging: /^(Charging|Almost)/.test(st.batteryState),
     dpi: st.dpi, ...(ready && limits ? { dpiStages: stages, dpiStagesY: single ? [st.dpiY ?? st.dpi] : st.dpiStagesY, dpiStageColors: single ? undefined : st.dpiStageColors, dpiLimits: limits } : {}),
     ...(single ? {} : { activeDpiStage: st.activeDpiStage }), separateAxes: !!st.supportsSeparateDpiAxes,

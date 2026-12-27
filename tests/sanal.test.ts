@@ -99,3 +99,22 @@ test("ayar sayfası dar pencerede istediği genişliğe göre küçülür", asyn
   for (const [k, w, h] of [["aula", 1600, 950], ["wooting", 1440, 810], ["akko-klavye", 1280, 700]] as const) { const f = z(k, 1216, 650); expect(1216 / f).toBeGreaterThanOrEqual(w - 1); expect(650 / f).toBeGreaterThanOrEqual(h - 1); }
   expect(z("akko-klavye", 1900, 950)).toBe(1); expect(z("aula", 300, 100)).toBe(0.5); expect(z("aula", 0, 0)).toBe(1);
 });
+test("Attack Shark R1: adsız alıcı ve kablo tanınır, model ve pil okunur, doğru sayfa açılır", async () => {
+  const { groupDevices } = await import("../src/core/enumeration"), { deviceSite, mainDevices, pickFits } = await import("../src/core/store"), { siteFor } = await import("../src/core/sites"), { pick } = await import("../src/adapters/openmouse");
+  const list = (productId: number, product = "2.4G Wireless Device") => groupDevices([[1, 6], [1, 2], [1, 0x80]].map(([usagePage, usage], i) => ({ vendorId: 0x1d57, productId, product, manufacturer: "Beken", usagePage, usage, interface: i })));
+  for (const id of [0xfa55, 0xfa60, 0xfa61]) for (const n of ["2.4G Wireless Device", "USB Device", ""]) {
+    const [d] = list(id, n); expect(d).toMatchObject({ category: "mouse", brandId: "attack-shark", name: "Attack Shark mouse" }); expect(deviceSite(d!, undefined)?.key).toBe("shark-indir");
+    expect(mainDevices([d!], { sessions: {}, showUnknown: false, picks: {}, custom: [] })).toHaveLength(1); }
+  const p = (title: string, vendor: string) => ({ title, vendor, type: "Mouse", image: "x", handle: title }), d = list(0xfa60)[0]!;
+  expect(pickFits(d, p("Delux M600 Pro", "Delux"))).toBe(true); expect(deviceSite(d, p("Delux M600 Pro Mouse", "Delux"))?.key).not.toBe("shark-indir"); expect(list(0xfa60, "Delux M600 Pro")[0]!.brandId).toBe("delux");
+  const key = (m: string) => siteFor("attack-shark", "mouse", `ATTACK SHARK ${m} Gaming Mouse`)?.key;
+  for (const m of ["R1", "R1 SUPERLIGHT", "X3", "X3 MAX", "X11", "X11SE", "X11 SE", "X6", "G3", "G3 PRO", "V3 PRO", "V6", "X8 SE"]) expect([m, key(m)]).toEqual([m, "shark-indir"]);
+  for (const m of ["X11 PRO V2", "X11 ULTRA", "R11 ULTRA", "RS3 ULTRA", "X8 ULTRA", "V5", "F1 AIR"]) expect([m, key(m)]).toEqual([m, "shark-mouse"]);
+  for (const m of ["X3 PRO", "R2", "R3", "X1"]) expect([m, key(m)]).toEqual([m, "shark-eski"]);
+  // Windows'un gösterdiği arayüz: ayar kanalı yok, hiçbir şey yazılmamalı.
+  const on = new Set<(e: unknown) => void>(), wrote: number[] = [], dev = { vendorId: 0x1d57, productId: 0xfa60, productName: "2.4G Wireless Device", opened: false, collections: [[1, 0x80], [12, 1]].map(([usagePage, usage]) => ({ usagePage, usage, type: 0, children: [], inputReports: [], outputReports: [], featureReports: [] })),
+    open: async () => { dev.opened = true; }, close: async () => {}, addEventListener: (_: string, f: (e: unknown) => void) => { on.add(f); }, removeEventListener: (_: string, f: (e: unknown) => void) => { on.delete(f); }, sendReport: async (i: number) => { wrote.push(i); }, sendFeatureReport: async (i: number) => { wrote.push(i); }, receiveFeatureReport: async () => { throw new Error("yok"); } };
+  const c = pick([dev as unknown as HIDDevice], "mouse")!.client as import("../src/core/types").MouseClient; await c.open!();
+  setTimeout(() => on.forEach((f) => f({ device: dev, reportId: 3, data: new DataView(new Uint8Array([0x10, 0x40, 1, 7]).buffer) })), 50);
+  const st = await c.readStatus() as import("../src/core/types").MouseState; expect(st).toMatchObject({ name: "Attack Shark R1", batteryPercent: 70, pollingRates: [] }); expect(st.dpiLimits).toBeUndefined(); expect(wrote).toEqual([]);
+});

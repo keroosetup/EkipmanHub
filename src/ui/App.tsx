@@ -2,7 +2,7 @@ import { lang, tx } from "../core/dil";
 import { AudioLines, Gamepad2, Home as HomeIcon, Keyboard, LayoutGrid, EyeOff, ListVideo, Search, Mic, Monitor, Mouse, Plug, RefreshCw, RotateCcw, Settings, Stethoscope, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BRANDS } from "../core/catalog";
-import { JACK_ID } from "../core/enumeration";
+import { JACK_ID, sharedId } from "../core/enumeration";
 import { linkState, LINK_TEXT } from "../core/link-state";
 import { notPlugged } from "../core/known";
 import { VIA_SITE } from "../core/sites";
@@ -129,6 +129,7 @@ function DevicePage({ device }: { device: Peripheral }) {
   // Uygulamanın kendi sürücüsü bu modele bağlanamazsa üreticinin sayfası kendiliğinden açılır.
   const asked = useRef(false), stuck = !!site && !site.download && !!x && !x.loading && !x.client;
   useEffect(() => { if (stuck && !asked.current) { asked.current = true; setWeb(true); } }, [stuck]);
+  const locked = sharedId(device) && x?.kind === "mouse" && !(st as MouseState | null)?.dpiLimits;
   if (site && web) return <>
     <header className="mb-3 flex items-center gap-3"><h1 className="flex-1 truncate text-xl font-semibold">{name}</h1>{!site.first && <button type="button" className="cap" onClick={() => { asked.current = true; setWeb(false); }}>{tx("Uygulamanın kendi sayfası")}</button>}<SiteReload /></header>
     <SitePage site={site} device={device} /></>;
@@ -140,6 +141,7 @@ function DevicePage({ device }: { device: Peripheral }) {
         {site && <button type="button" className="cap" onClick={() => (site.download ? void window.uph?.siteDownload(site.key) : setWeb(true))}>{site.download ? tx("{0} indirme sayfası", site.name) : tx("{0} sayfasını aç", site.name)}</button>}
         {!device.demo && <button type="button" className="cap flex items-center gap-2" onClick={() => void connect(device.id, true)}><RefreshCw size={15} />{tx("Yeniden oku")}</button>}</header>
       {device.demo && <p className="mb-5 text-amber">{tx("Bu sanal bir cihaz. Buradaki değişiklikler gerçek donanımına yazılmaz.")}</p>}
+      {locked && <p className="mb-5 max-w-[70ch] text-amber">{tx("Bu mouse'un DPI ve tuş ayarlarını Windows yalnızca üreticinin kendi programına açıyor. Buradan modeli ve pili görürsün.")}</p>}
       {!x || x.loading ? <p className="text-dim">{tx("Cihaz okunuyor…")}</p> : x.error ? <div><p className="text-red">{tx(x.error)}</p><p className="mt-1 mb-5 text-dim">{tx("Mouse kablosuzsa hareket ettirip uyandır. Üreticinin programı veya web sayfası açıksa kapat, sonra \"Yeniden oku\"ya bas.")}</p><GenericPage device={device} reason={x.error} /></div>
         : x.kind === "mouse" ? <MousePage device={device} session={x} /> : x.kind === "keyboard" ? <KeyboardPage device={device} session={x} /> : <GenericPage device={device} />}
     </>
