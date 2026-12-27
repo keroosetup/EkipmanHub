@@ -117,9 +117,11 @@ else {
       const problem = await sound.route(headset); if (problem) return problem;
       capturing = true; const ok = await win.webContents.executeJavaScript("window.kokpitSes()", true).catch(() => false); capturing = false;
       if (!ok) { await sound.unroute(); return "Windows ses akışı alınamadı. Bilgisayarı yeniden başlatıp dene."; }
-      busy.add("mod"); clearInterval(follow); let asking = false;
+      busy.add("mod"); clearInterval(follow); let asking = false, loud = 0, silent = 0, heard = false;
+      // Bazı ses sürücüleri susturulan çıkışın sesini uygulamaya da vermez: Windows'ta ses çalıyor ama bize sessizlik geliyorsa her şey hemen geri alınır.
+      const listen = async () => { if (heard || sound.peak() < 0.02 || ++loud % 4) return true; heard = await win!.webContents.executeJavaScript("window.kokpitDinle()").catch(() => true); return heard || ++silent < 3; };
       // Klavyedeki ses düğmeleri kulaklığı kısıp açmaya devam etsin.
-      follow = setInterval(() => { if (asking) return; asking = true; void sound.sync().then((good) => { asking = false; if (!good && busy.has("mod")) { clearInterval(follow); win?.webContents.send("sound:end"); } }); }, 250);
+      follow = setInterval(() => { if (asking) return; asking = true; void (async () => { const good = await sound.sync(), fine = !good || (await listen()); asking = false; if ((!good || !fine) && busy.has("mod")) { clearInterval(follow); win?.webContents.send("sound:end", good); } })(); }, 250);
       return null;
     });
     ipcMain.handle("sound:stop", async (_e, restore) => { clearInterval(follow); busy.delete("mod"); await sound.unroute(restore !== false); });

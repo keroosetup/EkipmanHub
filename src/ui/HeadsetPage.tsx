@@ -28,7 +28,7 @@ export function HeadsetPage({ device }: { device: Peripheral }) {
         <Caps label={tx("Ses modu")} disabled={busy} options={MODES.map((x) => ({ value: x.id, label: x.name }))} value={mode} onPick={(id) => void apply([...MODES.find((x) => x.id === id)!.gains])} />
         <p className="mt-2 text-dim">{busy ? tx("Ses modu açılıyor…") : MODES.find((x) => x.id === mode)?.help ?? tx("Şu an kendi ekolayzer ayarın çalışıyor.")}</p>
         {!on && !busy && problem && <p role="status" className="mt-2 max-w-[62ch] text-amber">{tx(problem)}</p>}
-        {on && <p className="mt-2 max-w-[62ch] text-dim">{tx("Mod açıkken Windows'un ses listesinde başka bir çıkış seçili görünür, bu normal. Kapatınca eski haline döner.")}</p>}</Row><AutoMode /><AtLogin /></>}
+        {on && <p className="mt-2 max-w-[62ch] text-dim">{tx("Mod açıkken Windows'un ses listesinde başka bir çıkış seçili ve sessiz görünür, bu normal: ses kulaklığına uygulamanın içinden gelir. Kapatınca eski haline döner.")}</p>}</Row><AutoMode /><AtLogin /></>}
       {tab === "mic" && micLabel && <MicPanel key={plainLabel(micLabel)} label={micLabel} />}
       {tab === "eq" && <Row label={tx("Ekolayzer")} help={tx("Hazır bir ayar seç veya çubukları kendin oynat.")}>
         <Caps label={tx("Hazır ayarlar")} options={PRESETS.map((p) => ({ value: p.name, label: p.name }))} value={preset} onPick={(n) => slide([...PRESETS.find((p) => p.name === n)!.gains])} />

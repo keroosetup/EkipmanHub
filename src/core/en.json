@@ -159,7 +159,6 @@
 "Seçtiğin mod bütün oyunlarda, filmlerde ve müzikte geçerli olur.": "The mode you pick works in every game, film and song.",
 "Ses modu açılıyor…": "Turning on the sound mode…",
 "Şu an kendi ekolayzer ayarın çalışıyor.": "Your own equaliser setting is on.",
-"Mod açıkken Windows'un ses listesinde başka bir çıkış seçili görünür, bu normal. Kapatınca eski haline döner.": "While a mode is on, Windows shows another output as selected. This is normal and goes back when you turn the mode off.",
 "Hazır bir ayar seç veya çubukları kendin oynat.": "Pick a preset or move the sliders yourself.",
 "Hazır ayarlar": "Presets",
 "{0} Hz": "{0} Hz",
@@ -688,5 +687,7 @@
 "Cihazlarının ayarları değişmedi. Ekranı yeniden açman yeter.": "Your device settings did not change. Just reopen the screen.",
 "Ekranı yeniden aç": "Reopen the screen",
 "Bu klavyede {0} ışık modu var, liste buna göre düzeltildi.": "This keyboard has {0} light modes, so the list was corrected.",
-"Klavye parlaklığı %{0} olarak ayarladı.": "The keyboard set the brightness to {0}%."
+"Klavye parlaklığı %{0} olarak ayarladı.": "The keyboard set the brightness to {0}%.",
+"Mod açıkken Windows'un ses listesinde başka bir çıkış seçili ve sessiz görünür, bu normal: ses kulaklığına uygulamanın içinden gelir. Kapatınca eski haline döner.": "While a mode is on, Windows shows another output as selected and muted. This is normal: the sound reaches your headset through the app. It goes back when you turn the mode off.",
+"Bu bilgisayarın ses sürücüsü ses modunda sesi kesiyor. Mod kapatıldı, sesin eski haline alındı.": "This computer's audio driver cuts the sound in sound modes. The mode was turned off and your sound was restored."
 }

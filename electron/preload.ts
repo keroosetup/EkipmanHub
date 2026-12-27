@@ -21,7 +21,7 @@ contextBridge.exposeInMainWorld("uph", {
   mic: (name: string, change?: unknown) => ipcRenderer.invoke("mic", name, change),
   soundStart: (headset: string) => ipcRenderer.invoke("sound:start", headset),
   soundStop: (restore: boolean) => ipcRenderer.invoke("sound:stop", restore),
-  onSoundEnd: (fn: () => void) => { ipcRenderer.on("sound:end", () => fn()); },
+  onSoundEnd: (fn: (silent: boolean) => void) => { ipcRenderer.on("sound:end", (_e, silent: boolean) => fn(silent)); },
   watchFront: (on: boolean) => ipcRenderer.invoke("front:watch", on),
   onFront: (fn: (app: string) => void) => { ipcRenderer.on("front", (_e, app) => fn(app)); },
   openApps: () => ipcRenderer.invoke("front:apps"),

@@ -26,13 +26,13 @@ export function endpointOf(device: Pick<Peripheral, "id" | "vendorId" | "product
 }
 
 /* ---- Ses modu: Windows'un sesi → ekolayzer → kulaklık ---- */
-let ctx: AudioContext | null = null, stream: MediaStream | null = null, pre: GainNode | null = null, bands: BiquadFilterNode[] = [], sink = "", want: number[] = [], paused = false;
+let ear: AnalyserNode | null = null, ctx: AudioContext | null = null, stream: MediaStream | null = null, pre: GainNode | null = null, bands: BiquadFilterNode[] = [], sink = "", want: number[] = [], paused = false;
 export function chain(c: BaseAudioContext, gains: readonly number[]): { pre: GainNode; bands: BiquadFilterNode[]; out: AudioNode } {
   const p = c.createGain(); p.gain.value = 10 ** (preamp(gains) / 20); let out: AudioNode = p;
   const list = BANDS.map((f, i) => { const b = c.createBiquadFilter(); b.type = "peaking"; b.frequency.value = f; b.Q.value = 1.41; b.gain.value = gains[i] ?? 0; out = out.connect(b); return b; });
   return { pre: p, bands: list, out };
 }
-function drop() { stream?.getTracks().forEach((t) => t.stop()); stream = null; void ctx?.close().catch(() => undefined); ctx = null; pre = null; bands = []; }
+function drop() { stream?.getTracks().forEach((t) => t.stop()); stream = null; void ctx?.close().catch(() => undefined); ctx = null; ear = null; pre = null; bands = []; }
 /** Ana süreç, ses yolu hazır olunca bunu çağırır. */
 async function capture(): Promise<boolean> {
   drop();
@@ -43,7 +43,7 @@ async function capture(): Promise<boolean> {
     const c = ctx = new AudioContext({ latencyHint: "interactive" }) as AudioContext & { setSinkId(id: string): Promise<void> }, e = chain(c, want); pre = e.pre; bands = e.bands;
     // Kulaklık açılamazsa ses başka bir çıkışa kaymasın: mod kapanır, Windows eski haline döner.
     await c.setSinkId(sink); c.addEventListener("error", () => { if (ctx === c) void halt(true, tx("Kulaklığa ses verilemedi, ses modu kapandı. Modu yeniden seç.")); });
-    c.createMediaStreamSource(s).connect(e.pre); e.out.connect(c.destination); await c.resume();
+    const from = c.createMediaStreamSource(s); from.connect(e.pre); ear = c.createAnalyser(); ear.fftSize = 32768; from.connect(ear); e.out.connect(c.destination); await c.resume();
     s.getAudioTracks()[0]!.onended = () => { if (stream === s) void halt(true, tx("Windows ses akışını kesti. Modu yeniden seç.")); };
     return true;
   } catch { drop(); return false; }
@@ -141,7 +141,9 @@ export function ensureAudio(devices: readonly Peripheral[], list: readonly Media
 }
 export function startEngine() {
   (window as unknown as { kokpitSes: () => Promise<boolean> }).kokpitSes = capture;
+  // Son yarım saniyede Windows'tan gerçekten ses geldi mi?
+  (window as unknown as { kokpitDinle: () => boolean }).kokpitDinle = () => { if (!ear) return true; const v = new Float32Array(ear.fftSize); ear.getFloatTimeDomainData(v); return v.some((x) => Math.abs(x) > 1e-4); };
   window.uph?.onFront((app) => { const hit = pilot.feed(app, Date.now(), useAuto.getState().rules); if (hit !== undefined) void applyAuto(hit); });
   if (useAuto.getState().on) void window.uph?.watchFront(true);
-  window.uph?.onSoundEnd(() => void serial(() => halt(false, tx("Windows'ta başka bir ses çıkışı seçildiği için ses modu durdu. Yeniden açmak için modu seç."))));
+  window.uph?.onSoundEnd((silent) => void serial(() => silent ? halt(true, tx("Bu bilgisayarın ses sürücüsü ses modunda sesi kesiyor. Mod kapatıldı, sesin eski haline alındı.")) : halt(false, tx("Windows'ta başka bir ses çıkışı seçildiği için ses modu durdu. Yeniden açmak için modu seç."))));
 }

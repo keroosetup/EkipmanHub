@@ -21,7 +21,11 @@ using System; using System.IO; using System.IO.Pipes; using System.Text; using S
 [StructLayout(LayoutKind.Sequential)] struct Key { public Guid f; public int p; }
 [StructLayout(LayoutKind.Sequential)] struct Var { public short t; public short a; public short b; public short c; public IntPtr v; public IntPtr w; }
 [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IVol { [PreserveSig] int R(IntPtr n); [PreserveSig] int U(IntPtr n); [PreserveSig] int Ch(out int n); [PreserveSig] int SetDb(float f, IntPtr g); [PreserveSig] int SetScalar(float f, IntPtr g); [PreserveSig] int GetDb(out float f); [PreserveSig] int GetScalar(out float f); [PreserveSig] int SCh(int i, float f, IntPtr g); [PreserveSig] int SChS(int i, float f, IntPtr g); [PreserveSig] int GCh(int i, out float f); [PreserveSig] int GChS(int i, out float f); [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool m, IntPtr g); [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool m); [PreserveSig] int St(out int a, out int b); [PreserveSig] int Up(IntPtr g); [PreserveSig] int Dn(IntPtr g); [PreserveSig] int Hw(out int m); [PreserveSig] int Range(out float lo, out float hi, out float step); }
+[ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMeter { [PreserveSig] int GetPeakValue(out float v); }
 public static class EkipmanHub {
+  static IMeter meter = null;
+  static IMeter Meter(string id) { try { IDev d; if (En().GetDevice(id, out d) != 0) return null; Guid g = new Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"); object o; return d.Activate(ref g, 23, IntPtr.Zero, out o) == 0 ? (IMeter)o : null; } catch (Exception) { return null; } }
+  static string Peak() { try { float v; if (meter != null && meter.GetPeakValue(out v) == 0) return v.ToString("0.0000", I); } catch (Exception) { } return "0"; }
   static string back = null, carId = null; static IVol car = null, head = null; static float carVol = 0, last = 0; static bool carMute = false; static string gateName = null; static IVol gate = null; static float gateDb = 0, gateLo = -96; static CultureInfo I = CultureInfo.InvariantCulture;
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -58,17 +62,17 @@ public static class EkipmanHub {
     if (a[0] == "front") return Front(); if (a[0] == "apps") return Apps(); if (a[0] == "input") return Input(a);
     if (a[0] == "list") return List(int.Parse(a[1]));
     if (a[0] == "mic") { IVol v = Vol(U(a[1])); bool gated = gate != null && gateName == U(a[1]); if (gated) gate.SetDb(gateDb, IntPtr.Zero); if (v == null) return "missing"; if (a[2] != "") v.SetScalar(int.Parse(a[2]) / 100f, IntPtr.Zero); if (a[3] != "") v.SetMute(a[3] == "1", IntPtr.Zero); float x; bool m; v.GetScalar(out x); v.GetMute(out m); if (gated) gate.GetDb(out gateDb); return ((int)Math.Round(x * 100)).ToString() + ";" + (m ? "1" : "0"); }
-    if (a[0] == "route") { Unroute(true); IVol c = ById(U(a[1])), h = ById(U(a[2])); if (c == null || h == null) return "missing"; c.GetScalar(out carVol); c.GetMute(out carMute); float hv; h.GetScalar(out hv);
+    if (a[0] == "route") { Unroute(true); IVol c = ById(U(a[1])), h = ById(U(a[2])); if (c == null || h == null) return "missing"; c.GetScalar(out carVol); c.GetMute(out carMute); float hv; h.GetScalar(out hv); h.SetMute(false, IntPtr.Zero); meter = Meter(U(a[1]));
       car = c; head = h; carId = U(a[1]); back = U(a[3]); c.SetScalar(hv, IntPtr.Zero); c.SetMute(true, IntPtr.Zero); c.GetScalar(out last); if (!SetDef(carId)) { Unroute(true); return "err"; } return "ok;" + ((int)Math.Round(carVol * 100)).ToString() + ";" + (carMute ? "1" : "0"); }
     if (a[0] == "sync") { if (car == null) return "off"; if (Def(0) != carId) return "changed"; float v; bool m; if (car.GetScalar(out v) != 0) return "changed"; car.GetMute(out m);
-      if (Math.Abs(v - last) > 0.002f) { last = v; if (head.SetScalar(v, IntPtr.Zero) != 0) return "changed"; head.SetMute(false, IntPtr.Zero); if (!m) car.SetMute(true, IntPtr.Zero); } else if (!m) { car.SetMute(true, IntPtr.Zero); bool h2; head.GetMute(out h2); head.SetMute(!h2, IntPtr.Zero); } return "ok"; }
+      if (Math.Abs(v - last) > 0.002f) { last = v; if (head.SetScalar(v, IntPtr.Zero) != 0) return "changed"; head.SetMute(false, IntPtr.Zero); if (!m) car.SetMute(true, IntPtr.Zero); } else if (!m) { car.SetMute(true, IntPtr.Zero); head.SetMute(false, IntPtr.Zero); } return "ok;" + Peak(); }
     if (a[0] == "unroute") { Unroute(a[1] == "1"); return "ok"; }
     if (a[0] == "fix") { if (Def(1) == U(a[1])) SetDef(U(a[4])); IVol c = ById(U(a[1])); if (c != null) { c.SetScalar(int.Parse(a[2]) / 100f, IntPtr.Zero); c.SetMute(a[3] == "1", IntPtr.Zero); } return "ok"; }
     if (a[0] == "gate") { Ungate(); gateName = U(a[1]); gate = Vol(gateName); if (gate == null) return "missing"; float hi, st; gate.GetDb(out gateDb); gate.Range(out gateLo, out hi, out st); return "ok;" + gateDb.ToString(I) + ";" + gateLo.ToString(I); }
     if (a[0] == "cut") { if (gate == null) return "missing"; float cut = float.Parse(a[1], I); gate.SetDb(Math.Max(gateLo, gateDb - cut), IntPtr.Zero); return "ok;" + (gateDb - Math.Max(gateLo, gateDb - cut)).ToString(I); }
     if (a[0] == "ungate") { Ungate(); return "ok"; }
     return "err"; }
-  static void Unroute(bool def) { if (car == null) return; if (def && back != null) { SetDef(back); System.Threading.Thread.Sleep(200); } car.SetScalar(carVol, IntPtr.Zero); car.SetMute(carMute, IntPtr.Zero); car = null; head = null; back = null; carId = null; }
+  static void Unroute(bool def) { if (car == null) return; if (def && back != null) { SetDef(back); System.Threading.Thread.Sleep(200); } car.SetScalar(carVol, IntPtr.Zero); car.SetMute(carMute, IntPtr.Zero); car = null; head = null; back = null; carId = null; meter = null; }
   static void Ungate() { if (gate != null) { gate.SetDb(gateDb, IntPtr.Zero); gate = null; } }
   public static void Run(string pipe) { NamedPipeClientStream p = new NamedPipeClientStream(".", pipe, PipeDirection.InOut); p.Connect(10000); StreamReader r = new StreamReader(p); StreamWriter w = new StreamWriter(p); w.AutoFlush = true; w.NewLine = "\\n";
     try { w.WriteLine("ready"); string l; while ((l = r.ReadLine()) != null) { string o; try { o = Do(l.Split('|')); } catch (Exception e) { o = "err;" + e.GetType().Name; } w.WriteLine(o); } } catch (IOException) { }
@@ -115,7 +119,7 @@ export function createSound(dir: string, launch: Launch = powershell(dir)) {
     s.listen(process.platform === "win32" ? `\\\\.\\pipe\\${name}` : path.join(tmpdir(), name), () => { const p = launch(name); if (!p) return fail("Ses ayarları yalnızca Windows'ta çalışır."); p.on("error", () => fail("Windows PowerShell açılamadı.")); p.on("exit", () => { if (!sock) fail("Windows ses yardımcısı başlamadı."); }); });
   }));
   const ask = async (line: string): Promise<string> => { try { const c = await connect(); return await new Promise((done) => { waiting.push(done); c.write(`${line}\n`); }); } catch { return "err"; } };
-  const file = path.join(dir, "ses-geri-al.json");
+  let peak = 0; const file = path.join(dir, "ses-geri-al.json");
   const note = async (change: Record<string, unknown>) => { let old = {}; try { old = JSON.parse(await readFile(file, "utf8")); } catch { /* kayıt yok */ } const next = Object.fromEntries(Object.entries({ ...old, ...change }).filter(([, v]) => v != null)); if (Object.keys(next).length) { await mkdir(dir, { recursive: true }); await writeFile(file, JSON.stringify(next)); } else await rm(file, { force: true }); };
   const api = {
     /** Öndeki pencerenin program adı. Programın kendisine dokunulmaz. */
@@ -140,7 +144,9 @@ export function createSound(dir: string, launch: Launch = powershell(dir)) {
       await note({ route: { via: via.id, vol: Number(m[1]), mute: m[2], home } }); return null;
     },
     /** false: kullanıcı Windows'tan başka çıkış seçti veya kulaklık çıktı. */
-    sync: async () => (await ask("sync")) === "ok",
+    sync: async () => { const m = /^ok(?:;([\d.]+))?$/.exec(await ask("sync")); peak = Number(m?.[1] ?? 0); return !!m; },
+    /** Son bakışta Windows'ta çalan sesin düzeyi, 0-1. */
+    peak: () => peak,
     async unroute(restore = true) { if (sock) await ask(`unroute|${restore ? 1 : 0}`); await note({ route: null }); },
     async gate(name: string): Promise<boolean> { const now = await api.mic(name); if (!now) return false; await note({ gate: { name, volume: now.volume } }); return (await ask(`gate|${b64(name)}`)).startsWith("ok"); },
     /** Mikrofonu kısar; gerçekte kaç dB kısıldığını döndürür. */
