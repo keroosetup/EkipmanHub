@@ -105,6 +105,8 @@ export function groupDevices(raw: RawHid[]): Peripheral[] {
 const NOT_HEADSET = /ses kart|\bevo ?x\b|sound ?(card|blaster)|\bdac\b|\bamp\b|interface|mixer|scarlett|audient|\bevo ?(4|8|16)\b|\bvolt\b|goxlr|wave ?(xlr|3)|\bmic\b|microphone|mikrofon|speaker bar|monit|display/i;
 /** Dinleme çıkışı olan masa mikrofonları: Windows'ta hoparlör gibi de görünürler ama kulaklık değildirler. */
 const DESK_MIC = /\bgk[ -]?(50|60)( ?pro)?\b|quadcast|solocast|duocast|\byeti\b|snowball|seiren|\bnt-?usb|\bat2020|\bmv7|\bmv88|ampligame ?a\d/i;
+/** Alıcısı markasını söylemeyen kulaklıklar: Windows'taki tam ad → model. Rampage BLITZ gerçek cihazda görüldü (27.12.2026). */
+const DONGLE_NAMES: Record<string, string> = { blitz: "Rampage BLITZ" };
 export const JACK_ID = "audio:jack";
 /** Windows'ta Chromium USB ses aygıtlarının adına "(046d:0a66)" biçiminde kimlik ekler. */
 export function audioDevices(list: { kind: string; label: string; deviceId: string }[]): Peripheral[] {
@@ -115,12 +117,12 @@ export function audioDevices(list: { kind: string; label: string; deviceId: stri
     if (!ids) continue;
     const label = d.label.replace(ids[0], "").trim();
     const vendorId = parseInt(ids[1]!, 16), productId = parseInt(ids[2]!, 16), raw = (/\((.+)\)\s*$/.exec(label)?.[1] ?? label).replace(/^\d+- ?/, "").replace(/\s+(chat|game)$/i, "");
-    const known = headsetName(vendorId, productId);
+    const dongle = DONGLE_NAMES[raw.trim().toLowerCase()], known = headsetName(vendorId, productId) ?? dongle;
     // Ses kartı, DAC, mikrofon ve arayüzler kulaklık değildir.
     if (/\bevo ?x\b/i.test(d.label) || (!known && (NOT_HEADSET.test(raw) || DESK_MIC.test(raw)))) continue;
     const maker = headsetVendor(vendorId), name = known ?? (maker && !raw.toLowerCase().includes(maker.toLowerCase()) ? `${maker} ${raw}` : raw);
     const id = `audio:${ids[1]}:${ids[2]}`.toLowerCase();
-    seen.set(id, { id, vendorId, productId, name, manufacturer: "", serial: "", category: "audio", transport: "usb", audioMatch: raw,
+    seen.set(id, { id, vendorId, productId, name, manufacturer: "", serial: "", category: "audio", transport: dongle ? "dongle-24ghz" : "usb", audioMatch: raw,
       brandId: findBrand({ vendorId, name, manufacturer: "" })?.id ?? null, interfaces: [] });
   }
   // 3,5 mm girişe takılan kulaklık kendini tanıtmaz; tek bir kartta gösterilir, modeli kullanıcı seçer.

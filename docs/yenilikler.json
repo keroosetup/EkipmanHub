@@ -1,4 +1,5 @@
 [
+ {"surum":"1.7.8","tarih":"2026-12-27","notlar":["Rampage BLITZ kablosuz kulaklık, USB alıcısından adıyla tanınıyor"]},
  {"surum":"1.7.7","tarih":"2026-12-27","notlar":["Ana sayfada yalnızca takılı klavye, mouse, kulaklık ve mikrofon görünüyor: dokunmatik yüzey, sanal aygıtlar ve dizüstünün kendi hoparlörü ile mikrofonu artık listelenmiyor"]},
  {"surum":"1.7.6","tarih":"2026-12-27","notlar":["XVX M67'de yalnızca klavyede gerçekten olan 17 ışık modu görünüyor, 'kabul etmedi' hatası çıkmıyor","Diğer klavyelerde de olmayan ışık modları listeden kendiliğinden kalkıyor"]},
  {"surum":"1.7.5","tarih":"2026-12-27","notlar":["XVX M67 ve benzeri klavyelerde renk seçerken takılma giderildi: renk, parlaklık ve hız sürüklerken klavyede anında değişiyor","Koyu renk seçince çıkan yanlış 'kabul etmedi' uyarısı kalktı","Markası tanınmayan cihaz ana sayfa açıkken bağlanınca ekranın çökmesi düzeltildi"]},

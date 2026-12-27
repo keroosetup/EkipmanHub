@@ -66,7 +66,7 @@ export function allDevices(s: Pick<State, "raw" | "audio" | "showDemo" | "custom
   for (const a of s.audio) {
     const twin = hid.find((h) => h.vendorId === a.vendorId && h.productId === a.productId);
     if (twin && a.category === "mic") hid.splice(hid.indexOf(twin), 1);
-    if (twin && a.category !== "mic") Object.assign(twin, { category: "audio", audioMatch: a.audioMatch }); else hid.push(a.loose && isLaptop(s.raw) ? { ...a, internal: true } : a);
+    if (twin && a.category !== "mic") Object.assign(twin, { category: "audio", audioMatch: a.audioMatch }, a.brandId && !twin.brandId ? { name: a.name, brandId: a.brandId, transport: a.transport } : {}); else hid.push(a.loose && isLaptop(s.raw) ? { ...a, internal: true } : a);
   }
   const pointing = (k: string) => k === "mouse" || k === "keyboard";
   // Hem klavye hem mouse arayüzü olan tanınmayan cihaz: mouse zaten belliyse bu klavyedir, klavye belliyse mouse.

@@ -23,3 +23,12 @@ test("Bluetooth mouse ve dokunmatikli klavye elenmez", () => {
   const bt = hid(0x046d, 0xb023, "MX Master 3", "\\\\?\\HID#{00001812-0000-1000-8000-00805f9b34fb}_Dev_VID&02046d_PID&b023#8", [[1, 2]]), k400 = hid(0x1234, 0x9, "Keyboard K400", usb("1234", "0009"), [[1, 6], [0x0d, 5]]);
   expect(show([...bt, ...k400], [])).toEqual(["keyboard", "mouse"]);
 });
+test("Rampage BLITZ alıcısı adı ve fotoğrafıyla tanınır, BLITZ ULTIMATE mouse'u ile karışmaz", async () => {
+  const { matchProduct } = await import("../src/core/products"), P = (title: string, type: string) => ({ title, vendor: "Rampage", type, image: "x", handle: title });
+  const list = [P("BLITZ ULTIMATE - 8K Kablosuz Oyuncu Mouse", "Mouse"), P("RETSU - Kablosuz Mikrofonlu Oyuncu Kulaklığı", "Headset"), P("BLITZ - Kablosuz Mikrofonlu Oyuncu Kulaklığı", "Headset")];
+  const audio = audioDevices([out("Hoparlör (BLITZ) (1234:5678)")]), look = (raw: typeof gear) => allDevices({ raw, audio, showDemo: false, custom: [] }).find((d) => d.category === "audio")!;
+  for (const d of [look([]), look(hid(0x1234, 0x5678, "BLITZ", usb("1234", "5678"), [[0x0c, 1]]))]) {
+    expect(d).toMatchObject({ name: "Rampage BLITZ", brandId: "rampage", transport: "dongle-24ghz", audioMatch: "BLITZ" }); expect(matchProduct(list, { name: d.name, brand: "Rampage", category: "audio" })?.title).toMatch(/^BLITZ - /);
+  }
+  expect(audioDevices([out("Hoparlör (Blitz Pro X) (1234:5678)")])[0]!.brandId).toBeNull();
+});
