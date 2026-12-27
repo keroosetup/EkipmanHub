@@ -29,14 +29,14 @@ export const OnOff = ({ value, onPick, label }: { value: boolean | null | undefi
   <Caps label={label} options={[{ value: "on", label: tx("Açık") }, { value: "off", label: tx("Kapalı") }]} value={value == null ? null : value ? "on" : "off"} onPick={(v) => onPick(v === "on")} />;
 
 /** Sürüklerken cihaza yazmaz; bırakınca bir kez yazar. */
-export function Slider({ value, min, max, step, unit, digits = 0, onCommit, label }: { value: number; min: number; max: number; step: number; unit: string; digits?: number; onCommit(v: number): void; label: string }) {
+export function Slider({ value, min, max, step, unit, digits = 0, onCommit, onLive, label }: { value: number; min: number; max: number; step: number; unit: string; digits?: number; onCommit(v: number): void; /** Sürüklerken her adımda çağrılır. */ onLive?(v: number): void; label: string }) {
   const [v, setV] = useState(value), sent = useRef<number | null>(null);
   useEffect(() => { setV(value); sent.current = null; }, [value]);
   // Bırakınca ve kutudan çıkınca çağrılır; aynı değer cihaza ikinci kez yazılmaz.
   const commit = () => { const n = Number(v.toFixed(digits)); if (n === value) sent.current = null; else if (n !== sent.current) { sent.current = n; onCommit(n); } };
   return (
     <div className="flex w-full max-w-md items-center gap-4">
-      <input type="range" aria-label={label} className="min-w-0 flex-1" min={min} max={max} step={step} value={v} onChange={(e) => setV(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
+      <input type="range" aria-label={label} className="min-w-0 flex-1" min={min} max={max} step={step} value={v} onChange={(e) => { setV(Number(e.target.value)); onLive?.(Number(e.target.value)); }} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
       <output className="w-16 text-right">{unit === "%" ? pct(v.toFixed(digits)) : `${dec(v.toFixed(digits))} ${unit}`}</output>
     </div>
   );
@@ -49,22 +49,31 @@ export function Tabs<T extends string>({ tabs, tab, onTab }: { tabs: readonly (r
     </div>
   );
 }
-export function LightEditor({ light, onChange, extra }: { light: LightingState; onChange(l: LightingState): void; extra?: ReactNode }) {
-  const [color, setColor] = useState(light.color ?? "#ffffff");
-  useEffect(() => setColor(light.color ?? "#ffffff"), [light.color]);
-  const off = /^(Kapalı|Off)$/.test(light.mode ?? "");
+export function LightEditor({ light: real, onChange, onPreview, extra }: { light: LightingState; onChange(l: LightingState): unknown; /** Klavyede anında gösterilebiliyorsa: sürüklerken çağrılır, kalıcı değildir. */ onPreview?(l: LightingState): void; extra?: ReactNode }) {
+  // Seçim ekranda hemen değişir; cihazdan okunan değer, bekleyen yazma bitince gösterilir. Hızlı seçimlerde biri diğerini geri almaz.
+  const [draft, setDraft] = useState<LightingState | null>(null), now = useRef(real), waiting = useRef(0), picker = useRef<HTMLInputElement>(null);
+  const light = draft ?? real, [code, setCode] = useState(light.color ?? "#ffffff"), off = /^(Kapalı|Off)$/.test(light.mode ?? "");
+  now.current = light;
+  useEffect(() => setCode(light.color ?? "#ffffff"), [light.color]);
+  const send = (l: LightingState) => { now.current = l; setDraft(l); waiting.current++; void Promise.resolve(onChange(l)).finally(() => setTimeout(() => { if (!--waiting.current) setDraft(null); }, 0)); };
+  const show = (l: LightingState) => { now.current = l; setDraft(l); onPreview?.(l); };
+  // Renk penceresi kapanınca bir kez yazılır (React'in onChange'i her adımda çalışır, bu yüzden tarayıcının kendi "change" olayı kullanılır).
+  const done = useRef(() => {}); done.current = () => { const l = now.current; if (l.color !== real.color) send(l); };
+  const colored = !off && light.color != null && (!light.colorModes || light.colorModes.includes(light.mode ?? ""));
+  useEffect(() => { const el = picker.current; if (!el) return; const f = () => done.current(); el.addEventListener("change", f); return () => el.removeEventListener("change", f); }, [colored]);
+  const valid = /^#[0-9a-f]{6}$/i.test(code), write = () => { if (valid) send({ ...now.current, color: code }); };
   return (
     <div className="flex w-full flex-col gap-4">
-      <Caps label={tx("Işık modu")} options={light.modes.map((m) => ({ value: m, label: tx(m) }))} value={light.mode} onPick={(mode) => onChange({ ...light, mode })} />
+      <Caps label={tx("Işık modu")} options={light.modes.map((m) => ({ value: m, label: tx(m) }))} value={light.mode} onPick={(mode) => send({ ...now.current, mode })} />
       {!off && <>
-        {light.color != null && (!light.colorModes || light.colorModes.includes(light.mode ?? "")) && <label className="flex items-center gap-3"><span className="w-20 text-dim">{tx("Renk")}</span>
-          <input type="color" value={color} onChange={(e) => setColor(e.target.value)} onBlur={() => color !== light.color && onChange({ ...light, color })} />
-          <input className="field w-24" value={color} maxLength={7} aria-label={tx("Renk kodu")} onChange={(e) => setColor(e.target.value)} onKeyDown={(e) => e.key === tx("Enter") && onChange({ ...light, color })} />
-          <button type="button" className="cap" disabled={color === light.color} onClick={() => onChange({ ...light, color })}>{tx("Rengi yaz")}</button></label>}
-        {light.brightness != null && light.brightnessLevels && <div className="flex items-center gap-3"><span className="w-20 text-dim">{tx("Parlaklık")}</span><Caps label={tx("Parlaklık")} options={light.brightnessLevels.map((n) => ({ value: n, label: pct(n) }))} value={light.brightness} onPick={(brightness) => onChange({ ...light, brightness })} /></div>}
-        {light.brightness != null && !light.brightnessLevels && <div className="flex w-full items-center gap-3"><span className="w-20 shrink-0 text-dim">{tx("Parlaklık")}</span><Slider label={tx("Parlaklık")} value={light.brightness} min={0} max={100} step={1} unit="%" onCommit={(brightness) => onChange({ ...light, brightness })} /></div>}
-        {light.speedMax && (!light.speedModes || light.speedModes.includes(light.mode ?? "")) && <div className="flex w-full items-center gap-3"><span className="w-20 shrink-0 text-dim">{tx("Hız")}</span><Slider label={tx("Efekt hızı")} value={Math.round(((light.speed ?? 0) / light.speedMax) * 100)} min={0} max={100} step={1} unit="%" onCommit={(v) => onChange({ ...light, speed: Math.round((v / 100) * light.speedMax!) })} /></div>}
-        {light.speeds && (!light.speedModes || light.speedModes.includes(light.mode ?? "")) && <div className="flex items-center gap-3"><span className="w-20 text-dim">{tx("Hız")}</span><Caps label={tx("Efekt hızı")} options={light.speeds.map((n) => ({ value: n, label: String(n) }))} value={light.speed} onPick={(speed) => onChange({ ...light, speed })} /></div>}
+        {colored && <label className="flex items-center gap-3"><span className="w-20 text-dim">{tx("Renk")}</span>
+          <input ref={picker} type="color" aria-label={tx("Renk")} value={valid ? code : light.color!} onChange={(e) => { setCode(e.target.value); show({ ...now.current, color: e.target.value }); }} />
+          <input className="field w-24" value={code} maxLength={7} aria-label={tx("Renk kodu")} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") write(); }} />
+          <button type="button" className="cap" disabled={!valid || code.toLowerCase() === light.color?.toLowerCase()} onClick={write}>{tx("Rengi yaz")}</button></label>}
+        {light.brightness != null && light.brightnessLevels && <div className="flex items-center gap-3"><span className="w-20 text-dim">{tx("Parlaklık")}</span><Caps label={tx("Parlaklık")} options={light.brightnessLevels.map((n) => ({ value: n, label: pct(n) }))} value={light.brightness} onPick={(brightness) => send({ ...now.current, brightness })} /></div>}
+        {light.brightness != null && !light.brightnessLevels && <div className="flex w-full items-center gap-3"><span className="w-20 shrink-0 text-dim">{tx("Parlaklık")}</span><Slider label={tx("Parlaklık")} value={light.brightness} min={0} max={100} step={1} unit="%" onLive={onPreview && ((brightness) => onPreview({ ...now.current, brightness }))} onCommit={(brightness) => send({ ...now.current, brightness })} /></div>}
+        {light.speedMax && (!light.speedModes || light.speedModes.includes(light.mode ?? "")) && <div className="flex w-full items-center gap-3"><span className="w-20 shrink-0 text-dim">{tx("Hız")}</span><Slider label={tx("Efekt hızı")} value={Math.round(((light.speed ?? 0) / light.speedMax) * 100)} min={0} max={100} step={1} unit="%" onLive={onPreview && ((v) => onPreview({ ...now.current, speed: Math.round((v / 100) * light.speedMax!) }))} onCommit={(v) => send({ ...now.current, speed: Math.round((v / 100) * light.speedMax!) })} /></div>}
+        {light.speeds && (!light.speedModes || light.speedModes.includes(light.mode ?? "")) && <div className="flex items-center gap-3"><span className="w-20 text-dim">{tx("Hız")}</span><Caps label={tx("Efekt hızı")} options={light.speeds.map((n) => ({ value: n, label: String(n) }))} value={light.speed} onPick={(speed) => send({ ...now.current, speed })} /></div>}
         {extra}
       </>}
     </div>

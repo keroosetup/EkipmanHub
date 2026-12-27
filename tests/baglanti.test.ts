@@ -1,13 +1,13 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { RawHid } from "../src/core/types";
-const box = vi.hoisted(() => ({ open: 0, made: 0, asleep: false, slow: 0 }));
+const box = vi.hoisted(() => ({ open: 0, made: 0, asleep: false, slow: 0, lights: [] as string[] }));
 vi.mock("../src/adapters/registry", () => ({
   brandHasDriver: () => false,
-  resolveDriver: async (d: { demo?: boolean }) => { if (d.demo) return null; box.made++; let on = false; return { kind: "mouse", client: {
+  resolveDriver: async (d: { demo?: boolean }) => { if (d.demo) return null; box.made++; let on = false; return { kind: "mouse", client: { setLighting: async (l: { mode: string }) => { await new Promise((r) => setTimeout(r, 20)); box.lights.push(l.mode); },
     open: async () => { on = true; box.open++; }, close: async () => { if (on) { on = false; box.open--; } },
-    readStatus: async () => { await new Promise((r) => setTimeout(r, box.slow)); if (box.asleep) throw new Error("yanıt yok"); return { name: "Test", firmware: [], online: true, connection: null, batteryPercent: 50, charging: false, dpi: 800, pollingRateHz: 1000, pollingRates: [], lod: null, lods: [] }; } } }; },
+    readStatus: async () => { await new Promise((r) => setTimeout(r, box.slow)); if (box.asleep) throw new Error("yanıt yok"); return { name: "Test", firmware: [], online: true, connection: null, batteryPercent: 50, charging: false, dpi: 800, pollingRateHz: 1000, pollingRates: [], lod: null, lods: [], lighting: { modes: ["A", "B", "C", "D"], mode: box.lights.at(-1) ?? "A", color: null } }; } } }; },
 }));
-const { connect, setSite, start, useHub } = await import("../src/core/store");
+const { applySetting, connect, setSite, start, useHub } = await import("../src/core/store");
 const raw: RawHid[] = [{ vendorId: 0x36a7, productId: 0xa887, product: "Mouse", usagePage: 1, usage: 2, interface: 0, path: "p" } as RawHid];
 let push: (l: RawHid[]) => void = () => {}; const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)), ID = "36a7:a887:";
 vi.stubGlobal("window", { uph: { language() {}, onUpdate() {}, updateInfo: async () => ({ version: "1.0.0", now: { state: "idle" }, store: false }), onHidChanged: (f: typeof push) => { push = f; }, listHid: async () => ({ devices: [], error: null }), products: async () => [], onProducts() {}, onFront() {}, onSoundEnd() {}, battery() {}, gate: async () => true } });
@@ -30,4 +30,9 @@ test("üretici sayfası açılırken yarım kalan bağlantı kapanır, sayfa kap
 test("uyuyan cihazın bilinen adı alıcının genel adıyla ezilmez", async () => {
   push(raw); await wait(20); const name = () => useHub.getState().known.find((k) => k.key === `${0x36a7}:${0xa887}`)?.name; expect(name()).toBe("Test");
   push([]); box.asleep = true; push(raw); await wait(20); expect(name()).toBe("Test");
+});
+test("ışık modları hızlı değiştirilince aradakiler atlanır, son seçilen kalır", async () => {
+  push(raw); await wait(20); const now = useHub.getState().sessions[ID]!.status as { lighting: object }; box.lights.length = 0;
+  const all = await Promise.all(["B", "C", "D"].map((mode) => applySetting(ID, "lighting", { ...now.lighting, mode }))); expect(all).toEqual([true, true, true]);
+  expect(box.lights.at(-1)).toBe("D"); expect(box.lights.length).toBeLessThan(3); expect(useHub.getState().sessions[ID]!.outcomes.lighting).toEqual({ state: "verified" });
 });

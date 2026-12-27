@@ -24,7 +24,7 @@ export interface Peripheral {
 }
 
 export type Lod = "Low" | "Medium" | "High";
-export interface LightingState { modes: readonly string[]; mode: string | null; color: string | null; brightness?: number | null; speed?: number | null; speeds?: readonly number[]; brightnessLevels?: readonly number[]; speedMax?: number; colorModes?: readonly string[]; speedModes?: readonly string[]; colorTolerance?: number }
+export interface LightingState { modes: readonly string[]; mode: string | null; color: string | null; brightness?: number | null; speed?: number | null; speeds?: readonly number[]; brightnessLevels?: readonly number[]; speedMax?: number; colorModes?: readonly string[]; speedModes?: readonly string[]; colorTolerance?: number; /** Cihaz yalnızca renk tonunu tutar; rengin koyuluğu parlaklıktan ayarlanır. */ hueOnly?: boolean }
 
 export interface MouseState {
   name: string; firmware: string[]; online: boolean | null;
@@ -94,6 +94,10 @@ export interface KeyboardClient {
   setDeadZone?(zone: { top: number; bottom: number }): Promise<unknown>;
   setGameMode?(on: boolean): Promise<unknown>;
   setLight?(light: NonNullable<KeyboardState["light"]>): Promise<unknown>;
+  /** Renk seçilirken klavyede anında gösterir; kalıcı kaydetmez. */
+  previewLight?(light: LightingState): Promise<unknown>;
+  /** Yalnızca ışığı okur; bütün durumu okumaktan çok daha kısa sürer. */
+  readLight?(): Promise<KeyboardState["light"]>;
   readKey?(row: number, col: number): Promise<KeySetting>;
   /** Bütün tuşları tek seferde okuyup yazan klavyeler. */
   readKeys?(): Promise<Record<string, KeySetting>>;

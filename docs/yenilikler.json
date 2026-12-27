@@ -1,4 +1,5 @@
 [
+ {"surum":"1.7.5","tarih":"2026-12-27","notlar":["XVX M67 ve benzeri klavyelerde renk seçerken takılma giderildi: renk, parlaklık ve hız sürüklerken klavyede anında değişiyor","Koyu renk seçince çıkan yanlış 'kabul etmedi' uyarısı kalktı","Markası tanınmayan cihaz ana sayfa açıkken bağlanınca ekranın çökmesi düzeltildi"]},
  {"surum":"1.7.4","tarih":"2026-12-27","notlar":["Güncelleme uyarısı sadeleşti: yalnızca 'Yeni Güncelleme mevcut' yazıyor"]},
  {"surum":"1.7.3","tarih":"2026-12-27","notlar":["Uyuyan mouse beklenirken bağlantılar birikmiyor, çıkarıp hemen takınca cihaz kendiliğinden geri geliyor","Yeni makro kaydedince eskisinin üstüne yazılmıyor","Güncelleme inerken ilerlemesi üstte görünüyor, inmezse yeniden deneme düğmesi çıkıyor","Seçili tuşlardaki RT yazısı ve çok sekme açılınca seçili sekme artık görünüyor","İngilizcede Türkçe kalan yazılar düzeltildi"]},
  {"surum":"1.7.2","tarih":"2026-12-27","notlar":["Yeni sürüm çıkınca ayarları açmadan 'Bir güncelleme geldi' uyarısı çıkıyor"]},

@@ -167,7 +167,7 @@ export function effectNames(list: readonly { id: string; label: string }[]): { i
 const hex = (r: number, g: number, b: number) => `#${[r, g, b].map((n) => (n & 255).toString(16).padStart(2, "0")).join("")}`;
 const rgb = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) as [number, number, number];
 
-export interface LightBridge { state: LightingState; write(l: LightingState): Promise<void> }
+export interface LightBridge { state: LightingState; write(l: LightingState): Promise<void>; /** Ayarı klavyenin kalıcı belleğine yazar. */ save?(): Promise<void> }
 /** Rengi ve hızı da değişebilen klavyeler. Tanınmayan sürücü için null döner; orada yalnızca mod ve parlaklık vardır. */
 export async function lightBridge(raw: unknown, st: KeyboardStatus): Promise<LightBridge | null> {
   const c = raw as Any;
@@ -209,14 +209,19 @@ export const VIA_CHANNELS = [[3, 44], [2, 36], [1, 1]] as const;
 export async function viaLight(raw: unknown, channel: number, count: number): Promise<LightBridge | null> {
   const c = raw as Any, get = async (id: number, n = 1) => (await c.readCustomValue!([channel, id], n)) as number[];
   const brightness = (await get(1))[0]!, effect = (await get(2))[0]!, name = (i: number) => (i ? (channel === 1 ? "Açık" : `Mod ${i}`) : "Kapalı"), n = Math.max(count, effect);
-  const speed = channel === 1 ? null : (await get(3))[0]!, hs = channel === 1 ? null : ((await get(4, 2)) as [number, number]), modes = Array.from({ length: n + 1 }, (_, i) => name(i));
+  const speed = channel === 1 ? null : (await get(3))[0]!, hs = channel === 1 ? null : ((await get(4, 2)) as [number, number]), modes = Array.from({ length: n + 1 }, (_, i) => name(i)), now = { effect, brightness, speed, hs };
   return {
-    state: { modes, mode: name(effect), brightness: Math.round((brightness / 255) * 100), color: hs && hsv(hs[0], hs[1]), speed, ...(speed != null ? { speedMax: 255 } : {}), colorTolerance: 8 },
+    state: { modes, mode: name(effect), brightness: Math.round((brightness / 255) * 100), color: hs && hsv(hs[0], hs[1]), speed, ...(speed != null ? { speedMax: 255 } : {}), colorTolerance: 8, hueOnly: true },
     write: async (l) => {
-      const set = (id: number, v: number[]) => c.setCustomValue!([channel, id], v), at = modes.indexOf(l.mode ?? ""); if (at < 0) throw new Error("Bu klavyede böyle bir ışık modu yok.");
-      if (at !== effect) await set(2, [at]);
-      if (at) { if (l.brightness != null) await set(1, [Math.round((l.brightness / 100) * 255)]); if (l.speed != null && l.speed !== speed) await set(3, [l.speed]); if (hs && l.color && l.color.toLowerCase() !== hsv(hs[0], hs[1])) await set(4, toHs(l.color)); }
-      await c.saveCustomChannel!(channel);
+      // Klavyede şu an ne varsa ondan farklı olan gönderilir: renk sürüklenirken her adım tek kısa komuttur.
+      const set = (id: number, v: number[]) => c.setCustomValue!([channel, id], v, false), at = modes.indexOf(l.mode ?? ""); if (at < 0) throw new Error("Bu klavyede böyle bir ışık modu yok.");
+      if (at !== now.effect) { await set(2, [at]); now.effect = at; }
+      if (!at) return;
+      if (l.brightness != null && l.brightness !== Math.round((now.brightness / 255) * 100)) { const v = Math.round((l.brightness / 100) * 255); await set(1, [v]); now.brightness = v; }
+      if (l.speed != null && now.speed != null && l.speed !== now.speed) { await set(3, [l.speed]); now.speed = l.speed; }
+      if (now.hs && l.color && l.color.toLowerCase() !== hsv(...now.hs)) { const v = toHs(l.color); if (v.join() !== now.hs.join()) { await set(4, v); now.hs = v; } }
+    },
+    save: async () => { await c.saveCustomChannel!(channel);
     },
   };
 }

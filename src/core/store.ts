@@ -14,7 +14,7 @@ import { BRANDS } from "./catalog";
 import { sameBrand, shortTitle, type Product } from "./products";
 import { batteries, LowBattery, type Battery } from "./battery";
 import { KEYBOARD_SETTINGS, MOUSE_SETTINGS, same, type Setting } from "./settings";
-import type { Category, KeyboardClient, KeyboardState, KeySetting, Macro, MouseClient, MouseState, Peripheral, RawHid, RapidTrigger } from "./types";
+import type { Category, KeyboardClient, KeyboardState, KeySetting, LightingState, Macro, MouseClient, MouseState, Peripheral, RawHid, RapidTrigger } from "./types";
 
 declare global {
   interface Window { uph?: { theme(t: string): void; basic(key?: BasicKey, value?: number): Promise<BasicState | null>; listHid(): Promise<{ devices: RawHid[]; error: string | null }>; onHidChanged(fn: (l: RawHid[]) => void): void; mic(name: string, change?: { volume?: number; muted?: boolean }): Promise<{ volume: number; muted: boolean } | null>; soundStart(headset: string): Promise<string | null>; soundStop(restore: boolean): Promise<void>; onSoundEnd(fn: () => void): void; watchFront(on: boolean): Promise<void>; onFront(fn: (app: string) => void): void; openApps(): Promise<{ app: string; title: string }[]>; battery(list: Battery[], low: Battery[]): void; gate(name: string | null): Promise<boolean>; cut(db: number): Promise<number | null>; login(on?: boolean): Promise<boolean>; saveFile(name: string, text: string): Promise<string | null>; openFile(): Promise<string | null>; products(): Promise<Product[]>; productImage(url: string, width: number): Promise<string | null>; updateInfo(): Promise<{ version: string; now: UpdateState; store: boolean }>; updateCheck(): Promise<UpdateState>; updateApply(): Promise<void>; onUpdate(fn: (s: UpdateState) => void): void; ready(): void; onProducts(fn: (l: Product[]) => void): void; cutLoad(): Promise<Record<string, string>>; cutSave(key: string, data?: string): Promise<void>; cutGet(key: string): Promise<string | null>; photoModel(): Promise<{ net: Uint8Array; wasm: Uint8Array }>; siteDownload(key: string): Promise<void>; siteOpen(key: string, d: { vendorId: number; productId: number }): Promise<boolean>; sitePlace(box: { x: number; y: number; width: number; height: number; shown: boolean }): void; siteReload(): void; language(l: string): void; reload(): void; siteClose(): void; onSite(fn: (s: { key: string; state: "loading" | "ready" | "error" | "no-device" }) => void): () => void } }
@@ -200,18 +200,22 @@ async function loadKeys(id: string) {
 }
 
 /** Tek ayarı yazar, cihazdan geri okur ve yalnızca okunan değer eşleşirse "doğrulandı" der. */
+const turns = new Map<string, number>();
 export function applySetting(id: string, key: string, value: unknown): Promise<boolean> {
   outcome(id, key, { state: "busy" });
+  const lane = `${id} ${key}`, turn = (turns.get(lane) ?? 0) + 1; turns.set(lane, turn); if (key === "light") previews.get(id)?.next.splice(0);
   return serial(id, async () => {
     const x = get().sessions[id];
     const s = x && settingsOf(x)[key];
+    // Sırada beklerken aynı ayarın daha yenisi geldiyse ara değer cihaza hiç gitmez.
+    if (s?.latest && turns.get(lane) !== turn) return true;
     if (!x?.client || !x.status || !s) return false;
     try {
       if (!s.can(x.client, x.status)) throw new Error(tx("Bu cihaz bu ayarı desteklemiyor."));
       const problem = s.check(value, x.status);
       if (problem) throw new Error(problem);
       await s.write(x.client, value, x.status);
-      const status = await x.client.readStatus();
+      const status = (await (s.refresh ? s.refresh(x.client, x.status) : x.client.readStatus())) as MouseState | KeyboardState;
       patch(id, { status });
       const got = s.read(status);
       const ok = s.equal && value && got ? s.equal(value, got) : same(key === "buttons" ? { ...(s.read(x.status) as object), ...(value as object) } : value, got);
@@ -223,6 +227,13 @@ export function applySetting(id: string, key: string, value: unknown): Promise<b
       return false;
     }
   });
+}
+
+/** Renk veya parlaklık sürüklenirken klavyede anında gösterir. Aradaki adımlar atlanır, cihaz hep son değere yetişir. */
+const previews = new Map<string, { next: LightingState[]; busy: boolean }>();
+export function previewLight(id: string, light: LightingState): void {
+  const p = previews.get(id) ?? { next: [], busy: false }; previews.set(id, p); p.next = [light]; if (p.busy) return; p.busy = true;
+  void serial(id, async () => { for (let l = p.next.pop(); l; l = p.next.pop()) await (get().sessions[id]?.client as KeyboardClient | null)?.previewLight?.(l); }).catch(() => undefined).finally(() => { p.busy = false; const l = p.next.pop(); if (l) previewLight(id, l); });
 }
 
 export interface KeyChange { travel?: number; rt?: RapidTrigger; color?: string }

@@ -111,13 +111,24 @@ export function wrapKeyboard(raw: unknown, shownName?: string): KeyboardClient {
     matrix.forEach((row, r) => row.forEach((u, k) => { const s = byUsage.get(u); if (s) { keys[keyId(r, k)] = s.set; refs.set(keyId(r, k), s.ref); } })); return keys; };
   /** VIA ışığı ilk bağlanışta aranır; cevap vermeyen kanal sürücüyü kilitlediği için yeniden açılır ve bir daha denenmez. */
   const readVia = async (protocol: number) => {
-    if (via === null || protocol < 11) return null;
+    if (via === null || protocol < VIA_LIGHT) return null;
     for (const ch of via ? [via] : VIA_CHANNELS) { try { const l = await viaLight(c, ch[0], ch[1]); via = ch; return l; } catch (e) { if ((e as Error).name === "ViaUnhandledError") continue; const dev = (c as unknown as { device: HIDDevice }).device; await c.close?.().catch(() => undefined); const next = keyClient(dev as never); if (next) { c = next as unknown as Any; await c.open?.(); } if (via) throw e; break; } }
     via = null; return null;
   };
+  /* Kalıcı kayıt ışığı bir an dondurur ve belleği yorar: değişiklikler bitince bir kez yapılır. */
+  let later: ReturnType<typeof setTimeout> | undefined, saves = true;
+  const saveNow = async () => {
+    clearTimeout(later); later = undefined; if (!saves || !lamp?.save) return;
+    try { await lamp.save(); } catch (e) {
+      saves = false; if ((e as Error).name === "ViaUnhandledError") return;
+      // Kayıt komutuna cevap vermeyen klavyede sürücü kilitlenir; yeniden açılır ve bu komut bir daha gönderilmez.
+      const dev = (c as unknown as { device: HIDDevice }).device; await c.close?.().catch(() => undefined); const next = keyClient(dev as never); if (next) { c = next as unknown as Any; await c.open?.().catch(() => undefined); lamp = await readVia(VIA_LIGHT).catch(() => lamp); }
+    }
+  };
+  const saveSoon = () => { clearTimeout(later); later = setTimeout(() => void saveNow(), 700); };
   const perKey = has(c, "readKeyTravel") && has(c, "readKeyRapidTrigger") && has(c, "readKeymap");
   const client: KeyboardClient = {
-    open: async () => { await c.open?.(); }, close: async () => { await c.close?.(); },
+    open: async () => { await c.open?.(); }, close: async () => { if (later) await saveNow(); await c.close?.(); },
     readStatus: async () => {
       const st = (await c.readStatus!()) as KeyboardStatus, a = st.atk, lim = a?.travelLimits;
       atk = (a?.light as AtkLight | null | undefined) ?? null;
@@ -128,6 +139,7 @@ export function wrapKeyboard(raw: unknown, shownName?: string): KeyboardClient {
       const b = st.brightness, fx = st.lightingEffects && effectNames(st.lightingEffects);
       if (!perKey && bridge === undefined) { bridge = keyBridge(c, st); if (bridge) try { await table(); client.readKeys = table; client.writeKeys = (list) => bridge!.write(list.flatMap((w) => { const ref = refs.get(w.id); return ref == null ? [] : [{ ref, travel: w.travel, rt: w.rt }]; })); } catch { bridge = null; matrix = null; } }
       lamp = isVia ? await readVia(st.via?.protocolVersion ?? 0) : perKey ? null : await lightBridge(c, st);
+      if (isVia && lamp) { client.previewLight = async (l) => { if (later) saveSoon(); await lamp?.write(l); }; client.readLight = async () => { lamp = await readVia(VIA_LIGHT); return lamp?.state ?? null; }; }
       return {
         name: shownName ?? (st.name.toLowerCase().includes(st.brand.toLowerCase()) || st.atk || isVia ? st.name : `${st.brand} ${st.name}`), firmware: st.firmware, connection: st.connectionType === "Unknown" ? null : st.connectionType, online: true,
         batteryPercent: st.batteryPercent ?? null, charging: st.batteryState === "Charging", matrix,
@@ -150,7 +162,7 @@ export function wrapKeyboard(raw: unknown, shownName?: string): KeyboardClient {
       const colorful = f[2].includes("c") && color.join() !== atk.color.join() ? false : atk.colorful;
       await c.setLightConfig!({ effect: f[0], speed: l.speed ?? atk.speed, color, brightness: l.brightness ?? atk.brightness, colorful });
     } : async (l) => {
-      if (lamp) return lamp.write(l);
+      if (lamp) { await lamp.write(l); if (lamp.save) saveSoon(); return; }
       if (!has(c, "setLightingEffect") || !has(c, "setBrightness")) throw new Error("Bu klavyenin ışığı buradan değişmiyor.");
       const st = (await c.readStatus!()) as KeyboardStatus, fx = effectNames(st.lightingEffects ?? []).find((x) => x.name === l.mode), b = st.brightness;
       if (fx && fx.id !== st.lightingEffect) await c.setLightingEffect!(fx.id);
@@ -165,6 +177,8 @@ export function wrapKeyboard(raw: unknown, shownName?: string): KeyboardClient {
   return client;
 }
 
+/** Işık komutları VIA'nın bu sürümüyle geldi. */
+const VIA_LIGHT = 11;
 /** Kataloğa henüz girmemiş ATK kimlikleri (OpenATK listesinden): aynı dizilimdeki bilinen modelin yerine geçer. */
 const ATK_EXTRA: Record<number, [string, string]> = { 0x1318: ["ATK RS7 Air Pikachu", "75"], 0x132c: ["ATK RS7 V3", "75"], 0x132d: ["ATK RS7 V3", "75"], 0x137a: ["ATK RS7 V3", "75"], 0x119b: ["YOGO 75 PRO", "75"], 0x119c: ["YOGO 75", "75"], 0x11ff: ["YOGO 75 PRO", "75"], 0x1200: ["YOGO 75", "75"], 0x1352: ["RX75 Turbo", "75"], 0x1167: ["ATK EDGE75", "75"], 0x10f9: ["ATK EDGE75", "75"] };
 export function atkStandIn(h: HIDDevice): { id: number; name: string } | null {

@@ -122,7 +122,7 @@ function Card({ device, wide, compact }: { device: Peripheral; wide: boolean; co
   const brand = BRANDS.find((b) => b.id === device.brandId)?.name, session = useHub((s) => s.sessions[device.id]), products = useHub((s) => s.products);
   const pick = useHub((s) => s.picks[key]), [choose, setChoose] = useState(false);
   const st = session?.status, name = pick ? shortTitle(pick) : st?.name && !device.demo ? st.name : device.name;
-  const color = useHub((s) => s.colors[key]), nameless = !device.demo && !brand && !pick && !st && (device.category === "keyboard" || device.category === "mouse") && !useHub((s) => s.custom).some((c) => c.vendorId === device.vendorId && c.productId === device.productId);
+  const color = useHub((s) => s.colors[key]), custom = useHub((s) => s.custom), nameless = !device.demo && !brand && !pick && !st && (device.category === "keyboard" || device.category === "mouse") && !custom.some((c) => c.vendorId === device.vendorId && c.productId === device.productId);
   const base = useMemo(() => (pick ?? matchProduct(products, { name: device.demo && device.category === "mouse" ? "WLMouse Beast X" : name, brand: brand ?? null, category: device.category })), [products, name, brand, pick, device]);
   const product = base && inColor(base, color), shade = base?.colors?.find((c) => c.image === product?.image)?.name;
   const small = "grid size-9 cursor-pointer place-items-center rounded-md bg-desk/80 text-dim hover:text-legend";

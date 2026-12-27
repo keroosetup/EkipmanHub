@@ -683,5 +683,8 @@
 "Bu ışık ayarı geçersiz.": "This light setting is not valid.",
 "Bu mouse bilinen Rampage düzenini kullanmıyor.": "This mouse does not use the known Rampage layout.",
 "Bu tuşa bu görev atanamaz.": "This action cannot be assigned to this button.",
-"Yeni Güncelleme mevcut": "New update available"
+"Yeni Güncelleme mevcut": "New update available",
+"Ekranda bir sorun oldu": "Something went wrong on this screen",
+"Cihazlarının ayarları değişmedi. Ekranı yeniden açman yeter.": "Your device settings did not change. Just reopen the screen.",
+"Ekranı yeniden aç": "Reopen the screen"
 }

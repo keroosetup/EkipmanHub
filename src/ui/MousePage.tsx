@@ -16,7 +16,7 @@ export const actionText = (a: string) => TR[a] ?? tx(a);
 export function MousePage({ device, session }: { device: Peripheral; session: LiveSession }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("general");
   const s = session.status as MouseState, c = session.client as MouseClient;
-  const set = (k: MouseSettingKey, v: unknown) => void applySetting(device.id, k, v);
+  const set = (k: MouseSettingKey, v: unknown) => applySetting(device.id, k, v);
   const can = (k: MouseSettingKey) => S[k].can(c, s);
   const row = (k: MouseSettingKey) => ({ outcome: session.outcomes[k], off: !can(k) });
   return (

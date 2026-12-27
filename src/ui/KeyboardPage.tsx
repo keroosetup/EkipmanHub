@@ -2,7 +2,7 @@ import { dec, tx } from "../core/dil";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { keyId, keyLabel, keyWidth } from "../core/keys";
 import { KEYBOARD_SETTINGS as S, type KeyboardSettingKey } from "../core/settings";
-import { applyKeys, applySetting, type LiveSession } from "../core/store";
+import { applyKeys, applySetting, previewLight, type LiveSession } from "../core/store";
 import type { KeyboardClient, KeyboardState, Peripheral, SocdMode } from "../core/types";
 import { sleepText } from "./MousePage";
 import { Caps, LightEditor, OnOff, Result, Row, Slider, Tabs } from "./parts";
@@ -16,7 +16,7 @@ export function KeyboardPage({ device, session }: { device: Peripheral; session:
   const [tab, setTab] = useState<(typeof TABS)[number][0]>((session.client as KeyboardClient).readKey || (session.client as KeyboardClient).readKeys ? "keys" : (session.status as KeyboardState).light ? "light" : "performance");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const s = session.status as KeyboardState, c = session.client as KeyboardClient;
-  const set = (k: KeyboardSettingKey, v: unknown) => void applySetting(device.id, k, v);
+  const set = (k: KeyboardSettingKey, v: unknown) => applySetting(device.id, k, v);
   const can = (k: KeyboardSettingKey) => S[k].can(c, s);
   const row = (k: KeyboardSettingKey) => ({ outcome: session.outcomes[k], off: !can(k) });
   const label = useMemo(() => new Map((s.matrix ?? []).flatMap((r, ri) => r.map((code, ci) => [keyId(ri, ci), code ? keyLabel(code) : ""] as const))), [s.matrix]);
@@ -45,7 +45,7 @@ export function KeyboardPage({ device, session }: { device: Peripheral; session:
       {tab === "advanced" && <Socd {...{ s, set, picked, setPicked, label, byName }} row={row("socd")} />}
       {tab === "light" && <>
         <Row label={tx("Tuş rengi")} help={tx("Önce tuşları seç, sonra rengi ver.")} outcome={session.outcomes.keys} off={!c.setKeyColor}><PaintKeys id={device.id} picked={[...picked]} /></Row>
-        <Row label={tx("Efekt")} {...row("light")}>{s.light && <LightEditor light={s.light} onChange={(l) => set("light", { ...s.light, ...l })} extra={s.light.directions && <div className="flex items-center gap-3"><span className="w-20 text-dim">{tx("Yön")}</span><Caps label={tx("Efekt yönü")} options={s.light.directions.map((d) => ({ value: d, label: tx(d) }))} value={s.light.direction} onPick={(direction) => set("light", { ...s.light, direction })} /></div>} />}</Row>
+        <Row label={tx("Efekt")} {...row("light")}>{s.light && <LightEditor light={s.light} onChange={(l) => set("light", { ...s.light, ...l })} onPreview={c.previewLight && ((l) => previewLight(device.id, l))} extra={s.light.directions && <div className="flex items-center gap-3"><span className="w-20 text-dim">{tx("Yön")}</span><Caps label={tx("Efekt yönü")} options={s.light.directions.map((d) => ({ value: d, label: tx(d) }))} value={s.light.direction} onPick={(direction) => set("light", { ...s.light, direction })} /></div>} />}</Row>
       </>}
       {tab === "performance" && <>
         <Row label={S.polling.label} help={tx("Yüksek hız gecikmeyi azaltır, işlemciyi biraz daha yorar.")} {...row("polling")}><Caps label={tx("Polling")} options={(s.pollingRates ?? []).map((v) => ({ value: v, label: `${v} Hz` }))} value={s.pollingRateHz} onPick={(v) => set("polling", v)} /></Row>

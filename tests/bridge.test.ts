@@ -34,7 +34,7 @@ test("Keychron: aynı ayarlı tuşlar tek pakette yazılır ve kaydedilir", asyn
 });
 test("VIA ışığı: mod, renk ve hız yazılıp geri okunur", async () => {
   const m = new Map<string, number[]>([["3,1", [128]], ["3,2", [5]], ["3,3", [100]], ["3,4", [0, 255]]]); let saved = 0; const c = { readCustomValue: async (i: number[]) => m.get(i.join())!, setCustomValue: async (i: number[], v: number[]) => { m.set(i.join(), v); return v; }, saveCustomChannel: async () => { saved++; } };
-  const l = (await viaLight(c, 3, 44))!; expect(l.state).toMatchObject({ mode: "Mod 5", color: "#ff0000", brightness: 50, speed: 100 }); const want = { ...l.state, mode: "Mod 7", color: "#1e90ff", brightness: 80 }; await l.write(want); expect(m.get("3,2")).toEqual([7]); expect(saved).toBe(1); expect(KEYBOARD_SETTINGS.light.equal!(want, (await viaLight(c, 3, 44))!.state)).toBe(true); expect(KEYBOARD_SETTINGS.light.equal!({ ...want, color: "#ff0000" }, (await viaLight(c, 3, 44))!.state)).toBe(false);
+  const l = (await viaLight(c, 3, 44))!; expect(l.state).toMatchObject({ mode: "Mod 5", color: "#ff0000", brightness: 50, speed: 100 }); const want = { ...l.state, mode: "Mod 7", color: "#1e90ff", brightness: 80 }; await l.write(want); expect(m.get("3,2")).toEqual([7]); expect(saved).toBe(0); await l.save!(); expect(saved).toBe(1); expect(KEYBOARD_SETTINGS.light.equal!(want, (await viaLight(c, 3, 44))!.state)).toBe(true); expect(KEYBOARD_SETTINGS.light.equal!({ ...want, color: "#ff0000" }, (await viaLight(c, 3, 44))!.state)).toBe(false);
 });
 test("tuş dizilişi ve efekt adları", async () => {
   expect(arrange([4, 0x29, 0x1e, 0xe0, 0x99])).toEqual([[0x29, 0x1e], [4], [0xe0], [0x99]]); expect(arrange([0x29, 0x3a, 0x1e])[0]).toEqual([0x29, 0x3a]);
