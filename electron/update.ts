@@ -6,6 +6,15 @@ import { readRelease, sha } from "./release";
 type Files = Pick<typeof import("node:fs/promises"), "mkdir" | "writeFile" | "rename">;
 type Get = (url: string) => Promise<Response>;
 export const HOME = "https://raw.githubusercontent.com/keroosetup/EkipmanHub/main/docs/guncelleme/";
+/** Uygulamanın Store sayfasını Microsoft Store programında açar. */
+export const STORE = "ms-windows-store://pdp/?productid=9MX7LP1DQH7T";
+/** Store'dan kurulan sürüm dosya indirmez: Store'da onaylanmış yeni sürüm varsa haber verir, kurulumu Store yapar. */
+export async function checkStore(version: string, get: Get): Promise<UpdateState> {
+  try {
+    const r = await get(`${HOME}store.json?t=${Date.now()}`); if (!r.ok) throw new Error("ulaşılamadı"); const v = JSON.parse(await r.text())?.version;
+    if (typeof v !== "string" || !/^\d+\.\d+\.\d+$/.test(v)) throw new Error("geçersiz"); return newer(v, version) ? { state: "store", version: v } : { state: "latest" };
+  } catch { return { state: "error" }; }
+}
 /** Yeni sürümü denetler ve arkada indirir. Çalışan dosyalara dokunmaz: yeni sürüm yanına konur, bir sonraki açılışta baslat.ts onu seçer. */
 export function createUpdater(o: { dir: string; version: string; base: string; home: string; key?: string; files: Files; get: Get; say: (s: UpdateState) => void }) {
   let now: UpdateState = { state: "idle" }, latest: Release | null = null, running: Promise<UpdateState> | null = null;

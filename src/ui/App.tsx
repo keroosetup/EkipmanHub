@@ -73,13 +73,12 @@ function BatteryAlert() {
 /** Yalnızca yapılacak bir şey varken görünür. */
 function UpdateButton() {
   const u = useHub((s) => s.update), [busy, setBusy] = useState(false);
-  if (u.state !== "ready" && u.state !== "setup") return null;
-  return <button type="button" className="cap cap-main shrink-0" disabled={busy} title={u.notes?.join("\n")} onClick={() => { setBusy(true); void window.uph?.updateApply().finally(() => setBusy(false)); }}>{u.state === "ready" ? tx("{0} hazır, yeniden başlat", u.version) : tx("{0} sürümünü indir ve kur", u.version)}</button>;
+  if (u.state !== "ready" && u.state !== "setup" && u.state !== "store") return null;
+  return <button type="button" className="cap cap-main shrink-0" disabled={busy} title={u.notes?.join("\n")} onClick={() => { setBusy(true); void window.uph?.updateApply().finally(() => setBusy(false)); }}>{u.state === "store" ? tx("{0} sürümüne güncelle", u.version) : u.state === "ready" ? tx("{0} hazır, yeniden başlat", u.version) : tx("{0} sürümünü indir ve kur", u.version)}</button>;
 }
 function UpdateInfo() {
-  const u = useHub((s) => s.update), version = useHub((s) => s.version), fromStore = useHub((s) => s.fromStore), wait = u.state === "checking" || u.state === "loading";
-  const text = { idle: "", checking: tx("Bakılıyor…"), latest: tx("En güncel sürümü kullanıyorsun."), loading: tx("{0} indiriliyor, %{1}", u.version, u.percent ?? 0), ready: tx("{0} indi. Yeniden başlatınca açılır.", u.version), setup: tx("{0} çıktı. Bu sürüm yeniden kurulum istiyor.", u.version), error: tx("Güncelleme bilgisine ulaşılamadı. İnternetini denetleyip yeniden dene.") }[u.state];
-  if (fromStore) return <div className="mt-4 border-t border-line pt-3"><p>{tx("Sürüm")}{" "}{version}</p><p className="text-[13px] text-dim">{tx("Güncellemeler Microsoft Store'dan gelir.")}</p></div>;
+  const u = useHub((s) => s.update), version = useHub((s) => s.version), wait = u.state === "checking" || u.state === "loading";
+  const text = { idle: "", checking: tx("Bakılıyor…"), latest: tx("En güncel sürümü kullanıyorsun."), loading: tx("{0} indiriliyor, %{1}", u.version, u.percent ?? 0), ready: tx("{0} indi. Yeniden başlatınca açılır.", u.version), setup: tx("{0} çıktı. Bu sürüm yeniden kurulum istiyor.", u.version), store: tx("{0} çıktı. Güncelle'ye basınca Microsoft Store açılır, oradan güncellersin.", u.version), error: tx("Güncelleme bilgisine ulaşılamadı. İnternetini denetleyip yeniden dene.") }[u.state];
   return <div className="mt-4 border-t border-line pt-3"><p>{tx("Sürüm")}{" "}{version}</p>{text && <p role="status" className="text-[13px] text-dim">{text}</p>}{(u.state === "ready" || u.state === "setup") && !!u.notes?.length && <ul className="mt-1 list-disc pl-4 text-[13px] text-dim">{u.notes.map((n) => <li key={n}>{n}</li>)}</ul>}<button type="button" className="cap mt-3" disabled={wait} onClick={() => void window.uph?.updateCheck()}>{tx("Güncelleme denetle")}</button></div>;
 }
 function Home({ devices }: { devices: Peripheral[] }) {

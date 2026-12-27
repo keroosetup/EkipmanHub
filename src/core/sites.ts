@@ -33,6 +33,8 @@ const TABLE: Row[] = [
   ["xrades", "keyboard", S("xrades-klavye", "Xrades", "https://www.illumipc.com/", true)],
   ["xrades", "mouse", S("xrades-v3", "Xrades V3", "https://www.szjxdz-tech.com/XRADES/V3gamingmouse", true), /\bV ?3\b/i],
   ["xrades", "mouse", D("xrades-indir", "Xrades", "https://www.xrades.com/pages/driverlar")],
+  // Kaynak: driver.ulugames.com.tr (27.12.2026): Howl 75, Reload serisi; Smailwolf RS6, M9 Max, M8
+  ...both("ulugames", S("ulugames", "Ulugames", "https://driver.ulugames.com.tr/", true)), ["smailwolf", "mouse", S("smailwolf", "Smailwolf", "https://driver.ulugames.com.tr/", true)],
   ["aula", "keyboard", S("aula-hero", "AULA HERO", "https://hero.aulastar.com/"), /hero ?(68|84) ?he/i], ...both("aula", S("aula", "AULA HUB", "https://hub.aulacn.com/")),
   ["akko", "keyboard", S("akko-tac", "Akko TAC75", "https://demo.hubx.pro/keyboard/"), /tac ?75/i], ["akko", "keyboard", S("akko-klavye", "Akko", "https://web.akkogear.com/")], ["akko", "mouse", S("akko-mouse", "Akko Mouse", "https://driver.akkogear.com/")],
   ["monsgeek", "keyboard", S("monsgeek-eski", "MonsGeek", "https://monsgeek.rongyuan.tech/"), /mg ?(108|75)/i], ["monsgeek", "keyboard", S("monsgeek", "MonsGeek", "https://app.monsgeek.com/")],

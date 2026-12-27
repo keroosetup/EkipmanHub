@@ -18,3 +18,8 @@ test("sahte imza, bozuk dosya ve eski sürüm kurulmaz", async () => {
   expect(await run(signed("9.0.0", { app: { file: "../../x", sha256: sha(gz), size: 5 } })).u.check()).toEqual({ state: "error" }); expect(await run(signed("1.1.0")).u.check()).toEqual({ state: "latest" });
   const m = run(signed("1.2.0", { base: "46/3" })); expect(await m.u.check()).toMatchObject({ state: "setup" }); expect(fs.readFileSync((await m.u.setup())!).toString()).toBe("MZ");
 });
+test("Store sürümü: yalnızca Store'da onaylanan yeni sürümü haber verir, dosya indirmez", async () => {
+  const { checkStore } = await import("../electron/update"), seen: string[] = [], get = (body: string, status = 200) => async (u: string) => { seen.push(u); return new Response(body, { status }); };
+  expect(await checkStore("1.5.1", get('{"version":"1.6.0"}'))).toEqual({ state: "store", version: "1.6.0" }); expect(await checkStore("1.5.1", get('{"version":"1.2.1"}'))).toEqual({ state: "latest" });
+  for (const bad of [get("bozuk"), get('{"version":"../x"}'), get("{}", 404), get("null")]) expect(await checkStore("1.5.1", bad)).toEqual({ state: "error" }); expect(seen.every((u) => /\/store\.json\?t=\d+$/.test(u))).toBe(true);
+});

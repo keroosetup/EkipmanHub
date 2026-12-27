@@ -65,3 +65,18 @@ test("her metnin İngilizcesi var, yer tutucular eksiksiz", async () => {
   expect((keys() as string[]).filter((k) => !(k in en))).toEqual([]);
   const marks = (s: string) => [...s.matchAll(/\{\d\}/g)].map((m) => m[0]).sort().join(); expect(Object.entries(en).filter(([k, v]) => marks(k) !== marks(v)).map(([k]) => k)).toEqual([]); expect(Object.values(en).filter((v) => /[ğışçİŞĞÇ]/.test(v))).toEqual([]);
 });
+test("Ulugames ve Smailwolf: ayar sayfası, tanıma ve mağaza ürünleri", async () => {
+  const { siteFor } = await import("../src/core/sites"), { clean } = await import("../src/core/shops"), { groupDevices } = await import("../src/core/enumeration");
+  for (const [b, c] of [["ulugames", "mouse"], ["ulugames", "keyboard"], ["smailwolf", "mouse"]] as const) expect(siteFor(b, c, "x")?.url).toBe("https://driver.ulugames.com.tr/");
+  const id = (product: string) => groupDevices([{ vendorId: 0x9999, productId: 1, product, usagePage: 1, usage: 2, interface: 0 }])[0]!.brandId; expect([id("Ulugames Reload Pro"), id("Smailwolf RS6"), id("Reload Pro 8K")]).toEqual(["ulugames", "smailwolf", "ulugames"]);
+  const p = (title: string, vendor: string, type: string) => ({ title, vendor, type, image: "https://cdn.shopify.com/x.png", handle: "x" }), shop = SHOPS.find((s) => s.url.includes("ulugames"))!;
+  expect(clean([p("Smailwolf G900 Kablosuz Oyuncu Kulaklığı", "Smailwolf", "Kulaklık"), p("Smailwolf M8 Wireless Mouse", "Smailwolf", "Mouse"), p("Ulugames Howl 75 Manyetik Switch Klavye", "UluGames", "Klavye"), p("Ulugames Pixel Arcade Keycap", "UluGames", "Keycap"), p("UluGames Cam MousePad", "UluGames", "mousepad"), p("UluGames Universal Dot Skates", "UluGames", "Skates"), p("Ko-Star Mikrofon", "Ko-Star", "Mikrofon")] as never, shop).map((x) => [x.title, x.type])).toEqual([["Smailwolf G900", "Headset"], ["Smailwolf M8", "Mouse"], ["Ulugames Howl 75", "Keyboard"]]);
+});
+test("Wraith klavyeleri: aynı numarayı paylaşan W60 başka model sanılmaz", async () => {
+  const { groupDevices } = await import("../src/core/enumeration"), { matchProduct } = await import("../src/core/products"), { deviceSite } = await import("../src/core/store");
+  const d = (product: string) => groupDevices([{ vendorId: 0x2e3c, productId: 0xc365, product, usagePage: 1, usage: 2, interface: 0 }])[0]!;
+  expect(["USB Device", "Wraith W60", "W60 HE", "W-65", "W100", "Wraith W75", ""].map((x) => d(x).name)).toEqual(["Wraith klavye", "Wraith W60", "Wraith W60", "Wraith W65", "Wraith W100", "Wraith W75", "Wraith klavye"]);
+  for (const x of ["USB Device", "W60 HE", ""]) { expect(d(x)).toMatchObject({ category: "keyboard", brandId: "wraith" }); expect(deviceSite(d(x), undefined)?.key).toBe("wraith-klavye"); }
+  const shop = ["W60", "W65", "W75"].map((m) => ({ title: `Wraith ${m} Klavye`, vendor: "Wraith Esports", type: "Keyboard", image: "x", handle: m })); const m = (n: string) => matchProduct(shop, { name: n, brand: "Wraith", category: "keyboard" })?.handle;
+  expect([m("Wraith klavye"), m("Wraith W60")]).toEqual([undefined, "W60"]);
+});

@@ -9,7 +9,9 @@ const IDS = { ...VIA, ...USB } as unknown as Record<string, [string, string, str
 const hex = (n: number) => n.toString(16).padStart(4, "0");
 
 /** Adını genel bildiren ama kimliği bilinen cihazlar (kaynak: Oztturk/WraithLinux). */
-const KNOWN: Record<string, string> = { "2e3c:c365": "Wraith W75", "093a:522c": "Wraith W1" };
+const KNOWN: Record<string, string> = { "093a:522c": "Wraith W1" };
+/** Wraith klavyelerinin birden çok boyu (W60, W65, W75…) bu numarayı paylaşır: model yalnızca cihaz kendisi söylerse yazılır. */
+const wraithKeyboard = (product: string): string => { const n = /\bW[ -]?(\d{2,3})(?!\d)/i.exec(product)?.[1]; return n ? `Wraith W${n}` : tx("Wraith klavye"); };
 
 export function detectTransport(paths: string[], name: string): TransportKind {
   const path = paths.join(" ").toLowerCase();
@@ -26,7 +28,7 @@ export function detectCategory(name: string, list: RawHid[], brandCategories: Ca
   if (/\b(led|rgb|argb|aura|lighting|fan|usb audio) ?(led|light|device|controller|control|hub)/i.test(name)) return "accessory";
   // W1 mouse'u klavye arayüzü de bildirir ama mouse'tur; W60, W65, W75 ve W100 klavyedir.
   if (/wraith/i.test(name) && /\bw ?1\b/i.test(name)) return "mouse";
-  if (/wraith/i.test(name) && /\bw ?(60|65|75|100)\b/i.test(name)) return "keyboard";
+  if (/^wraith (klavye|keyboard)/i.test(name) || /wraith/i.test(name) && /\bw ?(60|65|75|100)\b/i.test(name)) return "keyboard";
   if (list[0]?.vendorId === 0x093a) return "mouse"; // PixArt yalnızca mouse alıcısı ve sensörü üretir
   if (/keyboard|klavye|\b(6[0-9]|75|80|87) ?(he|rx)\b/i.test(name)) return "keyboard";
   if (/mouse|dragonfly|viper|superlight/i.test(name)) return "mouse";
@@ -57,7 +59,7 @@ export function groupDevices(raw: RawHid[]): Peripheral[] {
     const manufacturer = list.find((d) => d.manufacturer?.trim())?.manufacturer?.trim() ?? "";
     const product = list.find((d) => d.product?.trim())?.product?.trim() ?? "";
     // 093a:522c kimliğini Incott da kullanır; cihaz adını söylüyorsa ona inanılır.
-    const known = /incott/i.test(product) ? undefined : KNOWN[`${hex(vendorId)}:${hex(productId)}`];
+    const known = /incott/i.test(product) ? undefined : vendorId === 0x2e3c && productId === 0xc365 ? wraithKeyboard(product) : KNOWN[`${hex(vendorId)}:${hex(productId)}`];
     const headset = headsetName(vendorId, productId), listed = known ? undefined : IDS[`${hex(vendorId)}:${hex(productId)}`];
     const brand = findBrand({ vendorId, name: known ?? headset ?? product, manufacturer }, listed?.[0]);
     const model = listed?.[2] && brand?.id === listed[0] && VAGUE.test(product) ? (brand.match.test(listed[2]) ? listed[2] : `${BRANDS.find((b) => b.id === listed[0])!.name.split(" / ")[0]} ${listed[2]}`) : undefined;
