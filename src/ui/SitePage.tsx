@@ -1,7 +1,7 @@
 import { tx } from "../core/dil";
 import { RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { Site } from "../core/sites";
+import { isCommon, type Site } from "../core/sites";
 import { setSite, useHub } from "../core/store";
 import type { Peripheral } from "../core/types";
 
@@ -21,7 +21,7 @@ export function SitePage({ site, device }: { site: Site; device: Peripheral }) {
   }, [menu, state, missing]);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {missing && <p role="status" className="mb-3 text-amber">{site.name}{" "}{tx("sayfası takılı bir cihaz bulamadı. Kabloyu veya alıcıyı çıkarıp yeniden tak, sonra sayfadaki bağlanma düğmesine tekrar bas.")}</p>}
+      {missing && <p role="status" className="mb-3 text-amber">{isCommon(site) ? tx("{0} bu cihazı tanımadı. Geri dönüp sıradaki sayfayı dene.", site.name) : <>{site.name}{" "}{tx("sayfası takılı bir cihaz bulamadı. Kabloyu veya alıcıyı çıkarıp yeniden tak, sonra sayfadaki bağlanma düğmesine tekrar bas.")}</>}</p>}
       <div ref={box} className="grid min-h-0 flex-1 place-items-center rounded-lg bg-tray">
         {state === "error" ? <div className="text-center"><p>{site.name}{" "}{tx("sayfası açılamadı. İnternet bağlantını kontrol et.")}</p><button type="button" className="cap mt-4" onClick={() => { setState("loading"); window.uph?.siteReload(); }}>{tx("Yeniden dene")}</button></div>
           : state === "loading" ? <p className="text-dim">{site.name}{" "}{tx("ayar sayfası açılıyor…")}</p> : null}

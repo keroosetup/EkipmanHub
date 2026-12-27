@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, shell, Tray } from "electron";
+import { nativeTheme, app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, shell, Tray } from "electron";
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { net } from "electron";
@@ -64,7 +64,7 @@ function drawTray(list: { name: string; percent: number; charging: boolean }[]) 
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 980, minHeight: 640,
-    backgroundColor: "#262b34", title: NAME, show: false, autoHideMenuBar: true,
+    backgroundColor: "#000000", title: NAME, show: false, autoHideMenuBar: true,
     icon: path.join(__dirname, "../build/icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" },
   });
@@ -106,6 +106,8 @@ else {
     const eqDir = path.join(process.env.ProgramFiles ?? "C:\\Program Files", "EqualizerAPO", "config");
     void clearOldEq(eqDir);
     const fixed = sound.repair();
+    ipcMain.on("theme", (_e, t) => { nativeTheme.themeSource = t === "light" || t === "system" ? t : "dark"; win?.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#000000" : "#f2f3f5"); });
+    ipcMain.handle("basic", async (_e, key, value) => { await fixed; return sound.basic(key ?? undefined, value); });
     ipcMain.handle("mic", async (_e, name, change) => { await fixed; return sound.mic(name, change); });
     // Yalnızca ses modu başlarken ve yalnızca bilgisayarın kendi sesi verilir; ekran görüntüsü alınmaz.
     let capturing = false;

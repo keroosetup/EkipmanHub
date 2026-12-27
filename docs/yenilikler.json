@@ -1,4 +1,5 @@
 [
+ {"surum":"1.7.0","tarih":"2026-12-27","notlar":["Siyah tema geldi, ayarlardan aydınlık, karanlık veya sistem seçiliyor","Mouse'ların klavye, klavyelerin mouse görünmesi düzeltildi (ASUS ROG klavyeler ve Logitech alıcıları dahil)","Tanınmayan mouse ve klavyeye basit ayarlar eklendi: imleç hızı, ivme, tekerlek, çift tıklama, tuş tekrarı","Tanınmayan cihazda DPI, Hz, ışık ve tuş hassasiyeti için ortak ayar sayfaları denenebiliyor"]},
  {"surum":"1.6.0","tarih":"2026-12-27","notlar":["Tanınmayan klavye ve mouse artık gizlenmiyor, ana ekranda görünüyor","Markasını ve modelini yazınca (örneğin Blueforce Runner) hep o adla tanınıyor"]},
  {"surum":"1.5.9","tarih":"2026-12-27","notlar":["Kablosuz mouse alıcısının klavye gibi görünmesi düzeltildi","Havit GK50 Pro gibi masa mikrofonları artık kulaklık değil mikrofon olarak görünüyor","Üstteki sekmelerde cihazın gerçek adı yazıyor"]},
  {"surum":"1.5.8","tarih":"2026-12-27","notlar":["Attack Shark R1, X3, X6 ve X11 gibi mouse'ların görünmemesi düzeltildi","R1 takılıyken modeli ve pili görünür, resmi indirme sayfası tek tıkla açılır","Attack Shark modelleri artık doğru ayar sayfasına gidiyor"]},

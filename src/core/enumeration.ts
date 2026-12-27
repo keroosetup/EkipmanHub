@@ -1,5 +1,6 @@
 import { BRANDS, findBrand } from "./catalog";
 import USB from "./ids.json";
+import KINDS from "./kinds.json";
 import VIA from "./via.json";
 import { headsetName, headsetVendor } from "./headsets";
 import { tx } from "./dil";
@@ -12,6 +13,14 @@ import type { Category, Peripheral, RawHid, TransportKind } from "./types";
 const SHARK = Object.fromEntries(["fa55", "fa60", "fa61"].map((p) => [`1d57:${p}`, ["attack-shark", "m", "mouse"]]));
 export const sharedId = (d: { vendorId?: number; productId?: number }): boolean => d.vendorId === 0x1d57 && [0xfa55, 0xfa60, 0xfa61].includes(d.productId ?? 0);
 const IDS = { ...VIA, ...USB, ...SHARK } as unknown as Record<string, [string, string, string?]>;
+/** Sürücü kitaplığında mouse diye geçen ASUS klavyeleri: Azoth, Azoth Extreme, Strix Scope II 96, Falchion RX. */
+for (const p of ["1a85", "1b42", "1cf1", "1ab0", "1b7a", "1b06"]) { const x = IDS[`0b05:${p}`]; if (x) IDS[`0b05:${p}`] = [x[0], "k", x[2]]; }
+/** Hem mouse hem klavye ile satılan ortak alıcılar (Logitech LIGHTSPEED, Bolt, Unifying; Corsair SLIPSTREAM): türü numaradan bilinemez. */
+const BOTH = new Set([...["c52b", "c532", "c539", "c53a", "c53d", "c53f", "c541", "c543", "c545", "c547", "c548", "c54d"].map((p) => `046d:${p}`), "1b1c:1bdc", "1b1c:2b00"]);
+/** Sürücüsü olan ama marka listesinde adı geçmeyen kimliklerin türü. */
+const KIND = new Map([...KINDS.m.map((k) => [k, "m"] as const), ...KINDS.k.map((k) => [k, "k"] as const)]);
+/** Türü numarasından kesin bilinen cihaz. */
+export const typed = (d: { vendorId: number; productId: number }): boolean => { const k = `${hex(d.vendorId)}:${hex(d.productId)}`; return !BOTH.has(k) && (!!IDS[k] || KIND.has(k)); };
 const hex = (n: number) => n.toString(16).padStart(4, "0");
 
 /** Adını genel bildiren ama kimliği bilinen cihazlar (kaynak: Oztturk/WraithLinux). */
@@ -36,6 +45,7 @@ export function detectCategory(name: string, list: RawHid[], brandCategories: Ca
   if (/wraith/i.test(name) && /\bw ?1\b/i.test(name)) return "mouse";
   if (/^wraith (klavye|keyboard)/i.test(name) || /wraith/i.test(name) && /\bw ?(60|65|75|100)\b/i.test(name)) return "keyboard";
   if (list[0]?.vendorId === 0x093a) return "mouse"; // PixArt yalnızca mouse alıcısı ve sensörü üretir
+  if (listed === "m" && !/keyboard|klavye/i.test(name)) return "mouse"; if (listed === "k" && !/mouse/i.test(name)) return "keyboard";
   if (/keyboard|klavye|\b(6[0-9]|75|80|87) ?(he|rx)\b/i.test(name)) return "keyboard";
   if (/mouse|dragonfly|viper|superlight/i.test(name)) return "mouse";
   if (/headset|headphone|kulakl|dac\b|audio|microphone|earphone/i.test(name)) return "audio";
@@ -43,7 +53,6 @@ export function detectCategory(name: string, list: RawHid[], brandCategories: Ca
   const has = (page: number, usage?: number) => list.some((d) => d.usagePage === page && (usage === undefined || d.usage === usage));
   if (has(1, 5) || has(1, 4)) return "gamepad";
   if (has(0xff60, 0x61)) return "keyboard";
-  if (listed === "m") return "mouse"; if (listed === "k") return "keyboard";
   const first = [...list].filter((d) => d.usagePage === 1 && (d.usage === 2 || d.usage === 6)).sort((a, b) => (a.interface ?? 0) - (b.interface ?? 0))[0];
   if (first) return first.usage === 2 ? "mouse" : "keyboard";
   if (brandCategories?.length === 1) return brandCategories[0]!;
@@ -70,9 +79,13 @@ export function groupDevices(raw: RawHid[]): Peripheral[] {
     const brand = findBrand({ vendorId, name: known ?? headset ?? product, manufacturer }, listed?.[0]);
     const model = listed?.[2] && brand?.id === listed[0] && VAGUE.test(product) ? (brand.match.test(listed[2]) ? listed[2] : `${BRANDS.find((b) => b.id === listed[0])!.name.split(" / ")[0]} ${listed[2]}`) : undefined;
     const name = known ?? headset ?? model ?? (product || (brand ? tx("{0} cihazı", brand.name) : tx("Bilinmeyen cihaz {0}", `${hex(vendorId)}:${hex(productId)}`)));
+    const full = `${manufacturer} ${known ?? ""} ${product}`, both = BOTH.has(`${hex(vendorId)}:${hex(productId)}`), type = both ? "m" : listed?.[1] ?? KIND.get(`${hex(vendorId)}:${hex(productId)}`), has = (u: number) => list.some((d) => d.usagePage === 1 && d.usage === u);
+    const category = headset ? "audio" : detectCategory(full, list, brand?.categories, type);
+    // İki sırayı da dene: sonuç değişiyorsa tür kesin değildir.
+    const unsure = both || !headset && has(2) && has(6) && detectCategory(full, list.map((d) => (d.usagePage === 1 && (d.usage === 2 || d.usage === 6) ? { ...d, usage: 8 - d.usage } : d)), brand?.categories, type) !== category;
     return {
       id, vendorId, productId, manufacturer, name, serial: (list[0]!.serialNumber ?? "").trim(),
-      category: headset ? "audio" : detectCategory(`${manufacturer} ${known ?? ""} ${product}`, list, brand?.categories, listed?.[1]),
+      category, ...(unsure ? { unsure } : {}),
       transport: detectTransport(list.map((d) => d.path ?? ""), product), brandId: brand?.id ?? null,
       interfaces: list.map((d) => ({ usagePage: d.usagePage ?? 0, usage: d.usage ?? 0, interface: d.interface ?? -1 })),
     };

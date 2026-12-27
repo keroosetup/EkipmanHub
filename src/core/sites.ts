@@ -95,7 +95,13 @@ const TABLE: Row[] = [
   ...both("corsair", S("corsair", "Corsair Web Hub", "https://www.corsair.com/web-hub/index.html")),
 ];
 export const VIA_SITE = S("via", "VIA", "https://usevia.app/");
-export const SITES: readonly Site[] = [...new Map([...TABLE.map((t) => t[2]), VIA_SITE].map((s) => [s.key, s])).values()];
+/** Birçok markanın aynı anda kullandığı ortak üretici sayfaları; sürücüsü olmayan cihazda kullanıcı sırayla dener. */
+export const COMMON: Record<"mouse" | "keyboard", readonly Site[]> = {
+  keyboard: [S("ortak-gearhub", "GearHub", "https://gearhub.top/"), S("ortak-illumi", "iLLumiPC", "https://www.illumipc.com/"), S("ortak-driveall", "DriveAll", "https://prod.driveall.cn/")],
+  mouse: [S("ortak-gearhub", "GearHub", "https://gearhub.top/"), S("ortak-control", "Control HUB", "https://controlhub.top/AttackShark/"), { ...S("ortak-input", "InputDrv", "https://inputdrv.com/Furycube"), need: [1740, 900] }],
+};
+export const isCommon = (s: Site): boolean => s.key.startsWith("ortak-");
+export const SITES: readonly Site[] = [...new Map([...TABLE.map((t) => t[2]), VIA_SITE, ...COMMON.keyboard, ...COMMON.mouse].map((s) => [s.key, s])).values()];
 export const siteFor = (brandId: string | null, category: Category, model = ""): Site | null => TABLE.find((t) => t[0] === brandId && t[1] === category && (!t[3] || t[3].test(model)))?.[2] ?? null;
 export const sitesOf = (brandId: string): Site[] => [...new Map(TABLE.filter((t) => t[0] === brandId).map((t) => [t[2].key, t[2]])).values()];
 /** Sayfa kendi alan adının içinde gezebilir (örneğin legacy.w1.software), dışarı çıkamaz. */

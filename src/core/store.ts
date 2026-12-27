@@ -4,7 +4,8 @@ import { DEMO_KEYBOARD, DEMO_MOUSE } from "../adapters/demo";
 import { resolveDriver } from "../adapters/registry";
 import { remember, type KnownDevice } from "./known";
 import { siteFor, type Site } from "./sites";
-import { audioDevices, groupDevices, micDevices, sharedId } from "./enumeration";
+import type { BasicKey, BasicState } from "./basic";
+import { audioDevices, groupDevices, micDevices, sharedId, typed } from "./enumeration";
 import type { UpdateState } from "./release";
 import { ensureAudio, rest, startEngine } from "./engine";
 import { keyId } from "./keys";
@@ -16,7 +17,7 @@ import { KEYBOARD_SETTINGS, MOUSE_SETTINGS, same, type Setting } from "./setting
 import type { Category, KeyboardClient, KeyboardState, KeySetting, Macro, MouseClient, MouseState, Peripheral, RawHid, RapidTrigger } from "./types";
 
 declare global {
-  interface Window { uph?: { listHid(): Promise<{ devices: RawHid[]; error: string | null }>; onHidChanged(fn: (l: RawHid[]) => void): void; mic(name: string, change?: { volume?: number; muted?: boolean }): Promise<{ volume: number; muted: boolean } | null>; soundStart(headset: string): Promise<string | null>; soundStop(restore: boolean): Promise<void>; onSoundEnd(fn: () => void): void; watchFront(on: boolean): Promise<void>; onFront(fn: (app: string) => void): void; openApps(): Promise<{ app: string; title: string }[]>; battery(list: Battery[], low: Battery[]): void; gate(name: string | null): Promise<boolean>; cut(db: number): Promise<number | null>; login(on?: boolean): Promise<boolean>; saveFile(name: string, text: string): Promise<string | null>; openFile(): Promise<string | null>; products(): Promise<Product[]>; productImage(url: string, width: number): Promise<string | null>; updateInfo(): Promise<{ version: string; now: UpdateState; store: boolean }>; updateCheck(): Promise<UpdateState>; updateApply(): Promise<void>; onUpdate(fn: (s: UpdateState) => void): void; ready(): void; onProducts(fn: (l: Product[]) => void): void; cutLoad(): Promise<Record<string, string>>; cutSave(key: string, data?: string): Promise<void>; cutGet(key: string): Promise<string | null>; photoModel(): Promise<{ net: Uint8Array; wasm: Uint8Array }>; siteDownload(key: string): Promise<void>; siteOpen(key: string, d: { vendorId: number; productId: number }): Promise<boolean>; sitePlace(box: { x: number; y: number; width: number; height: number; shown: boolean }): void; siteReload(): void; language(l: string): void; reload(): void; siteClose(): void; onSite(fn: (s: { key: string; state: "loading" | "ready" | "error" | "no-device" }) => void): () => void } }
+  interface Window { uph?: { theme(t: string): void; basic(key?: BasicKey, value?: number): Promise<BasicState | null>; listHid(): Promise<{ devices: RawHid[]; error: string | null }>; onHidChanged(fn: (l: RawHid[]) => void): void; mic(name: string, change?: { volume?: number; muted?: boolean }): Promise<{ volume: number; muted: boolean } | null>; soundStart(headset: string): Promise<string | null>; soundStop(restore: boolean): Promise<void>; onSoundEnd(fn: () => void): void; watchFront(on: boolean): Promise<void>; onFront(fn: (app: string) => void): void; openApps(): Promise<{ app: string; title: string }[]>; battery(list: Battery[], low: Battery[]): void; gate(name: string | null): Promise<boolean>; cut(db: number): Promise<number | null>; login(on?: boolean): Promise<boolean>; saveFile(name: string, text: string): Promise<string | null>; openFile(): Promise<string | null>; products(): Promise<Product[]>; productImage(url: string, width: number): Promise<string | null>; updateInfo(): Promise<{ version: string; now: UpdateState; store: boolean }>; updateCheck(): Promise<UpdateState>; updateApply(): Promise<void>; onUpdate(fn: (s: UpdateState) => void): void; ready(): void; onProducts(fn: (l: Product[]) => void): void; cutLoad(): Promise<Record<string, string>>; cutSave(key: string, data?: string): Promise<void>; cutGet(key: string): Promise<string | null>; photoModel(): Promise<{ net: Uint8Array; wasm: Uint8Array }>; siteDownload(key: string): Promise<void>; siteOpen(key: string, d: { vendorId: number; productId: number }): Promise<boolean>; sitePlace(box: { x: number; y: number; width: number; height: number; shown: boolean }): void; siteReload(): void; language(l: string): void; reload(): void; siteClose(): void; onSite(fn: (s: { key: string; state: "loading" | "ready" | "error" | "no-device" }) => void): () => void } }
 }
 
 export type Outcome = { state: "busy" } | { state: "verified" } | { state: "mismatch"; got: string } | { state: "error"; message: string };
@@ -37,7 +38,7 @@ const load = <T,>(key: string, fallback: T): T => { try { return JSON.parse(loca
 const save = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* depolama yok */ } };
 
 interface State {
-  raw: RawHid[]; audio: Peripheral[]; showDemo: boolean; custom: CustomDevice[]; scanError: string | null; scanned: boolean;
+  raw: RawHid[]; audio: Peripheral[]; showDemo: boolean; custom: CustomDevice[]; /** Kullanıcının "bu aslında mouse" düzeltmesi. */ kinds: Record<string, "mouse" | "keyboard">; scanError: string | null; scanned: boolean;
   products: Product[]; picks: Record<string, Product>; colors: Record<string, string>; hidden: string[]; showUnknown: boolean;
   /** Bu bilgisayara bugüne kadar takılan klavye, mouse ve kulaklıklar. */
   known: readonly KnownDevice[];
@@ -49,7 +50,7 @@ interface State {
   view: View; sessions: Record<string, LiveSession>; profiles: Profile[]; macros: Macro[]; notice: { text: string; tone: "ok" | "bad" } | null;
 }
 export const useHub = create<State>(() => ({
-  raw: [], audio: [], showDemo: load("uph.demo", true), custom: load("uph.custom", []), scanError: null, scanned: false,
+  raw: [], audio: [], showDemo: load("uph.demo", true), custom: load("uph.custom", []), kinds: load("uph.kinds", {}), scanError: null, scanned: false,
   products: [], picks: load("uph.picks", {}), colors: load("uph.colors", {}), hidden: load("uph.hidden", []), showUnknown: load("uph.unknown", false),
   known: load("uph.known", []), site: null, menuOpen: false, version: "", fromStore: false, update: { state: "idle" },
   batteryAlert: load("uph.pil", true), tabs: [], photos: load("uph.photos", {}),
@@ -57,7 +58,7 @@ export const useHub = create<State>(() => ({
 }));
 const { setState: set, getState: get } = useHub;
 
-export function allDevices(s: Pick<State, "raw" | "audio" | "showDemo" | "custom"> & Partial<Pick<State, "sessions">>): Peripheral[] {
+export function allDevices(s: Pick<State, "raw" | "audio" | "showDemo" | "custom"> & Partial<Pick<State, "sessions" | "kinds">>): Peripheral[] {
   const hid = groupDevices(s.raw);
   // Aynı USB ses aygıtı hem HID hem ses listesinde olabilir; tek kayıt göster.
   for (const a of s.audio) {
@@ -65,12 +66,17 @@ export function allDevices(s: Pick<State, "raw" | "audio" | "showDemo" | "custom
     if (twin && a.category === "mic") hid.splice(hid.indexOf(twin), 1);
     if (twin && a.category !== "mic") Object.assign(twin, { category: "audio", audioMatch: a.audioMatch }); else hid.push(a);
   }
+  const pointing = (k: string) => k === "mouse" || k === "keyboard";
+  // Hem klavye hem mouse arayüzü olan tanınmayan cihaz: mouse zaten belliyse bu klavyedir, klavye belliyse mouse.
+  const sure = (d: Peripheral) => pointing(d.category) && !d.unsure;
+  for (const d of hid) if (d.unsure) { const m = hid.some((x) => sure(x) && x.category === "mouse"), k = hid.some((x) => sure(x) && x.category === "keyboard"); if (m !== k) d.category = m ? "keyboard" : "mouse"; }
   for (const d of hid) {
     const c = s.custom.find((x) => x.vendorId === d.vendorId && x.productId === d.productId);
     // Mouse alıcıları klavye arayüzü de bildirir; bağlanan sürücü türü kesin bilir.
-    const x = s.sessions?.[d.id], pointing = (k: string) => k === "mouse" || k === "keyboard";
-    if (x?.client && pointing(x.kind) && pointing(d.category)) d.category = x.kind as "mouse" | "keyboard";
+    const x = s.sessions?.[d.id], fixed = s.kinds?.[`${d.vendorId}:${d.productId}`];
+    if (x?.client && pointing(x.kind) && pointing(d.category) && !typed(d)) d.category = x.kind as "mouse" | "keyboard";
     if (c) Object.assign(d, { name: c.name, brandId: c.brandId, category: c.category });
+    if (fixed && pointing(d.category)) d.category = fixed;
   }
   return s.showDemo ? [...hid, DEMO_MOUSE, DEMO_KEYBOARD] : hid;
 }
@@ -150,8 +156,14 @@ export async function connect(id: string, again = false) {
     for (let i = 0; !session && i < 3 && !device.demo && (device.category === "mouse" || device.category === "keyboard") && typeof navigator !== "undefined" && navigator.hid; i++) { await new Promise((r) => setTimeout(r, 700)); session = await resolveDriver(known); }
     if (!session) return patch(id, { loading: false });
     if (get().site === id) return patch(id, { loading: false });
-    await session.client.open?.();
-    const status = await session.client.readStatus();
+    let status: Awaited<ReturnType<typeof session.client.readStatus>>;
+    try { await session.client.open?.(); status = await session.client.readStatus(); } catch (e) {
+      // Ortak alıcıda tür yanlış tahmin edilmiş olabilir: kullanıcı seçmediyse öteki türün sürücüsü de denenir.
+      if (!device.unsure || get().kinds[`${device.vendorId}:${device.productId}`]) throw e;
+      await session.client.close().catch(() => undefined);
+      const other = await resolveDriver({ ...known, category: device.category === "mouse" ? "keyboard" : "mouse" }); if (!other || other.kind === session.kind) throw e;
+      session = other; await session.client.open?.(); status = await session.client.readStatus();
+    }
     patch(id, { kind: session.kind, client: session.client, status });
     if (session.kind === "keyboard") await loadKeys(id).catch((e) => outcome(id, "keys", { state: "error", message: tx("Tuş ayarları okunamadı: {0}", text(e)) }));
     patch(id, { loading: false, original: snapshot(id, tx("İlk hali")) });
@@ -282,6 +294,7 @@ export async function applyProfile(id: string, profile: Profile): Promise<{ done
 export const saveProfiles = (profiles: Profile[]) => { save("uph.profiles", profiles); set({ profiles }); };
 export const saveMacros = (macros: Macro[]) => { save("uph.macros", macros); set({ macros }); };
 export const setDemo = (showDemo: boolean) => { save("uph.demo", showDemo); set((s) => ({ showDemo, view: !showDemo && s.view.page === "device" && s.view.id.startsWith("demo:") ? { page: "home" } : s.view })); };
+export function setKind(d: Peripheral, kind: "mouse" | "keyboard") { const kinds = { ...get().kinds, [`${d.vendorId}:${d.productId}`]: kind }; save("uph.kinds", kinds); set({ kinds }); void connect(d.id, true); }
 export function saveCustom(c: CustomDevice) {
   const custom = [...get().custom.filter((x) => x.vendorId !== c.vendorId || x.productId !== c.productId), c];
   save("uph.custom", custom); set({ custom });

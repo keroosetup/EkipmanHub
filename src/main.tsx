@@ -3,6 +3,8 @@ import { start } from "./core/store";
 import { App } from "./ui/App";
 import { warmImages } from "./ui/ShopImage";
 import "./styles.css";
+import { startTheme } from "./core/theme";
+startTheme();
 // Görseller, ürün listesi ve takılı cihazlar diskten okunur, sonra ilk kare çizilir: kartlar boş görünüp sonradan dolmaz.
 await Promise.race([Promise.all([warmImages(), start()]), new Promise((done) => setTimeout(done, 1500))]);
 createRoot(document.getElementById("root")!).render(<App />);

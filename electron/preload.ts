@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld("uph", {
   updateApply: () => ipcRenderer.invoke("update:apply"),
   onUpdate: (fn: (s: unknown) => void) => { ipcRenderer.on("update:state", (_e, s) => fn(s)); },
   ready: () => ipcRenderer.send("ui:ready"),
+  theme: (t: string) => ipcRenderer.send("theme", t),
+  basic: (key?: string, value?: number) => ipcRenderer.invoke("basic", key, value),
   mic: (name: string, change?: unknown) => ipcRenderer.invoke("mic", name, change),
   soundStart: (headset: string) => ipcRenderer.invoke("sound:start", headset),
   soundStop: (restore: boolean) => ipcRenderer.invoke("sound:stop", restore),

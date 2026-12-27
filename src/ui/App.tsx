@@ -1,17 +1,19 @@
 import { lang, tx } from "../core/dil";
-import { AudioLines, Gamepad2, Home as HomeIcon, Keyboard, LayoutGrid, EyeOff, ListVideo, Search, Mic, Monitor, Mouse, Plug, RefreshCw, RotateCcw, Settings, Stethoscope, X, type LucideIcon } from "lucide-react";
+import { AudioLines, Gamepad2, Home as HomeIcon, Keyboard, LayoutGrid, EyeOff, ListVideo, Search, Mic, Monitor, Mouse, Plug, RefreshCw, RotateCcw, Settings, Stethoscope, X, type LucideIcon, Contrast, Moon, Sun } from "lucide-react";
+import { readTheme, setTheme, type Theme } from "../core/theme";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BRANDS } from "../core/catalog";
 import { JACK_ID, sharedId } from "../core/enumeration";
 import { linkState, LINK_TEXT } from "../core/link-state";
 import { notPlugged } from "../core/known";
-import { VIA_SITE } from "../core/sites";
-import { allDevices, closeTab, deviceSite, connect, openDevice, setDemo, setPick, mainDevices, setColor, setHidden, setShowUnknown, setBatteryAlert, setLang, useHub } from "../core/store";
+import { VIA_SITE, type Site } from "../core/sites";
+import { allDevices, closeTab, deviceSite, connect, openDevice, setDemo, setPick, mainDevices, setColor, setHidden, setShowUnknown, setBatteryAlert, setLang, useHub, setKind } from "../core/store";
 import type { Category, KeyboardState, MouseState, Peripheral, TransportKind } from "../core/types";
 import { CatalogPage } from "./CatalogPage";
 import { DeviceArt } from "./DeviceArt";
 import { inColor, matchProduct, shortTitle, swatch } from "../core/products";
 import { ShopImage } from "./ShopImage";
+import { BasicPanel } from "./BasicPanel";
 import { GenericPage } from "./GenericPage";
 import { KeyboardPage } from "./KeyboardPage";
 import { MacroPage } from "./MacroPage";
@@ -27,7 +29,7 @@ const ICON: Record<Category, LucideIcon> = { mouse: Mouse, keyboard: Keyboard, a
 const OPEN: Partial<Record<Category, string>> = { mouse: tx("Mouse ayarları"), keyboard: tx("Klavye ayarları"), audio: tx("Kulaklık ayarları"), mic: tx("Mikrofon ayarları") };
 const LINK: Record<TransportKind, string> = { "usb-wired": tx("Kabloyla takılı"), usb: tx("USB ile takılı"), "dongle-24ghz": tx("2.4 GHz alıcı takılı"), bluetooth: tx("Bluetooth ile bağlı"), "virtual-mock": tx("Sanal cihaz") };
 const PAGES = [["tests", tx("Testler"), Stethoscope], ["macros", tx("Makrolar"), ListVideo], ["catalog", tx("Markalar"), LayoutGrid]] as const;
-function useDevices() { const raw = useHub((s) => s.raw), audio = useHub((s) => s.audio), showDemo = useHub((s) => s.showDemo), custom = useHub((s) => s.custom), sessions = useHub((s) => s.sessions); return allDevices({ raw, audio, showDemo, custom, sessions }); }
+function useDevices() { const raw = useHub((s) => s.raw), audio = useHub((s) => s.audio), showDemo = useHub((s) => s.showDemo), custom = useHub((s) => s.custom), sessions = useHub((s) => s.sessions), kinds = useHub((s) => s.kinds); return allDevices({ raw, audio, showDemo, custom, sessions, kinds }); }
 const Demo = () => <span className="rounded bg-amber px-1.5 text-[12px] font-semibold text-capedge">{tx("Demo")}</span>;
 
 export function App() {
@@ -61,10 +63,18 @@ function TopBar({ devices }: { devices: Peripheral[] }) {
       <UpdateButton />
       <div className="flex shrink-0 gap-1">{PAGES.map(([page, text, I]) => <button key={page} type="button" title={text} aria-label={text} className={icon(view.page === page)} onClick={() => useHub.setState({ view: { page } })}><I size={19} /></button>)}
         <div ref={box} className="relative"><button type="button" title={tx("Program ayarları")} aria-label={tx("Program ayarları")} aria-expanded={menu} className={icon(menu)} onClick={() => setMenu(!menu)}><Settings size={19} /></button>
-          {menu && <div className="absolute right-0 top-11 z-20 w-72 rounded-md border border-line bg-tray p-4 shadow-xl"><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 accent-teal" checked={demo} onChange={(e) => setDemo(e.target.checked)} /><span>{tx("Demo cihazları göster")}<span className="block text-[13px] text-dim">{tx("Yalnızca takılı mouse veya klavye yokken görünürler.")}</span></span></label><label className="mt-3 flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 accent-teal" checked={unknown} onChange={(e) => setShowUnknown(e.target.checked)} /><span>{tx("Tanınmayan klavye ve mouse'u göster")}<span className="block text-[13px] text-dim">{tx("Taktığın cihaz ana sayfada çıkmıyorsa aç.")}</span></span></label><BatteryAlert />{hidden.length > 0 && <button type="button" className="cap mt-3" onClick={() => setHidden([])}>{tx("Gizlenenleri geri getir")}</button>}<div className="mt-4 border-t border-line pt-3"><Caps label={tx("Dil")} options={[{ value: "tr" as const, label: "Türkçe" }, { value: "en" as const, label: "English" }]} value={lang} onPick={(l) => void setLang(l)} /></div><UpdateInfo /></div>}
+          {menu && <div className="absolute right-0 top-11 z-20 w-80 rounded-md border border-line bg-tray p-4 shadow-xl"><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 accent-teal" checked={demo} onChange={(e) => setDemo(e.target.checked)} /><span>{tx("Demo cihazları göster")}<span className="block text-[13px] text-dim">{tx("Yalnızca takılı mouse veya klavye yokken görünürler.")}</span></span></label><label className="mt-3 flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 accent-teal" checked={unknown} onChange={(e) => setShowUnknown(e.target.checked)} /><span>{tx("Tanınmayan klavye ve mouse'u göster")}<span className="block text-[13px] text-dim">{tx("Taktığın cihaz ana sayfada çıkmıyorsa aç.")}</span></span></label><BatteryAlert />{hidden.length > 0 && <button type="button" className="cap mt-3" onClick={() => setHidden([])}>{tx("Gizlenenleri geri getir")}</button>}<Interface /><UpdateInfo /></div>}
         </div></div>
     </header>
   );
+}
+const THEMES: [Theme, string, typeof Sun][] = [["light", tx("Aydınlık"), Sun], ["dark", tx("Karanlık"), Moon], ["system", tx("Sistem"), Contrast]];
+function Interface() {
+  const [theme, pick] = useState(readTheme);
+  return <section className="mt-4 border-t border-line pt-3"><h2 className="font-semibold">{tx("Arayüz ayarları")}</h2>
+    <label className="mt-2 block"><span className="mb-1 block text-dim">{tx("Dil")}</span><select className="field w-full" value={lang} onChange={(e) => void setLang(e.target.value === "en" ? "en" : "tr")}><option value="tr">Türkçe</option><option value="en">English</option></select></label>
+    <span className="mb-1 mt-3 block text-dim">{tx("Tema")}</span>
+    <div role="group" aria-label={tx("Tema")} className="segment">{THEMES.map(([id, text, I]) => <button key={id} type="button" aria-pressed={theme === id} onClick={() => { pick(id); setTheme(id); }}><I size={16} />{text}</button>)}</div></section>;
 }
 function BatteryAlert() {
   const on = useHub((s) => s.batteryAlert);
@@ -129,7 +139,11 @@ function DevicePage({ device }: { device: Peripheral }) {
   // Uygulamanın kendi sürücüsü bu modele bağlanamazsa üreticinin sayfası kendiliğinden açılır.
   const asked = useRef(false), stuck = !!site && !site.download && !!x && !x.loading && !x.client;
   useEffect(() => { if (stuck && !asked.current) { asked.current = true; setWeb(true); } }, [stuck]);
+  const [common, setCommon] = useState<Site | null>(null);
   const locked = sharedId(device) && x?.kind === "mouse" && !(st as MouseState | null)?.dpiLimits;
+  if (common) return <>
+    <header className="mb-3 flex items-center gap-3"><h1 className="flex-1 truncate text-xl font-semibold">{name}</h1><button type="button" className="cap" onClick={() => setCommon(null)}>{tx("Geri dön")}</button><SiteReload /></header>
+    <SitePage site={common} device={device} /></>;
   if (site && web) return <>
     <header className="mb-3 flex items-center gap-3"><h1 className="flex-1 truncate text-xl font-semibold">{name}</h1>{!site.first && <button type="button" className="cap" onClick={() => { asked.current = true; setWeb(false); }}>{tx("Uygulamanın kendi sayfası")}</button>}<SiteReload /></header>
     <SitePage site={site} device={device} /></>;
@@ -139,11 +153,13 @@ function DevicePage({ device }: { device: Peripheral }) {
     <>
       <header className="mb-6 flex items-start gap-4"><div className="flex-1"><h1 className="flex items-center gap-3 text-2xl font-semibold">{name}{device.demo && <Demo />}</h1><p className="mt-1 text-dim">{LINK_TEXT[link]}{st?.batteryPercent != null && tx(", pil %{0}", st.batteryPercent)}</p></div>
         {site && <button type="button" className="cap" onClick={() => (site.download ? void window.uph?.siteDownload(site.key) : setWeb(true))}>{site.download ? tx("{0} indirme sayfası", site.name) : tx("{0} sayfasını aç", site.name)}</button>}
+        {device.unsure && !!x?.client && <button type="button" className="cap" onClick={() => setKind(device, device.category === "mouse" ? "keyboard" : "mouse")}>{device.category === "mouse" ? tx("Bu mouse değil, klavye") : tx("Bu klavye değil, mouse")}</button>}
         {!device.demo && <button type="button" className="cap flex items-center gap-2" onClick={() => void connect(device.id, true)}><RefreshCw size={15} />{tx("Yeniden oku")}</button>}</header>
       {device.demo && <p className="mb-5 text-amber">{tx("Bu sanal bir cihaz. Buradaki değişiklikler gerçek donanımına yazılmaz.")}</p>}
       {locked && <p className="mb-5 max-w-[70ch] text-amber">{tx("Bu mouse'un DPI ve tuş ayarlarını Windows yalnızca üreticinin kendi programına açıyor. Buradan modeli ve pili görürsün.")}</p>}
-      {!x || x.loading ? <p className="text-dim">{tx("Cihaz okunuyor…")}</p> : x.error ? <div><p className="text-red">{tx(x.error)}</p><p className="mt-1 mb-5 text-dim">{tx("Mouse kablosuzsa hareket ettirip uyandır. Üreticinin programı veya web sayfası açıksa kapat, sonra \"Yeniden oku\"ya bas.")}</p><GenericPage device={device} reason={x.error} /></div>
-        : x.kind === "mouse" ? <MousePage device={device} session={x} /> : x.kind === "keyboard" ? <KeyboardPage device={device} session={x} /> : <GenericPage device={device} />}
+      {!x || x.loading ? <p className="text-dim">{tx("Cihaz okunuyor…")}</p> : x.error ? <div><p className="text-red">{tx(x.error)}</p><p className="mt-1 mb-5 text-dim">{tx("Mouse kablosuzsa hareket ettirip uyandır. Üreticinin programı veya web sayfası açıksa kapat, sonra \"Yeniden oku\"ya bas.")}</p><GenericPage device={device} reason={x.error} onCommon={setCommon} /></div>
+        : x.kind === "mouse" ? <MousePage device={device} session={x} /> : x.kind === "keyboard" ? <KeyboardPage device={device} session={x} /> : <GenericPage device={device} onCommon={setCommon} />}
+      {locked && <div className="mt-8"><BasicPanel kind="mouse" /></div>}
     </>
   );
 }

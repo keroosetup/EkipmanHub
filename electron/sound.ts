@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { basicLine, parseBasic } from "../src/core/basic";
 
 /* Windows ses ayarları için küçük yardımcı (Core Audio). Komut metni sabittir; adlar borudan base64 olarak gider.
    Uygulama kapanır veya çökerse boru kopar ve yardımcı, değiştirdiği her şeyi (varsayılan çıkış, mikrofon düzeyi) eski haline alır. */
@@ -24,6 +25,22 @@ public static class EkipmanHub {
   static string back = null, carId = null; static IVol car = null, head = null; static float carVol = 0, last = 0; static bool carMute = false; static string gateName = null; static IVol gate = null; static float gateDb = 0, gateLo = -96; static CultureInfo I = CultureInfo.InvariantCulture;
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)] static extern bool SpiGet(uint a, uint u, ref int v, uint f);
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)] static extern bool SpiArr(uint a, uint u, int[] v, uint f);
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)] static extern bool SpiSet(uint a, uint u, IntPtr v, uint f);
+  [DllImport("user32.dll")] static extern uint GetDoubleClickTime();
+  static string Input(string[] a) {
+    if (a.Length == 3) { int n = int.Parse(a[2]); bool ok = false; IntPtr z = IntPtr.Zero;
+      if (a[1] == "speed" && n >= 1 && n <= 20) ok = SpiSet(0x71, 0, new IntPtr(n), 3);
+      if (a[1] == "accel") ok = SpiArr(4, 0, n == 1 ? new int[] { 6, 10, 1 } : new int[] { 0, 0, 0 }, 3);
+      if (a[1] == "lines" && n >= 1 && n <= 20) ok = SpiSet(0x69, (uint)n, z, 3);
+      if (a[1] == "double" && n >= 200 && n <= 900) ok = SpiSet(0x20, (uint)n, z, 3);
+      if (a[1] == "delay" && n >= 0 && n <= 3) ok = SpiSet(0x17, (uint)n, z, 3);
+      if (a[1] == "rate" && n >= 0 && n <= 31) ok = SpiSet(0x0B, (uint)n, z, 3);
+      if (!ok) return "err"; }
+    int speed = 0, lines = 0, delay = 0, rate = 0; int[] m = new int[3];
+    if (!SpiGet(0x70, 0, ref speed, 0) || !SpiArr(3, 0, m, 0) || !SpiGet(0x68, 0, ref lines, 0) || !SpiGet(0x16, 0, ref delay, 0) || !SpiGet(0x0A, 0, ref rate, 0)) return "err";
+    return "ok;" + speed + ";" + (m[2] != 0 ? "1" : "0") + ";" + lines + ";" + GetDoubleClickTime() + ";" + delay + ";" + rate; }
   static string Front() { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); if (pid == 0) return "none"; using (Process p = Process.GetProcessById((int)pid)) return "ok;" + B(p.ProcessName); }
   static string Apps() { StringBuilder b = new StringBuilder("ok"); foreach (Process p in Process.GetProcesses()) { try { if (p.MainWindowHandle != IntPtr.Zero && p.MainWindowTitle != "") b.Append("|" + B(p.ProcessName) + ";" + B(p.MainWindowTitle)); } catch (Exception) { } p.Dispose(); } return b.ToString(); }
   static IEnumr En() { return (IEnumr)(object)new Enumr(); }
@@ -38,7 +55,7 @@ public static class EkipmanHub {
   static IVol Vol(string name) { IColl c; En().EnumAudioEndpoints(1, 1, out c); int n; c.GetCount(out n); for (int i = 0; i < n; i++) { IDev d; c.Item(i, out d); if (Name(d) == name) return Open(d); } return null; }
   static bool SetDef(string id) { IPolicy p = (IPolicy)(object)new Policy(); bool ok = true; for (int r = 0; r < 2; r++) if (p.SetDefaultEndpoint(id, r) != 0) ok = false; return ok; }
   static string Do(string[] a) {
-    if (a[0] == "front") return Front(); if (a[0] == "apps") return Apps();
+    if (a[0] == "front") return Front(); if (a[0] == "apps") return Apps(); if (a[0] == "input") return Input(a);
     if (a[0] == "list") return List(int.Parse(a[1]));
     if (a[0] == "mic") { IVol v = Vol(U(a[1])); bool gated = gate != null && gateName == U(a[1]); if (gated) gate.SetDb(gateDb, IntPtr.Zero); if (v == null) return "missing"; if (a[2] != "") v.SetScalar(int.Parse(a[2]) / 100f, IntPtr.Zero); if (a[3] != "") v.SetMute(a[3] == "1", IntPtr.Zero); float x; bool m; v.GetScalar(out x); v.GetMute(out m); if (gated) gate.GetDb(out gateDb); return ((int)Math.Round(x * 100)).ToString() + ";" + (m ? "1" : "0"); }
     if (a[0] == "route") { Unroute(true); IVol c = ById(U(a[1])), h = ById(U(a[2])); if (c == null || h == null) return "missing"; c.GetScalar(out carVol); c.GetMute(out carMute); float hv; h.GetScalar(out hv);
@@ -104,6 +121,8 @@ export function createSound(dir: string, launch: Launch = powershell(dir)) {
     /** Öndeki pencerenin program adı. Programın kendisine dokunulmaz. */
     front: async () => parseFront(await ask("front")),
     apps: async () => parseApps(await ask("apps")),
+    /** Windows'un klavye ve mouse ayarları; ad verilirse önce yazar, sonra hepsini geri okur. */
+    basic: async (key?: unknown, value?: unknown) => { const line = basicLine(key, value); return line ? parseBasic(await ask(line)) : null; },
     outputs: async () => parseList(await ask("list|0")),
     async mic(name: unknown, change?: { volume?: unknown; muted?: unknown }): Promise<MicState | null> {
       if (typeof name !== "string" || !name) return null;

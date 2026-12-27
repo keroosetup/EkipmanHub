@@ -13,11 +13,11 @@ const WHAT: Partial<Record<Category, string>> = { keyboard: tx("klavyeler"), mou
 /** Kayıtlı cihaza tıklayınca yalnızca o an takılıysa sayfası açılır. Önce yalnızca bu bilgisayara takılmış cihazlar görünür; bütün modeller ancak ad yazılınca aranır. */
 export function ProductPicker({ device, pick, close }: { device: Peripheral; pick(p: Product): void; close(): void }) {
   const category = device.category, picks = useHub((s) => s.picks), [away, setAway] = useState<string | null>(null), [brand, setBrand] = useState(""), [model, setModel] = useState("");
-  const box = useRef<HTMLDialogElement>(null), [q, setQ] = useState(""), products = useHub((s) => s.products), all = useHub((s) => s.known), raw = useHub((s) => s.raw), audio = useHub((s) => s.audio);
+  const box = useRef<HTMLDialogElement>(null), [q, setQ] = useState(""), products = useHub((s) => s.products), all = useHub((s) => s.known), raw = useHub((s) => s.raw), audio = useHub((s) => s.audio), kinds = useHub((s) => s.kinds);
   useEffect(() => { box.current?.showModal(); }, []);
   const words = q.toLocaleLowerCase("tr").split(/\s+/).filter(Boolean), typed = q.trim().length > 1;
   const list = typed ? products.filter((p) => TYPE[category]?.test(p.type) && words.every((w) => p.title.toLocaleLowerCase("tr").includes(w))).slice(0, 24) : [];
-  const plugged = new Map(allDevices({ raw, audio, showDemo: false, custom: [] }).map((d) => { const k = `${d.vendorId}:${d.productId}`; return [d.id === JACK_ID ? `jack:${picks[k]?.handle}` : k, d] as const; })), jack = [...plugged.values()].some((d) => d.id === JACK_ID);
+  const plugged = new Map(allDevices({ raw, audio, showDemo: false, custom: [], kinds }).map((d) => { const k = `${d.vendorId}:${d.productId}`; return [d.id === JACK_ID ? `jack:${picks[k]?.handle}` : k, d] as const; })), jack = [...plugged.values()].some((d) => d.id === JACK_ID);
   const now = { has: (k: string) => plugged.has(k) };
   const choose = (k: KnownDevice) => { const d = plugged.get(k.key); if (d) { close(); openDevice(d.id); } else if (k.key.startsWith("jack:") && jack && k.pick && device.id === JACK_ID) pick(k.pick); else setAway(`${k.name}: ${notPlugged(k.category)}`); };
   // Kimliği belli olan cihaza başka model verilemez; yalnızca modelini bildirmeyen cihazda listeden seçim yapılır.

@@ -15,6 +15,8 @@ export interface Peripheral {
   category: Category;
   transport: TransportKind;
   brandId: string | null;
+  /** Türü yalnızca arayüz sırasından tahmin edildi. */
+  unsure?: boolean;
   interfaces: { usagePage: number; usage: number; interface: number }[];
   demo?: boolean;
   /** Windows\'taki ses aygıtı adı (EQ için). */

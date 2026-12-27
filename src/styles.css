@@ -2,8 +2,14 @@
 @import "@fontsource-variable/archivo/wdth.css";
 @theme {
   --font-sans: "Archivo Variable", "Segoe UI", sans-serif;
-  --color-desk: #262b34; --color-tray: #2f3540; --color-cap: #3d4552; --color-capedge: #1b1f26; --color-line: #434b58;
-  --color-legend: #ebe7dc; --color-dim: #aab1bd; --color-teal: #6cc3b7; --color-tealdeep: #235e57; --color-amber: #eab35c; --color-red: #ee8379;
+  --color-desk: #000000; --color-tray: #141414; --color-cap: #292929; --color-capedge: #0a0a0a; --color-line: #363636;
+  --color-legend: #f2f2f2; --color-dim: #a8a8a8; --color-teal: #6cc3b7; --color-tealdeep: #1f5f57; --color-amber: #eab35c; --color-red: #ee8379;
+}
+:root { color-scheme: dark; --cap-hover: #383838; --main-text: #0c1a17; --main-edge: #2c6d65; --main-hover: #83d2c7; --field: #0a0a0a; --pick: #f2f2f2; --pick-text: #0a0a0a; }
+:root[data-theme="light"] { color-scheme: light;
+  --color-desk: #f2f3f5; --color-tray: #ffffff; --color-cap: #e4e7eb; --color-capedge: #c5cad2; --color-line: #d3d7de;
+  --color-legend: #16191d; --color-dim: #565e69; --color-teal: #0f766e; --color-tealdeep: #0f766e; --color-amber: #8a5600; --color-red: #b3261e;
+  --cap-hover: #d8dce2; --main-text: #ffffff; --main-edge: #0a4f4a; --main-hover: #115e57; --field: #ffffff; --pick: #16191d; --pick-text: #ffffff;
 }
 html, body, #root { height: 100%; }
 body { background: var(--color-desk); color: var(--color-legend); font: 14px/1.5 var(--font-sans); font-variant-numeric: tabular-nums; user-select: none; }
@@ -11,13 +17,13 @@ h1, h2 { font-stretch: 112%; }
 :focus-visible { outline: 2px solid var(--color-teal); outline-offset: 2px; }
 /* Tuş kapağı: programdaki her seçim aynı fiziksel dili kullanır */
 .cap { background: var(--color-cap); border-radius: 5px; box-shadow: 0 3px 0 var(--color-capedge); padding: 5px 12px; cursor: pointer; white-space: nowrap; }
-.cap:hover:not(:disabled, [aria-pressed="true"], [aria-checked="true"]) { background: #485161; }
+.cap:hover:not(:disabled, [aria-pressed="true"], [aria-checked="true"]) { background: var(--cap-hover); }
 .cap:active:not(:disabled), .cap[aria-pressed="true"], .cap[aria-checked="true"] { transform: translateY(2px); box-shadow: 0 1px 0 var(--color-capedge); }
 .cap[aria-pressed="true"], .cap[aria-checked="true"] { background: var(--color-tealdeep); color: #fff; }
 .cap:disabled { opacity: .45; cursor: not-allowed; }
-.cap-main { background: var(--color-teal); color: #14231f; font-weight: 600; box-shadow: 0 3px 0 #2c6d65; }
-.cap-main:hover:not(:disabled) { background: #83d2c7; }
-.field { background: var(--color-capedge); border: 1px solid var(--color-line); border-radius: 4px; padding: 5px 9px; color: inherit; user-select: text; }
+.cap-main { background: var(--color-teal); color: var(--main-text); font-weight: 600; box-shadow: 0 3px 0 var(--main-edge); }
+.cap-main:hover:not(:disabled) { background: var(--main-hover); }
+.field { background: var(--field); border: 1px solid var(--color-line); border-radius: 4px; padding: 5px 9px; color: inherit; user-select: text; }
 select.field { appearance: auto; }
 input[type="range"] { accent-color: var(--color-teal); cursor: pointer; }
 input[type="color"] { width: 34px; height: 28px; padding: 2px; border: 1px solid var(--color-line); border-radius: 4px; background: var(--color-capedge); cursor: pointer; }
@@ -27,3 +33,8 @@ input[type="color"] { width: 34px; height: 28px; padding: 2px; border: 1px solid
 .key[aria-pressed="true"] small { color: #d5ece8; }
 ::-webkit-scrollbar { width: 11px; height: 11px; } ::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 6px; border: 3px solid var(--color-desk); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* Yan yana seçim: seçili olan ters renkte */
+.segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 6px; background: var(--color-cap); }
+.segment button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 6px; border-radius: 4px; color: var(--color-dim); cursor: pointer; }
+.segment button:hover { color: var(--color-legend); }
+.segment button[aria-pressed="true"] { background: var(--pick); color: var(--pick-text); }
