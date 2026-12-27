@@ -10,7 +10,7 @@ export function coreTokens(name: string, brand: string): string[] {
 }
 export const TYPE: Partial<Record<Category, RegExp>> = { mouse: /^(mouse|mice)$/i, keyboard: /^keyboard$/i, audio: /headphone|headset|earphone|earbud|in-ear|\biem\b|kulakl/i, gamepad: /controller|gamepad|kontrol/i };
 const flat = (s: string) => s.toLocaleLowerCase("en").replace(/[^\p{L}\p{N}]/gu, "");
-export const sameBrand = (p: Product, brand: string): boolean => { const b = flat(brand), v = flat(p.vendor); return v === b || v === `${b}esports` || flat(p.title).startsWith(b) || (b === "fggmadlions" && v === "fgg"); };
+export const sameBrand = (p: Product, brand: string): boolean => { const b = flat(brand), v = flat(p.vendor); if (b === "blue" && v === "blueforce") return false; return v === b || v === `${b}esports` || flat(p.title).startsWith(b) || (b === "fggmadlions" && v === "fgg"); };
 
 const SWATCH: [RegExp, string][] = [[/beyaz|white|kar\b|snow/i, "#f4f4f2"], [/siyah|black|stealth|shadow|obsidian/i, "#17181b"], [/gümüş|silver/i, "#b9bec6"], [/gri|gr[ae]y|titanyum|titanium|gunmetal/i, "#7d838c"], [/lacivert|navy/i, "#1f3564"], [/mavi|blue|cyan|aqua/i, "#3b82d9"], [/turkuaz|mint|teal/i, "#4cc4b0"], [/yeşil|green|lime/i, "#4c9f57"], [/pembe|pink|sakura/i, "#f09bbd"], [/mor\b|purple|violet|lila/i, "#8a5cc9"], [/kırmızı|\bred\b|crimson/i, "#cf3b3b"], [/turuncu|orange/i, "#e98a35"], [/sarı|yellow/i, "#ecc93c"], [/altın|gold/i, "#cfa84e"], [/kahve|brown/i, "#7a5236"], [/krem|bej|cream|beige/i, "#e8dcc2"]];
 /** Renk adından düğme rengi; bilinmeyen adda null döner ve küçük fotoğraf gösterilir. */

@@ -80,3 +80,9 @@ test("Wraith klavyeleri: aynı numarayı paylaşan W60 başka model sanılmaz", 
   const shop = ["W60", "W65", "W75"].map((m) => ({ title: `Wraith ${m} Klavye`, vendor: "Wraith Esports", type: "Keyboard", image: "x", handle: m })); const m = (n: string) => matchProduct(shop, { name: n, brand: "Wraith", category: "keyboard" })?.handle;
   expect([m("Wraith klavye"), m("Wraith W60")]).toEqual([undefined, "W60"]);
 });
+test("Blueforce: tanıma, model fotoğrafı ve Blue markasıyla karışmama", async () => {
+  const { groupDevices } = await import("../src/core/enumeration"), { matchProduct, sameBrand } = await import("../src/core/products"), { FIXED, isImage } = await import("../electron/products");
+  const id = (product: string) => groupDevices([{ vendorId: 0x9999, productId: 1, product, usagePage: 1, usage: 6, interface: 0 }])[0]!.brandId; expect([id("Blueforce Runner"), id("BLUE FORCE Gaming Keyboard"), id("ST-MK76C")]).toEqual(["blueforce", "blueforce", "blueforce"]);
+  const m = (name: string, category: "keyboard" | "mouse" = "keyboard") => matchProduct(FIXED, { name, brand: "Blueforce", category })?.title; expect([m("Blueforce Runner"), m("Blueforce Majesty 62"), m("Blueforce Luxor", "mouse"), m("Blueforce klavye")]).toEqual(["Blueforce Runner", "Blueforce Majesty 62", "Blueforce Luxor", undefined]);
+  expect(FIXED.every((p) => isImage(p.image) && sameBrand(p, "Blueforce") && !sameBrand(p, "Blue"))).toBe(true); expect(isImage("https://storage.googleapis.com/baska/x.jpg")).toBe(false); expect(new Set(FIXED.map((p) => p.handle)).size).toBe(6);
+});
