@@ -319,9 +319,10 @@ export function setHidden(hidden: string[]) { save("uph.hidden", hidden); set({ 
 export const setShowUnknown = (showUnknown: boolean) => { save("uph.unknown", showUnknown); set({ showUnknown }); };
 /** Hawk, Quantum gibi markaların bir kısmı USB'de yalnızca "Gaming Keyboard" der; onlar da görünsün ki markası yazılabilsin. */
 const looksGaming = (d: Peripheral) => (d.category === "keyboard" || d.category === "mouse") && /gaming|gamer|mechanical|mekanik|optical mouse/i.test(`${d.manufacturer} ${d.name}`);
-/** Ana sayfa: yalnızca klavye, mouse ve kulaklık; markası da sürücüsü de olmayanlar gizli. */
+/** Ana sayfa: klavye, mouse, kulaklık ve mikrofon. Tanınmayan klavye (mouse) yalnızca tanınan bir klavye (mouse) yokken görünür; markası oradan yazılır. */
 export function mainDevices(devices: Peripheral[], s: Pick<State, "sessions" | "showUnknown" | "picks" | "custom">): Peripheral[] {
-  return devices.filter((d) => ["keyboard", "mouse", "audio", "mic"].includes(d.category) && (d.demo || d.category === "audio" || d.category === "mic" || looksGaming(d) || s.showUnknown || !!d.brandId || !!s.sessions[d.id]?.client || !!s.picks[`${d.vendorId}:${d.productId}`] || s.custom.some((c) => c.vendorId === d.vendorId && c.productId === d.productId)));
+  const known = devices.filter((d) => ["keyboard", "mouse", "audio", "mic"].includes(d.category) && (d.demo || d.category === "audio" || d.category === "mic" || looksGaming(d) || s.showUnknown || !!d.brandId || !!s.sessions[d.id]?.client || !!s.picks[`${d.vendorId}:${d.productId}`] || s.custom.some((c) => c.vendorId === d.vendorId && c.productId === d.productId)));
+  return devices.filter((d) => known.includes(d) || ((d.category === "keyboard" || d.category === "mouse") && !known.some((k) => !k.demo && k.category === d.category)));
 }
 export async function loadProducts() { if (!window.uph) return; let first = () => {}; const soon = new Promise<void>((done) => { first = done; }); window.uph.onProducts((products) => { set({ products }); first(); }); void window.uph.products().then((products) => { if (products.length) set({ products }); first(); }).catch(() => first()); await soon; }
 

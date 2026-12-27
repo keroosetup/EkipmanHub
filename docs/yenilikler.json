@@ -1,4 +1,5 @@
 [
+ {"surum":"1.6.0","tarih":"2026-12-27","notlar":["Tanınmayan klavye ve mouse artık gizlenmiyor, ana ekranda görünüyor","Markasını ve modelini yazınca (örneğin Blueforce Runner) hep o adla tanınıyor"]},
  {"surum":"1.5.9","tarih":"2026-12-27","notlar":["Kablosuz mouse alıcısının klavye gibi görünmesi düzeltildi","Havit GK50 Pro gibi masa mikrofonları artık kulaklık değil mikrofon olarak görünüyor","Üstteki sekmelerde cihazın gerçek adı yazıyor"]},
  {"surum":"1.5.8","tarih":"2026-12-27","notlar":["Attack Shark R1, X3, X6 ve X11 gibi mouse'ların görünmemesi düzeltildi","R1 takılıyken modeli ve pili görünür, resmi indirme sayfası tek tıkla açılır","Attack Shark modelleri artık doğru ayar sayfasına gidiyor"]},
  {"surum":"1.5.7","tarih":"2026-12-27","notlar":["AULA ve Wooting ayar sayfalarının \"pencere çok küçük\" deyip açılmaması düzeltildi","Bütün ayar sayfaları pencere boyuna göre kendiliğinden küçülüyor"]},

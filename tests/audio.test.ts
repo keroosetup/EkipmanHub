@@ -58,5 +58,5 @@ test("yeni markalar tanınır, benzer adlar karışmaz", () => {
 test("marka sayfaları doğru cihaza açılır", () => {
   const dev = (vendorId: number, product: string, usage: number) => groupDevices([{ vendorId, productId: 9, product, usagePage: 1, usage }])[0]!;
   expect(deviceSite(dev(0x373b, "MAD68 V2", 6), undefined)).toMatchObject({ url: "https://v2-hub.fgg.com.cn/#/hub", first: true }); expect(deviceSite(dev(0x373b, "ATK RS7 Air", 6), undefined)?.first).toBeUndefined(); expect(SITES.filter((s) => s.first).map((s) => s.name)).toEqual(["Wraith", "Wraith W1", "FGG HUB", "Xrades", "Xrades V3", "Ulugames", "Smailwolf", "FURYCUBE M68HE (XS)", "FURYCUBE HE V2", "FURYCUBE M30HE ve M68HE", "FURYCUBE Mouse", "FURYCUBE Control HUB"]); expect(siteFor("razer", "mouse")).toBeNull(); expect(SITES.every((s) => s.url.startsWith("https://"))).toBe(true);
-  const s = { sessions: {}, showUnknown: false, picks: {}, custom: [] }; expect(mainDevices([dev(0x258a, "Gaming Keyboard", 6), dev(0x1111, "USB Receiver", 2)], s)).toHaveLength(1);
+  const s = { sessions: {}, showUnknown: false, picks: {}, custom: [] }; expect(mainDevices([dev(0x258a, "Gaming Keyboard", 6), dev(0x1111, "USB Receiver", 2)], s)).toHaveLength(2); expect(mainDevices([dev(0x258a, "Gaming Keyboard", 6), dev(0x1111, "USB Receiver", 6)], s)).toHaveLength(1);
 });

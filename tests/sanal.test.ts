@@ -126,3 +126,9 @@ test("GK50 Pro kulaklık değil mikrofondur; sürücünün bildirdiği tür kart
   const raw = [6, 2].map((usage, i) => ({ vendorId: 0x9998, productId: 1, product: "2.4G Wireless Device", usagePage: 1, usage, interface: i })), s = { raw, audio: [], showDemo: false, custom: [] }, id = allDevices(s)[0]!.id;
   expect(allDevices(s)[0]!.category).toBe("keyboard"); expect(allDevices({ ...s, sessions: { [id]: { kind: "mouse", client: {} } } as never })[0]!.category).toBe("mouse");
 });
+test("tanınmayan klavye gizlenmez, tanınan varsa araya karışmaz", async () => {
+  const { groupDevices } = await import("../src/core/enumeration"), { mainDevices } = await import("../src/core/store"), s = { sessions: {}, showUnknown: false, picks: {}, custom: [] };
+  const r = (vendorId: number, product: string, usage: number) => ({ vendorId, productId: 1, product, usagePage: 1, usage, interface: 0 }), show = (...l: ReturnType<typeof r>[]) => mainDevices(groupDevices(l), s).map((d) => d.vendorId);
+  expect(show(r(0x9991, "USB DEVICE", 6))).toEqual([0x9991]); expect(show(r(0x9991, "", 6), r(0x1d57, "", 2))).toHaveLength(2);
+  expect(show(r(0x9991, "USB DEVICE", 6), r(0x9992, "Ducky One 3", 6))).toEqual([0x9992]); expect(show(r(0x9991, "Webcam", 0))).toEqual([]);
+});
