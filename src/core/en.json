@@ -686,5 +686,7 @@
 "Yeni Güncelleme mevcut": "New update available",
 "Ekranda bir sorun oldu": "Something went wrong on this screen",
 "Cihazlarının ayarları değişmedi. Ekranı yeniden açman yeter.": "Your device settings did not change. Just reopen the screen.",
-"Ekranı yeniden aç": "Reopen the screen"
+"Ekranı yeniden aç": "Reopen the screen",
+"Bu klavyede {0} ışık modu var, liste buna göre düzeltildi.": "This keyboard has {0} light modes, so the list was corrected.",
+"Klavye parlaklığı %{0} olarak ayarladı.": "The keyboard set the brightness to {0}%."
 }

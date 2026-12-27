@@ -3,6 +3,7 @@ import { createSupportedClient as keyClient, clientSupportScore as keyScore, typ
 import type { KeyboardClient, KeyboardState, KeySetting, LightingState, Lod, MouseClient, MouseState } from "../core/types";
 import { WLMOUSE_BUTTON_OPTIONS } from "@openmouse/protocol/wlmouse";
 import { keyId } from "../core/keys";
+import { modeLimit } from "../core/limits";
 import { arrange, effectNames, keyBridge, lightBridge, VIA_CHANNELS, viaLight, type KeyBridge, type LightBridge } from "./bridges";
 import type { DriverModule, Session } from "./registry";
 
@@ -106,13 +107,14 @@ export function wrapKeyboard(raw: unknown, shownName?: string): KeyboardClient {
   // Köprüler ilk okumada kurulur: hangi markanın hangi yeteneği var, cihazın kendi cevabından anlaşılır.
   let bridge: KeyBridge | null | undefined, lamp: LightBridge | null = null, refs = new Map<string, number>(), via: readonly [number, number] | null | undefined;
   const isVia = has(c, "readSwitchMatrix");
+  const limit = modeLimit((c as unknown as { device?: HIDDevice }).device);
   const table = async () => { const slots = await bridge!.read(); if (!matrix) { matrix = arrange(slots.map((s) => s.usage)); }
     const byUsage = new Map(slots.map((s) => [s.usage, s] as const).reverse()), keys: Record<string, KeySetting> = {}; refs = new Map();
     matrix.forEach((row, r) => row.forEach((u, k) => { const s = byUsage.get(u); if (s) { keys[keyId(r, k)] = s.set; refs.set(keyId(r, k), s.ref); } })); return keys; };
   /** VIA ışığı ilk bağlanışta aranır; cevap vermeyen kanal sürücüyü kilitlediği için yeniden açılır ve bir daha denenmez. */
   const readVia = async (protocol: number) => {
     if (via === null || protocol < VIA_LIGHT) return null;
-    for (const ch of via ? [via] : VIA_CHANNELS) { try { const l = await viaLight(c, ch[0], ch[1]); via = ch; return l; } catch (e) { if ((e as Error).name === "ViaUnhandledError") continue; const dev = (c as unknown as { device: HIDDevice }).device; await c.close?.().catch(() => undefined); const next = keyClient(dev as never); if (next) { c = next as unknown as Any; await c.open?.(); } if (via) throw e; break; } }
+    for (const ch of via ? [via] : VIA_CHANNELS) { try { const l = await viaLight(c, ch[0], ch[1], limit); via = ch; return l; } catch (e) { if ((e as Error).name === "ViaUnhandledError") continue; const dev = (c as unknown as { device: HIDDevice }).device; await c.close?.().catch(() => undefined); const next = keyClient(dev as never); if (next) { c = next as unknown as Any; await c.open?.(); } if (via) throw e; break; } }
     via = null; return null;
   };
   /* Kalıcı kayıt ışığı bir an dondurur ve belleği yorar: değişiklikler bitince bir kez yapılır. */

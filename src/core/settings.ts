@@ -11,6 +11,8 @@ export interface Setting<C, S, V = unknown> {
   check(value: unknown, state: S): string | null;
   /** Geri okunan değerin yazılanla aynı sayılması; verilmezse birebir karşılaştırılır. */
   equal?(wrote: V, got: V): boolean;
+  /** Cihaz istenenden farklı bir değer seçtiyse bunun nedeni; bilinmiyorsa null. */
+  explain?(wrote: V, got: V): string | null;
   /** Yazdıktan sonra yalnızca bu ayarı geri okur; verilmezse bütün durum okunur. */
   refresh?(client: C, state: S): Promise<S>;
   /** Arka arkaya gelen değişikliklerden yalnızca sonuncusu yazılır. */
@@ -33,8 +35,11 @@ const lightOk = (v: unknown, now: LightingState | null | undefined): string | nu
 /** Rengin en parlak hali: yalnızca tonu tutan klavye koyu rengi böyle bildirir. */
 export const brightest = (c: string): string => { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), top = Math.max(...v); return top ? `#${v.map((n) => Math.round((n * 255) / top).toString(16).padStart(2, "0")).join("")}` : "#ffffff"; };
 /** Işıkta yalnızca o modda anlamı olan alanlar karşılaştırılır. */
-const lightEqual = (asked: LightingState, g: LightingState): boolean => { const w = g.hueOnly && asked.color ? { ...asked, color: brightest(asked.color) } : asked; return w.mode === g.mode && (/^(Kapalı|Off)$/.test(w.mode ?? "") || ((w.brightness == null || g.brightness == null || Math.abs(w.brightness - g.brightness) <= 1)
-  && (w.color == null || g.color == null || (w.colorModes && !w.colorModes.includes(w.mode!)) || w.color.toLowerCase() === g.color.toLowerCase() || [1, 3, 5].every((i) => Math.abs(parseInt(w.color!.slice(i, i + 2), 16) - parseInt(g.color!.slice(i, i + 2), 16)) <= (g.colorTolerance ?? 0))) && (w.speed == null || g.speed == null || (!!w.speedModes && !w.speedModes.includes(w.mode!)) || w.speed === g.speed))); };
+const lightEqual = (asked: LightingState, g: LightingState): boolean => { const w = g.hueOnly && asked.color ? { ...asked, color: brightest(asked.color) } : asked; return w.mode === g.mode && (/^(Kapalı|Off)$/.test(w.mode ?? "") || ((w.brightness == null || g.brightness == null || Math.abs(w.brightness - g.brightness) <= (g.hueOnly ? 3 : 1))
+  && (w.color == null || g.color == null || (w.colorModes && !w.colorModes.includes(w.mode!)) || w.color.toLowerCase() === g.color.toLowerCase() || [1, 3, 5].every((i) => Math.abs(parseInt(w.color!.slice(i, i + 2), 16) - parseInt(g.color!.slice(i, i + 2), 16)) <= (g.colorTolerance ?? 0))) && (w.speed == null || g.speed == null || (!!w.speedModes && !w.speedModes.includes(w.mode!)) || Math.abs(w.speed - g.speed) <= (g.hueOnly ? 8 : 0)))); };
+/** Klavyenin kendi sınırı hata değildir: ne yaptığı düz bir cümleyle söylenir. */
+const lightNote = (w: LightingState, g: LightingState): string | null => (w.mode && !g.modes.includes(w.mode) ? tx("Bu klavyede {0} ışık modu var, liste buna göre düzeltildi.", g.modes.length - 1)
+  : g.brightness != null && w.brightness != null && lightEqual({ ...w, brightness: g.brightness }, g) ? tx("Klavye parlaklığı %{0} olarak ayarladı.", g.brightness) : null);
 const LEFT = /^(sol tık|left( click| button)?)$/i;
 
 export interface DpiTable { stages: { x: number; y: number; color?: string }[] }
@@ -103,7 +108,7 @@ export const KEYBOARD_SETTINGS = {
     check: (v) => { const z = v as { top: number; bottom: number } | null; return z && [z.top, z.bottom].every((n) => typeof n === "number" && n >= 0 && n <= 0.5) ? null : tx("Ölü bölge 0,0 ile 0,5 mm arasında olmalı."); },
   }),
   gameMode: k<boolean>({ key: "gameMode", label: tx("Oyun modu"), can: (c, s) => !!c.setGameMode && s.gameMode != null, read: (s) => s.gameMode, write: (c, v) => c.setGameMode!(v), check: isBool }),
-  light: k<NonNullable<KeyboardState["light"]>>({ key: "light", label: tx("Aydınlatma"), can: (c, s) => !!c.setLight && !!s.light, read: (s) => s.light, write: (c, v) => c.setLight!(v), check: (v, s) => lightOk(v, s.light), equal: lightEqual, latest: true, refresh: async (c, s) => (c.readLight ? { ...s, light: await c.readLight() } : c.readStatus()) }),
+  light: k<NonNullable<KeyboardState["light"]>>({ key: "light", label: tx("Aydınlatma"), can: (c, s) => !!c.setLight && !!s.light, read: (s) => s.light, write: (c, v) => c.setLight!(v), check: (v, s) => lightOk(v, s.light), equal: lightEqual, explain: lightNote, latest: true, refresh: async (c, s) => (c.readLight ? { ...s, light: await c.readLight() } : c.readStatus()) }),
   socd: k<SocdPair[]>({
     key: "socd", label: "SOCD / Snap Tap", can: (c, s) => !!c.setSocd && !!s.socd, read: (s) => s.socd, write: (c, v) => c.setSocd!(v),
     check: (v) => {

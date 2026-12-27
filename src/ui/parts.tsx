@@ -6,7 +6,7 @@ import type { LightingState } from "../core/types";
 export function Result({ o }: { o?: Outcome }) {
   if (!o) return null;
   const [text, color] = o.state === "busy" ? [tx("Yazılıyor…"), "text-dim"] : o.state === "verified" ? [tx("Yazıldı, cihazdan okunup doğrulandı"), "text-teal"]
-    : o.state === "mismatch" ? [tx("Cihaz bu değeri kabul etmedi ({0})", o.got), "text-amber"] : [tx(o.message), "text-red"];
+    : o.state === "mismatch" && o.note ? [o.note, "text-dim"] : o.state === "mismatch" ? [tx("Cihaz bu değeri kabul etmedi ({0})", o.got), "text-amber"] : [tx(o.message), "text-red"];
   return <p role="status" className={`text-[13px] ${color}`}>{text}</p>;
 }
 export function Row({ label, help, outcome, children, off }: { label: string; help?: ReactNode; outcome?: Outcome; children?: ReactNode; off?: boolean }) {

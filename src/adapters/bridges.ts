@@ -206,16 +206,20 @@ export async function lightBridge(raw: unknown, st: KeyboardStatus): Promise<Lig
 const hsv = (h: number, s: number): string => { const H = (h / 255) * 6, S = s / 255, f = (n: number) => { const k = (n + H) % 6; return Math.round(255 * (1 - S * Math.max(0, Math.min(k, 4 - k, 1)))); }; return hex(f(5), f(3), f(1)); };
 const toHs = (s: string): [number, number] => { const [r, g, b] = rgb(s), max = Math.max(r, g, b), d = max - Math.min(r, g, b); if (!d) return [0, 0]; const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4; return [Math.round((h / 6) * 255) & 255, Math.round((d / max) * 255)]; };
 export const VIA_CHANNELS = [[3, 44], [2, 36], [1, 1]] as const;
-export async function viaLight(raw: unknown, channel: number, count: number): Promise<LightBridge | null> {
+export async function viaLight(raw: unknown, channel: number, count: number, limit?: { get(): number | undefined; set(n: number): void }): Promise<LightBridge | null> {
   const c = raw as Any, get = async (id: number, n = 1) => (await c.readCustomValue!([channel, id], n)) as number[];
-  const brightness = (await get(1))[0]!, effect = (await get(2))[0]!, name = (i: number) => (i ? (channel === 1 ? "Açık" : `Mod ${i}`) : "Kapalı"), n = Math.max(count, effect);
+  const brightness = (await get(1))[0]!, effect = (await get(2))[0]!, name = (i: number) => (i ? (channel === 1 ? "Açık" : `Mod ${i}`) : "Kapalı"), n = Math.max(Math.min(count, limit?.get() ?? count), effect);
   const speed = channel === 1 ? null : (await get(3))[0]!, hs = channel === 1 ? null : ((await get(4, 2)) as [number, number]), modes = Array.from({ length: n + 1 }, (_, i) => name(i)), now = { effect, brightness, speed, hs };
   return {
     state: { modes, mode: name(effect), brightness: Math.round((brightness / 255) * 100), color: hs && hsv(hs[0], hs[1]), speed, ...(speed != null ? { speedMax: 255 } : {}), colorTolerance: 8, hueOnly: true },
     write: async (l) => {
       // Klavyede şu an ne varsa ondan farklı olan gönderilir: renk sürüklenirken her adım tek kısa komuttur.
       const set = (id: number, v: number[]) => c.setCustomValue!([channel, id], v, false), at = modes.indexOf(l.mode ?? ""); if (at < 0) throw new Error("Bu klavyede böyle bir ışık modu yok.");
-      if (at !== now.effect) { await set(2, [at]); now.effect = at; }
+      if (at !== now.effect) {
+        const put = async (v: number) => ((await c.setCustomValue!([channel, 2], [v])) as number[])[0] ?? v; now.effect = await put(at);
+        // Olmayan mod istenince klavye son moduna düşer. Yazmayı hiç dinlemeyen klavyeyle karışmasın diye bir alttaki mod denenip sınır doğrulanır.
+        const top = now.effect; if (top > 1 && top < at) { const works = (await put(top - 1)) === top - 1; now.effect = await put(at); if (works && now.effect === top) limit?.set(top); }
+      }
       if (!at) return;
       if (l.brightness != null && l.brightness !== Math.round((now.brightness / 255) * 100)) { const v = Math.round((l.brightness / 100) * 255); await set(1, [v]); now.brightness = v; }
       if (l.speed != null && now.speed != null && l.speed !== now.speed) { await set(3, [l.speed]); now.speed = l.speed; }

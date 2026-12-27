@@ -20,7 +20,7 @@ declare global {
   interface Window { uph?: { theme(t: string): void; basic(key?: BasicKey, value?: number): Promise<BasicState | null>; listHid(): Promise<{ devices: RawHid[]; error: string | null }>; onHidChanged(fn: (l: RawHid[]) => void): void; mic(name: string, change?: { volume?: number; muted?: boolean }): Promise<{ volume: number; muted: boolean } | null>; soundStart(headset: string): Promise<string | null>; soundStop(restore: boolean): Promise<void>; onSoundEnd(fn: () => void): void; watchFront(on: boolean): Promise<void>; onFront(fn: (app: string) => void): void; openApps(): Promise<{ app: string; title: string }[]>; battery(list: Battery[], low: Battery[]): void; gate(name: string | null): Promise<boolean>; cut(db: number): Promise<number | null>; login(on?: boolean): Promise<boolean>; saveFile(name: string, text: string): Promise<string | null>; openFile(): Promise<string | null>; products(): Promise<Product[]>; productImage(url: string, width: number): Promise<string | null>; updateInfo(): Promise<{ version: string; now: UpdateState; store: boolean }>; updateCheck(): Promise<UpdateState>; updateApply(): Promise<void>; onUpdate(fn: (s: UpdateState) => void): void; ready(): void; onProducts(fn: (l: Product[]) => void): void; cutLoad(): Promise<Record<string, string>>; cutSave(key: string, data?: string): Promise<void>; cutGet(key: string): Promise<string | null>; photoModel(): Promise<{ net: Uint8Array; wasm: Uint8Array }>; siteDownload(key: string): Promise<void>; siteOpen(key: string, d: { vendorId: number; productId: number }): Promise<boolean>; sitePlace(box: { x: number; y: number; width: number; height: number; shown: boolean }): void; siteReload(): void; language(l: string): void; reload(): void; siteClose(): void; onSite(fn: (s: { key: string; state: "loading" | "ready" | "error" | "no-device" }) => void): () => void } }
 }
 
-export type Outcome = { state: "busy" } | { state: "verified" } | { state: "mismatch"; got: string } | { state: "error"; message: string };
+export type Outcome = { state: "busy" } | { state: "verified" } | { state: "mismatch"; got: string; note?: string } | { state: "error"; message: string };
 export interface LiveSession {
   kind: "mouse" | "keyboard" | "none";
   client: MouseClient | KeyboardClient | null;
@@ -219,7 +219,7 @@ export function applySetting(id: string, key: string, value: unknown): Promise<b
       patch(id, { status });
       const got = s.read(status);
       const ok = s.equal && value && got ? s.equal(value, got) : same(key === "buttons" ? { ...(s.read(x.status) as object), ...(value as object) } : value, got);
-      outcome(id, key, ok ? { state: "verified" } : { state: "mismatch", got: typeof got === "object" ? tx("farklı") : String(got) });
+      outcome(id, key, ok ? { state: "verified" } : { state: "mismatch", got: typeof got === "object" ? tx("farklı") : String(got), note: (got != null && s.explain?.(value, got)) || undefined });
       return ok;
     } catch (e) {
       outcome(id, key, { state: "error", message: text(e) });
