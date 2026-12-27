@@ -44,6 +44,8 @@ interface State {
   known: readonly KnownDevice[];
   /** Üretici sayfası açıkken cihaz ona bırakılır; menuOpen: üst menü sayfanın altında kalmasın. */
   site: string | null; menuOpen: boolean;
+  /** Kullanıcı güncellemeyi başlattı: iniş ilerlemesi üstteki şeritte görünür. */
+  updating: boolean;
   /** Uygulamanın sürümü ve güncelleme durumu. */
   version: string; /** Microsoft Store'dan kuruldu: güncelleme ve açılışta başlatma Windows'a aittir. */ fromStore: boolean; update: UpdateState;
   batteryAlert: boolean; tabs: string[]; photos: Record<string, string>;
@@ -52,7 +54,7 @@ interface State {
 export const useHub = create<State>(() => ({
   raw: [], audio: [], showDemo: load("uph.demo", true), custom: load("uph.custom", []), kinds: load("uph.kinds", {}), scanError: null, scanned: false,
   products: [], picks: load("uph.picks", {}), colors: load("uph.colors", {}), hidden: load("uph.hidden", []), showUnknown: load("uph.unknown", false),
-  known: load("uph.known", []), site: null, menuOpen: false, version: "", fromStore: false, update: { state: "idle" },
+  known: load("uph.known", []), site: null, menuOpen: false, version: "", fromStore: false, updating: false, update: { state: "idle" },
   batteryAlert: load("uph.pil", true), tabs: [], photos: load("uph.photos", {}),
   view: { page: "home" }, sessions: {}, profiles: load("uph.profiles", []), macros: load("uph.macros", []), notice: null,
 }));
@@ -123,11 +125,11 @@ function dropWrongPicks(devices: readonly Peripheral[]) {
   for (const [, k] of bad) delete picks[k];
   save("uph.picks", picks); set({ picks });
 }
-/** Üretici sayfası cihazla konuşurken uygulama aradan çekilir, kapanınca yeniden bağlanır. */
+/** Üretici sayfası cihazla konuşurken uygulama aradan çekilir, kapanınca yeniden bağlanır. Yarım kalmış bağlanma varsa bitmesi beklenir. */
 export async function setSite(id: string | null) {
   const before = get().site; if (before === id) return;
   set({ site: id });
-  if (id) { const x = get().sessions[id]; if (x) { await serial(id, async () => { await x.client?.close().catch(() => undefined); }); set((s) => { const sessions = { ...s.sessions }; delete sessions[id]; return { sessions }; }); } }
+  if (id) { const wait = opening.get(id); if (wait) await Promise.race([wait, new Promise((r) => setTimeout(r, 4000))]); const x = get().sessions[id]; if (x) { await serial(id, async () => { await x.client?.close().catch(() => undefined); }); set((s) => { const sessions = { ...s.sessions }; delete sessions[id]; return { sessions }; }); } }
   if (before) void connect(before);
 }
 
@@ -141,21 +143,33 @@ export function setPhoto(key: string, data: string | null): boolean {
   return true;
 }
 
-const opening = new Set<string>();
-export async function connect(id: string, again = false) {
+const opening = new Map<string, Promise<void>>();
+export function connect(id: string, again = false): Promise<void> {
   const device = allDevices(get()).find((d) => d.id === id);
-  if (!device || opening.has(id) || get().site === id || (get().sessions[id] && !again)) return;
-  if (deviceSite(device, get().picks[`${device.vendorId}:${device.productId}`])?.first) return;
-  opening.add(id);
-  await get().sessions[id]?.client?.close().catch(() => undefined);
+  if (!device || opening.has(id) || get().site === id || (get().sessions[id] && !again)) return Promise.resolve();
+  if (deviceSite(device, get().picks[`${device.vendorId}:${device.productId}`])?.first) return Promise.resolve();
+  const job = link(id, device).finally(() => {
+    opening.delete(id);
+    // Bağlanırken çıkarılıp yeniden takıldıysa baştan bağlanılır.
+    if (!get().sessions[id] && get().site !== id && allDevices(get()).some((d) => d.id === id)) void connect(id);
+  });
+  opening.set(id, job); return job;
+}
+async function link(id: string, device: Peripheral) {
+  const old = get().sessions[id]?.client;
+  // Süren bir yazma varsa bitmesi beklenir; yazmanın ortasında bağlantı kesilmez.
+  if (old) await serial(id, () => old.close().catch(() => undefined));
   set((s) => ({ sessions: { ...s.sessions, [id]: { kind: "none", client: null, status: null, keys: {}, loading: true, error: null, outcomes: {}, original: null } } }));
+  let session: Awaited<ReturnType<typeof resolveDriver>> = null;
+  /** Cihaz bu arada çıkarıldı veya üreticinin sayfasına bırakıldı: açılan bağlantı ortada kalmaz. */
+  const left = async () => { if (get().sessions[id] && get().site !== id) return false; await session?.client.close().catch(() => undefined); return true; };
   try {
     const chosen = get().picks[`${device.vendorId}:${device.productId}`], known = chosen ? { ...device, name: `${device.name} ${chosen.title}`, brandId: device.brandId ?? BRANDS.find((b) => sameBrand(chosen, b.name))?.id ?? null } : device;
-    let session = await resolveDriver(known);
+    session = await resolveDriver(known);
     // Cihaz yeni takıldığında yapılandırma arayüzü birkaç yüz ms geç açılabiliyor.
     for (let i = 0; !session && i < 3 && !device.demo && (device.category === "mouse" || device.category === "keyboard") && typeof navigator !== "undefined" && navigator.hid; i++) { await new Promise((r) => setTimeout(r, 700)); session = await resolveDriver(known); }
+    if (await left()) return patch(id, { loading: false });
     if (!session) return patch(id, { loading: false });
-    if (get().site === id) return patch(id, { loading: false });
     let status: Awaited<ReturnType<typeof session.client.readStatus>>;
     try { await session.client.open?.(); status = await session.client.readStatus(); } catch (e) {
       // Ortak alıcıda tür yanlış tahmin edilmiş olabilir: kullanıcı seçmediyse öteki türün sürücüsü de denenir.
@@ -164,12 +178,15 @@ export async function connect(id: string, again = false) {
       const other = await resolveDriver({ ...known, category: device.category === "mouse" ? "keyboard" : "mouse" }); if (!other || other.kind === session.kind) throw e;
       session = other; await session.client.open?.(); status = await session.client.readStatus();
     }
+    if (await left()) return patch(id, { loading: false });
     patch(id, { kind: session.kind, client: session.client, status });
     if (session.kind === "keyboard") await loadKeys(id).catch((e) => outcome(id, "keys", { state: "error", message: tx("Tuş ayarları okunamadı: {0}", text(e)) }));
     patch(id, { loading: false, original: snapshot(id, tx("İlk hali")) });
   } catch (e) {
-    patch(id, { loading: false, error: text(e) });
-  } finally { opening.delete(id); }
+    // Uyuyan mouse 15 saniyede bir yeniden denenir: yanıt vermeyen bağlantı kapatılmazsa her denemede bir tane daha birikir.
+    await session?.client.close().catch(() => undefined);
+    patch(id, { client: null, loading: false, error: text(e) });
+  }
 }
 
 async function loadKeys(id: string) {
@@ -279,13 +296,13 @@ export async function applyProfile(id: string, profile: Profile): Promise<{ done
   const defs = settingsOf(x), failed: string[] = [];
   let done = 0;
   for (const [key, value] of Object.entries(profile.settings)) {
-    const now = get().sessions[id]!, s = defs[key];
+    const now = get().sessions[id], s = defs[key]; if (!now?.client || !now.status) throw new Error(tx("Cihaz bağlı değil."));
     if (!s || value == null || !s.can(now.client, now.status)) continue;
     if (same(s.read(now.status), value)) { done++; continue; }
     if (await applySetting(id, key, value)) done++; else failed.push(s.label);
   }
   if (profile.keys) {
-    const now = get().sessions[id]!.keys, changed = Object.keys(profile.keys).filter((k) => now[k] && !same(now[k], profile.keys![k]));
+    const now = get().sessions[id]?.keys ?? {}, changed = Object.keys(profile.keys).filter((k) => now[k] && !same(now[k], profile.keys![k]));
     if (changed.length) { if (await applyKeys(id, changed, (k) => profile.keys![k]!)) done++; else failed.push(tx("Tuş ayarları")); }
   }
   return { done, failed };
@@ -341,8 +358,14 @@ export async function loadProducts() { if (!window.uph) return; let first = () =
 
 export const forgetKnown = (key: string) => { const known = get().known.filter((k) => k.key !== key); save("uph.known", known); set({ known }); };
 function record() {
+  // Yanıt vermeyen (uyuyan) cihazın önceden okunmuş adı, alıcının genel adıyla ezilmez.
+  const asleep = (d: Peripheral) => {
+    const x = s.sessions[d.id], waiting = !x || x.loading || !!x.error;
+    if (!waiting || (d.category !== "mouse" && d.category !== "keyboard") || s.custom.some((c) => c.vendorId === d.vendorId && c.productId === d.productId) || deviceSite(d, undefined)?.first) return undefined;
+    return s.known.find((k) => k.key === `${d.vendorId}:${d.productId}`)?.name;
+  };
   const s = get(), on = mainDevices(allDevices({ ...s, showDemo: false }), s).filter((d) => !s.hidden.includes(d.id));
-  const known = remember(s.known, on.map((device) => { const pick = s.picks[`${device.vendorId}:${device.productId}`]; return { device, pick, name: pick ? shortTitle(pick) : s.sessions[device.id]?.status?.name ?? device.name }; }), Date.now());
+  const known = remember(s.known, on.map((device) => { const pick = s.picks[`${device.vendorId}:${device.productId}`]; return { device, pick, name: pick ? shortTitle(pick) : s.sessions[device.id]?.status?.name ?? asleep(device) ?? device.name }; }), Date.now());
   if (known !== s.known) { save("uph.known", known); set({ known }); }
 }
 

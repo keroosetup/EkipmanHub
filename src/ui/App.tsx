@@ -34,7 +34,7 @@ const Demo = () => <span className="rounded bg-amber px-1.5 text-[12px] font-sem
 
 export function App() {
   const view = useHub((s) => s.view), notice = useHub((s) => s.notice), wide = useHub((s) => !!s.site), known = useHub((s) => s.known), devices = useDevices();
-  const gone = view.page === "device" && !devices.some((d) => d.id === view.id) ? known.find((k) => k.key === view.id.split(":").slice(0, 2).map((h) => parseInt(h, 16)).join(":")) : undefined;
+  const gone = view.page === "device" && !devices.some((d) => d.id === view.id) ? known.find((k) => k.key === view.id.replace(/^(audio|mic):/, "").split(":").slice(0, 2).map((h) => parseInt(h, 16)).join(":")) : undefined;
   const device = view.page === "device" ? devices.find((d) => d.id === view.id) : undefined;
   return (
     <div className="grid h-full grid-rows-[auto_auto_1fr]">
@@ -51,13 +51,15 @@ export function App() {
   );
 }
 function TopBar({ devices }: { devices: Peripheral[] }) {
-  const view = useHub((s) => s.view), tabs = useHub((s) => s.tabs), sessions = useHub((s) => s.sessions), picks = useHub((s) => s.picks), demo = useHub((s) => s.showDemo), unknown = useHub((s) => s.showUnknown), hidden = useHub((s) => s.hidden), menu = useHub((s) => s.menuOpen), setMenu = (menuOpen: boolean) => useHub.setState({ menuOpen }), box = useRef<HTMLDivElement>(null);
+  const view = useHub((s) => s.view), tabs = useHub((s) => s.tabs), sessions = useHub((s) => s.sessions), picks = useHub((s) => s.picks), demo = useHub((s) => s.showDemo), unknown = useHub((s) => s.showUnknown), hidden = useHub((s) => s.hidden), menu = useHub((s) => s.menuOpen), setMenu = (menuOpen: boolean) => useHub.setState({ menuOpen }), box = useRef<HTMLDivElement>(null), bar = useRef<HTMLElement>(null);
+  // Çok cihaz açıkken seçili sekme hep görünür.
+  useEffect(() => { bar.current?.querySelector("[aria-current]")?.parentElement?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [view, tabs]);
   useEffect(() => { if (!menu) return; const off = (e: Event) => { if (!(e instanceof KeyboardEvent) ? !box.current?.contains(e.target as Node) : e.key === "Escape") setMenu(false); }; window.addEventListener("pointerdown", off); window.addEventListener("keydown", off); return () => { window.removeEventListener("pointerdown", off); window.removeEventListener("keydown", off); }; }, [menu]);
   const icon = (on: boolean) => `grid size-9 cursor-pointer place-items-center rounded-md ${on ? "bg-cap text-teal" : "text-dim hover:bg-cap/60 hover:text-legend"}`;
   return (
     <header className="flex h-14 min-w-0 items-center gap-3 bg-tray px-4">
       <button type="button" className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-bold [font-stretch:118%] ${view.page === "home" ? "text-teal" : "hover:text-teal"}`} onClick={() => useHub.setState({ view: { page: "home" } })}><HomeIcon size={18} />{tx("EkipmanHub")}</button>
-      <nav aria-label={tx("Açık cihazlar")} className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+      <nav ref={bar} aria-label={tx("Açık cihazlar")} className="tabbar flex min-w-0 flex-1 gap-2 overflow-x-auto" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>
         {tabs.map((id) => devices.find((d) => d.id === id)).filter((d) => !!d).map((d) => { const on = view.page === "device" && view.id === d.id, pick = picks[`${d.vendorId}:${d.productId}`], title = pick ? shortTitle(pick) : (!d.demo && sessions[d.id]?.status?.name) || d.name; return (
           <span key={d.id} className={`flex shrink-0 items-center rounded-md ${on ? "bg-cap" : "bg-desk"}`}><button type="button" className="max-w-52 cursor-pointer truncate py-1.5 pl-3" aria-current={on ? "page" : undefined} onClick={() => openDevice(d.id)}>{title}</button><button type="button" className="cursor-pointer p-2 text-dim hover:text-legend" aria-label={tx("{0} sekmesini kapat", title)} onClick={() => closeTab(d.id)}><X size={14} /></button></span>); })}
       </nav>
@@ -84,11 +86,14 @@ function BatteryAlert() {
 function UpdateButton() {
   const u = useHub((s) => s.update), [busy, setBusy] = useState(false);
   if (u.state !== "ready" && u.state !== "setup" && u.state !== "store") return null;
-  return <button type="button" className="cap cap-main shrink-0" disabled={busy} title={u.notes?.join("\n")} onClick={() => { setBusy(true); void window.uph?.updateApply().finally(() => setBusy(false)); }}>{u.state === "store" ? (u.version ? tx("{0} sürümüne güncelle", u.version) : tx("Güncelle")) : u.state === "ready" ? tx("{0} hazır, yeniden başlat", u.version) : tx("{0} sürümünü indir ve kur", u.version)}</button>;
+  return <button type="button" className="cap cap-main shrink-0" disabled={busy} title={u.notes?.join("\n")} onClick={() => { setBusy(true); useHub.setState({ updating: true }); void window.uph?.updateApply().finally(() => setBusy(false)); }}>{u.state === "store" ? (u.version ? tx("{0} sürümüne güncelle", u.version) : tx("Güncelle")) : u.state === "ready" ? tx("{0} hazır, yeniden başlat", u.version) : tx("{0} sürümünü indir ve kur", u.version)}</button>;
 }
 /** Ayarları açmaya gerek kalmadan yeni sürümü haber verir; "Sonra" denirse bu sürüm için kapanır. */
 function UpdateBanner() {
   const u = useHub((s) => s.update), [later, setLater] = useState(""), key = `${u.state}${u.version ?? ""}`;
+  const started = useHub((s) => s.updating);
+  if (started && (u.state === "loading" || u.state === "error" || u.state === "checking")) return <section role="status" className="flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-line bg-cap px-6 py-3"><b className="min-w-0 flex-1 text-base">{u.state === "loading" ? tx("{0} indiriliyor, %{1}", u.version ?? "", u.percent ?? 0) : u.state === "checking" ? tx("Bakılıyor…") : tx("Güncelleme indirilemedi. İnternetini denetleyip yeniden dene.")}</b>
+    {u.state === "error" && <button type="button" className="cap cap-main shrink-0" onClick={() => void window.uph?.updateCheck()}>{tx("Yeniden dene")}</button>}</section>;
   if ((u.state !== "ready" && u.state !== "setup" && u.state !== "store") || later === key) return null;
   return <section role="alert" className="flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-line bg-cap px-6 py-3"><div className="min-w-0 flex-1"><b className="text-base">{tx("Bir güncelleme geldi")}{u.version ? `: ${u.version}` : ""}</b>{!!u.notes?.length && <p className="truncate text-dim">{u.notes.join(". ")}</p>}</div>
     <UpdateButton /><button type="button" className="cursor-pointer rounded-md px-3 py-1.5 text-dim hover:text-legend" onClick={() => setLater(key)}>{tx("Sonra")}</button></section>;

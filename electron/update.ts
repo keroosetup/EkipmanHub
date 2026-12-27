@@ -35,8 +35,10 @@ export function createStore(o: { version: string; get: Get; ask: (args: string[]
 }
 /** Yeni sürümü denetler ve arkada indirir. Çalışan dosyalara dokunmaz: yeni sürüm yanına konur, bir sonraki açılışta baslat.ts onu seçer. */
 export function createUpdater(o: { dir: string; version: string; base: string; home: string; key?: string; files: Files; get: Get; say: (s: UpdateState) => void }) {
-  let now: UpdateState = { state: "idle" }, latest: Release | null = null, running: Promise<UpdateState> | null = null;
+  let now: UpdateState = { state: "idle" }, latest: Release | null = null, running: Promise<UpdateState> | null = null, fetching = false;
   const say = (s: UpdateState) => { now = s; o.say(s); return s; };
+  /** Haber verilmiş yeni sürüm: yarım saatte bir yapılan denetim ekrandaki uyarıyı silmez. */
+  const found = () => now.state === "ready" || now.state === "setup";
   const load = async (f: Release["app"], onPart: (percent: number) => void): Promise<Buffer> => {
     const r = await o.get(o.home + f.file); if (!r.ok || !r.body) throw new Error("indirilemedi");
     const parts: Uint8Array[] = []; let got = 0, last = -1;
@@ -44,12 +46,12 @@ export function createUpdater(o: { dir: string; version: string; base: string; h
     const b = Buffer.concat(parts); if (b.length !== f.size || sha(b) !== f.sha256) throw new Error("dosya bozuk"); return b;
   };
   const job = async (): Promise<UpdateState> => {
-    if (now.state !== "ready") say({ state: "checking" });
+    if (!found()) say({ state: "checking" });
     try {
       const r = await o.get(`${o.home}surum.json?t=${Date.now()}`); if (!r.ok) throw new Error("ulaşılamadı");
       const text = await r.text(), rel = readRelease(text, o.key); if (!rel) throw new Error("imza geçersiz");
       if (!newer(rel.version, o.version)) return now.state === "ready" ? now : say({ state: "latest" });
-      if (now.state === "ready" && now.version === rel.version) return now;
+      if (found() && now.version === rel.version) { latest = rel; return now; }
       latest = rel; const info = { version: rel.version, notes: rel.notes };
       // Motor da değiştiyse küçük dosya yetmez; kurulum dosyası kullanıcı isteyince iner.
       if (rel.base !== o.base) return say({ state: "setup", ...info });
@@ -58,15 +60,15 @@ export function createUpdater(o: { dir: string; version: string; base: string; h
       await o.files.mkdir(o.dir, { recursive: true }); await o.files.writeFile(`${file}.inen`, app); await o.files.rename(`${file}.inen`, file);
       await o.files.writeFile(path.join(o.dir, "surum.json"), text);
       return say({ state: "ready", ...info });
-    } catch { return now.state === "ready" ? now : say({ state: "error" }); }
+    } catch { return found() ? now : say({ state: "error" }); }
   };
   return {
     state: () => now,
-    check: () => (running ??= job().finally(() => { running = null; })),
+    check: () => (fetching ? Promise.resolve(now) : running ??= job().finally(() => { running = null; })),
     /** Motor değişikliğinde kurulum dosyasını indirir ve yolunu verir. */
     async setup(): Promise<string | null> {
-      if (!latest) return null; const { version, notes } = latest;
-      try { const b = await load(latest.setup, (percent) => say({ state: "loading", percent, version, notes })), file = path.join(o.dir, `EkipmanHub-${version}.exe`); await o.files.mkdir(o.dir, { recursive: true }); await o.files.writeFile(file, b); say({ state: "setup", version, notes }); return file; } catch { say({ state: "error" }); return null; }
+      if (!latest || fetching) return null; const { version, notes } = latest; fetching = true;
+      try { const b = await load(latest.setup, (percent) => say({ state: "loading", percent, version, notes })), file = path.join(o.dir, `EkipmanHub-${version}.exe`); await o.files.mkdir(o.dir, { recursive: true }); await o.files.writeFile(file, b); say({ state: "setup", version, notes }); return file; } catch { say({ state: "error" }); return null; } finally { fetching = false; }
     },
   };
 }

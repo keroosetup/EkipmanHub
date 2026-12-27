@@ -5,7 +5,7 @@ import { applyProfile, exportJson, importProfile, notify, saveProfiles, snapshot
 import type { Peripheral } from "../core/types";
 import { Row } from "./parts";
 
-const NAMES = [tx("FPS Rekabetçi"), tx("Günlük Kullanım"), "MOBA / Makro"];
+const NAMES = [tx("FPS Rekabetçi"), tx("Günlük Kullanım"), tx("MOBA / Makro")];
 export function ProfilePanel({ device, session }: { device: Peripheral; session: LiveSession }) {
   const all = useHub((s) => s.profiles), mine = all.filter((p) => profileFits(p, device));
   const [name, setName] = useState(NAMES[0]!), [busy, setBusy] = useState(false);

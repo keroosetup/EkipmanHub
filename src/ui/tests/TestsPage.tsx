@@ -39,12 +39,12 @@ function Hz() {
     <p className="mt-3 max-w-[75ch] text-dim">{tx("En doğru sonuç için arka plandaki oyunları kapat ve mouse'u durdurmadan oynat.")}</p></>;
 }
 function Clicks() {
-  const names = [tx("Sol"), tx("Orta"), tx("Sağ"), tx("Geri"), tx("İleri")];
+  const names = [tx("Sol"), tx("Tekerlek"), tx("Sağ"), tx("Geri"), tx("İleri")];
   const [count, setCount] = useState([0, 0, 0, 0, 0]), [bad, setBad] = useState<{ b: number; ms: number }[]>([]), det = useRef(new BounceDetector(DOUBLE_CLICK_MS));
   return <><button type="button" className="grid h-56 w-full cursor-pointer place-items-center rounded-lg bg-tray text-lg active:bg-cap" onContextMenu={(e) => e.preventDefault()}
       onMouseDown={(e) => { e.preventDefault(); const b = e.button, ms = det.current.down(b, e.timeStamp); setCount((c) => c.map((n, i) => (i === b ? n + 1 : n))); if (ms != null) setBad((v) => [{ b, ms }, ...v].slice(0, 50)); }} onMouseUp={(e) => { e.preventDefault(); det.current.release(e.button, e.timeStamp); }}>{tx("Bu alana her tuşla tek tek tıkla")}</button>
     <div className="my-5 flex gap-10">{names.map((n, i) => <Big key={n} label={n} value={String(count[i])} />)}<button type="button" className="cap self-end" onClick={() => { setCount([0, 0, 0, 0, 0]); setBad([]); }}>{tx("Sıfırla")}</button></div>
-    {bad.length ? <><p className="text-red">{bad.length}{" "}{tx("şüpheli çift tıklama. Tek bastığın halde sayı ikişer artıyorsa switch yıpranmış olabilir, debounce süresini artırmayı dene.")}</p><p className="mt-1 text-dim">{bad.slice(0, 8).map((x) => `${names[x.b]} ${x.ms.toFixed(0)} ms`).join(", ")}</p></> : <p className="text-dim">{tx("Şüpheli çift tıklama yok.")}{" "}{DOUBLE_CLICK_MS}{" "}{tx("ms'den kısa aralıklar burada görünür.")}</p>}</>;
+    {bad.length ? <><p className="text-red">{bad.length}{" "}{tx("şüpheli çift tıklama. Tek bastığın halde sayı ikişer artıyorsa switch yıpranmış olabilir, debounce süresini artırmayı dene.")}</p><p className="mt-1 text-dim">{bad.slice(0, 8).map((x) => `${names[x.b]} ${x.ms.toFixed(0)} ms`).join(", ")}</p></> : <p className="text-dim">{tx("Şüpheli çift tıklama yok. {0} ms'den kısa aralıklar burada görünür.", DOUBLE_CLICK_MS)}</p>}</>;
 }
 function Keys() {
   const [held, setHeld] = useState<ReadonlySet<string>>(new Set()), [seen, setSeen] = useState<ReadonlySet<string>>(new Set()), [bad, setBad] = useState<string[]>([]), [max, setMax] = useState(0), det = useRef(new BounceDetector(CHATTER_MS)), [skip, setSkip] = useState<ReadonlySet<string>>(new Set());

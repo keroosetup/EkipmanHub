@@ -32,6 +32,8 @@ input[type="color"] { width: 34px; height: 28px; padding: 2px; border: 1px solid
 .key small { font-size: 11px; color: var(--color-dim); }
 .key[aria-pressed="true"] { background: var(--pick); color: var(--pick-text); transform: translateY(2px); box-shadow: 0 1px 0 var(--color-capedge); }
 .key[aria-pressed="true"] small { color: inherit; opacity: .75; }
+.key[aria-pressed="true"] small b { color: inherit; }
+.tabbar { scrollbar-width: none; }
 ::-webkit-scrollbar { width: 11px; height: 11px; } ::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 6px; border: 3px solid var(--color-desk); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 /* Yan yana seçim: seçili olan ters renkte */

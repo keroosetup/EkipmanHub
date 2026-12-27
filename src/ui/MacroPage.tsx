@@ -9,9 +9,11 @@ export function closeOpenKeys(events: readonly MacroEvent[]): MacroEvent[] {
   for (const e of events) if (e.type === "down") open.add(e.key); else open.delete(e.key);
   return [...events, ...[...open].map((key) => ({ type: "up" as const, key, delayMs: 10 }))];
 }
+/** Boştaki ilk "Makro N" adı. */
+export const nextName = (list: readonly { name: string }[]): string => { let n = 1; while (list.some((m) => m.name === tx("Makro {0}", n))) n++; return tx("Makro {0}", n); };
 export function MacroPage() {
   const macros = useHub((s) => s.macros);
-  const [name, setName] = useState(tx("Makro 1")), [events, setEvents] = useState<MacroEvent[]>([]), [rec, setRec] = useState(false), [id, setId] = useState<string | null>(null);
+  const [name, setName] = useState(() => nextName(macros)), [events, setEvents] = useState<MacroEvent[]>([]), [rec, setRec] = useState(false), [id, setId] = useState<string | null>(null);
   const last = useRef(0);
   useEffect(() => {
     if (!rec) return;
@@ -29,7 +31,7 @@ export function MacroPage() {
       <h1 className="text-2xl font-semibold">{tx("Makrolar")}</h1>
       <p className="mt-1 max-w-[75ch] text-dim">{tx("Makrolar bu bilgisayarda saklanır. Mouse'un içine yazmak, o modelin sürücüsü makroyu destekliyorsa mümkün olur.")}</p>
       <div className="my-5 flex flex-wrap gap-3"><input className="field w-56" aria-label={tx("Makro adı")} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-        {rec ? <button type="button" className="cap cap-main" onMouseDown={stop}>{tx("Kaydı bitir")}</button> : <button type="button" className="cap" onClick={(e) => { e.currentTarget.blur(); last.current = 0; setEvents([]); setRec(true); }}>{tx("Tuşları kaydet")}</button>}
+        {rec ? <button type="button" className="cap cap-main" onMouseDown={stop}>{tx("Kaydı bitir")}</button> : <button type="button" className="cap" onClick={(e) => { e.currentTarget.blur(); last.current = 0; setEvents([]); if (id) { setId(null); if (macros.some((m) => m.id === id && m.name === name.trim())) setName(nextName(macros)); } setRec(true); }}>{tx("Tuşları kaydet")}</button>}
         <button type="button" className="cap cap-main" disabled={rec || !events.length || !name.trim()} onClick={() => { const m = { id: id ?? crypto.randomUUID(), name: name.trim(), events }; saveMacros([...macros.filter((x) => x.id !== m.id), m]); setId(m.id); notify(tx("Makro kaydedildi.")); }}>{tx("Makroyu sakla")}</button></div>
       {rec && <p className="text-amber">{tx("Kayıt açık: tuşlara bas. En fazla 64 adım.")}</p>}
       {events.length > 0 && <>

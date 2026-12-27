@@ -11,7 +11,7 @@ const TABS = [["general", tx("Genel")], ["dpi", "DPI"], ["performance", tx("Perf
 const LOD_TEXT: Record<Lod, string> = { Low: tx("Düşük"), Medium: tx("Orta"), High: tx("Yüksek") };
 export const sleepText = (s: number) => (s === 65535 ? tx("Hiç") : s < 60 ? tx("{0} sn", s) : tx("{0} dk", dec(Number((s / 60).toFixed(1)))));
 
-const TR: Record<string, string> = { Left: tx("Sol tuş"), Right: tx("Sağ tuş"), Middle: tx("Tekerlek"), Back: tx("Geri tuşu"), Forward: tx("İleri tuşu"), "Left Click": tx("Sol tık"), "Right Click": tx("Sağ tık"), "Middle Click": tx("Orta tık"), "Back Click": tx("Geri"), "Forward Click": tx("İleri"), "Scroll Up": tx("Yukarı kaydır"), "Scroll Down": tx("Aşağı kaydır"), Disabled: tx("Devre dışı"), "DPI Loop": tx("DPI döngüsü"), "DPI Cycle": tx("DPI döngüsü"), "DPI Up": tx("DPI artır"), "DPI Down": tx("DPI azalt"), "Volume Up": tx("Ses aç"), "Volume Down": tx("Ses kıs"), Mute: tx("Sessiz"), "Play/Pause": "Oynat/duraklat", "Next Track": tx("Sonraki parça"), "Previous Track": tx("Önceki parça"), "Double Click": tx("Çift tık"), "Profile Cycle": tx("Profil değiştir"), "Polling Rate Cycle": tx("Hz değiştir"), "LOD Cycle": tx("LOD değiştir"), Stop: tx("Durdur") };
+const TR: Record<string, string> = { Left: tx("Sol tuş"), Right: tx("Sağ tuş"), Middle: tx("Tekerlek"), Back: tx("Geri tuşu"), Forward: tx("İleri tuşu"), "Left Click": tx("Sol tık"), "Right Click": tx("Sağ tık"), "Middle Click": tx("Orta tık"), "Back Click": tx("Geri"), "Forward Click": tx("İleri"), "Scroll Up": tx("Yukarı kaydır"), "Scroll Down": tx("Aşağı kaydır"), Disabled: tx("Devre dışı"), "DPI Loop": tx("DPI döngüsü"), "DPI Cycle": tx("DPI döngüsü"), "DPI Up": tx("DPI artır"), "DPI Down": tx("DPI azalt"), "Volume Up": tx("Ses aç"), "Volume Down": tx("Ses kıs"), Mute: tx("Sessiz"), "Play/Pause": tx("Oynat/duraklat"), "Next Track": tx("Sonraki parça"), "Previous Track": tx("Önceki parça"), "Double Click": tx("Çift tık"), "Profile Cycle": tx("Profil değiştir"), "Polling Rate Cycle": tx("Hz değiştir"), "LOD Cycle": tx("LOD değiştir"), Stop: tx("Durdur") };
 export const actionText = (a: string) => TR[a] ?? tx(a);
 export function MousePage({ device, session }: { device: Peripheral; session: LiveSession }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("general");
@@ -85,7 +85,7 @@ function DpiEditor({ s, set, outcome, canPick, original }: { s: MouseState; set(
         </div>
       </Row>
       {s.separateAxes && <Row label={tx("X ve Y ayrı")} help={tx("Yatay ve dikey hareket için farklı DPI.")}><OnOff label={tx("X ve Y ayrı")} value={split} onPick={(v) => { setSplit(v); if (!v) setStages(stages.map((t) => ({ ...t, y: t.x }))); }} /></Row>}
-      {canPick && <Row label={tx("Aktif kademe")} outcome={outcome.activeStage}><p>{(s.activeDpiStage ?? 0) + 1}{tx(". kademe,")}{" "}{s.dpi}{" "}{tx("DPI")}</p></Row>}
+      {canPick && <Row label={tx("Aktif kademe")} outcome={outcome.activeStage}><p>{tx("{0}. kademe, {1} DPI", (s.activeDpiStage ?? 0) + 1, s.dpi)}</p></Row>}
     </>
   );
 }

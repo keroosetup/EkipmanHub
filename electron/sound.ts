@@ -147,7 +147,7 @@ export function createSound(dir: string, launch: Launch = powershell(dir)) {
     cut: async (db: number) => { const m = /^ok;([\d.]+)$/.exec(await ask(`cut|${Math.max(0, Math.min(40, Number(db) || 0))}`)); return m ? Number(m[1]) : null; },
     async ungate() { if (sock) await ask("ungate"); await note({ gate: null }); },
     /** Bilgisayar bir önceki seferde aniden kapandıysa yarım kalan değişiklikleri geri alır. */
-    async repair() { try { const old = JSON.parse(await readFile(file, "utf8")) as { route?: { via: string; vol: number; mute: string; home: string }; gate?: { name: string; volume: number } }; if (old.route) await ask(`fix|${b64(old.route.via)}|${old.route.vol}|${old.route.mute}|${b64(old.route.home)}`); if (old.gate) await api.mic(old.gate.name, { volume: old.gate.volume }); await rm(file, { force: true }); } catch { /* düzeltilecek bir şey yok */ } },
+    async repair() { try { if (!(await readFile(file, "utf8"))) return; /* Yardımcı açılamadıysa kayıt durur, bir sonraki açılışta yeniden denenir. */ if ((await ask("list|0")) === "err") return; const old = JSON.parse(await readFile(file, "utf8")) as { route?: { via: string; vol: number; mute: string; home: string }; gate?: { name: string; volume: number } }; if (old.route) await ask(`fix|${b64(old.route.via)}|${old.route.vol}|${old.route.mute}|${b64(old.route.home)}`); if (old.gate) await api.mic(old.gate.name, { volume: old.gate.volume }); await rm(file, { force: true }); } catch { /* düzeltilecek bir şey yok */ } },
   };
   return api;
 }

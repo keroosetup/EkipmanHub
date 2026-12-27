@@ -1,5 +1,5 @@
 import { dec, pct, tx } from "../core/dil";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Outcome } from "../core/store";
 import type { LightingState } from "../core/types";
 
@@ -30,9 +30,10 @@ export const OnOff = ({ value, onPick, label }: { value: boolean | null | undefi
 
 /** Sürüklerken cihaza yazmaz; bırakınca bir kez yazar. */
 export function Slider({ value, min, max, step, unit, digits = 0, onCommit, label }: { value: number; min: number; max: number; step: number; unit: string; digits?: number; onCommit(v: number): void; label: string }) {
-  const [v, setV] = useState(value);
-  useEffect(() => setV(value), [value]);
-  const commit = () => { const n = Number(v.toFixed(digits)); if (n !== value) onCommit(n); };
+  const [v, setV] = useState(value), sent = useRef<number | null>(null);
+  useEffect(() => { setV(value); sent.current = null; }, [value]);
+  // Bırakınca ve kutudan çıkınca çağrılır; aynı değer cihaza ikinci kez yazılmaz.
+  const commit = () => { const n = Number(v.toFixed(digits)); if (n === value) sent.current = null; else if (n !== sent.current) { sent.current = n; onCommit(n); } };
   return (
     <div className="flex w-full max-w-md items-center gap-4">
       <input type="range" aria-label={label} className="min-w-0 flex-1" min={min} max={max} step={step} value={v} onChange={(e) => setV(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />

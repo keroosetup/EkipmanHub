@@ -34,3 +34,9 @@ test("Store sürümü uygulamanın içinden güncellenir, yardımcı çalışmaz
   const parts: number[] = []; expect(await askStore("/bin/sh", ["-c", "printf 'yuzde 3\\r\\nyuz'; sleep 0.1; printf 'de 80\\r\\ntamam\\r\\n'"], (n) => parts.push(n))).toBe("tamam"); expect(parts).toEqual([3, 80]);
   expect(await askStore("/yok/magaza.exe", ["bak"])).toBe("hata"); expect(await askStore("/bin/sleep", ["9"], undefined, 100)).toBe("hata");
 });
+test("haber verilmiş kurulum sürümü, yarım saatlik denetimde ve internet kesilince kaybolmaz", async () => {
+  const seen: string[] = []; let body = signed("1.2.0", { base: "46/3" }), down = false; const dir = mkdtempSync(path.join(tmpdir(), "g-"));
+  const u = createUpdater({ dir, version: "1.1.0", base: "45/3", home: "x/", key, files: fs.promises, get: async (url) => { if (down) throw new Error("ağ yok"); return new Response(url.endsWith("exe") ? new Uint8Array(setup) : body); }, say: (s) => { seen.push(s.state); } });
+  await u.check(); expect(u.state().state).toBe("setup"); seen.length = 0; await u.check(); down = true; await u.check(); expect(u.state().state).toBe("setup"); expect(seen).toEqual([]);
+  down = false; const job = u.setup(); expect((await u.check()).state).not.toBe("checking"); expect(await u.setup()).toBeNull(); expect(await job).toBeTruthy(); expect(u.state().state).toBe("setup");
+});

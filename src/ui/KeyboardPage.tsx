@@ -10,7 +10,7 @@ import { ProfilePanel } from "./ProfilePanel";
 
 const TABS = [["keys", tx("Tuş hassasiyeti")], ["advanced", "SOCD"], ["light", tx("Aydınlatma")], ["performance", tx("Performans")], ["profiles", tx("Profiller")]] as const;
 const SOCD: { value: SocdMode; label: string }[] = [{ value: "last", label: tx("Son basılan") }, { value: "neutral", label: tx("Nötr") }, { value: "first", label: tx("İlk basılan") }];
-const mm = (n: number) => dec(n.toFixed(n * 10 % 1 ? 2 : 1));
+const mm = (n: number) => dec(n.toFixed(Math.abs(n * 10 - Math.round(n * 10)) > 1e-6 ? 2 : 1));
 
 export function KeyboardPage({ device, session }: { device: Peripheral; session: LiveSession }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>((session.client as KeyboardClient).readKey || (session.client as KeyboardClient).readKeys ? "keys" : (session.status as KeyboardState).light ? "light" : "performance");
@@ -31,7 +31,7 @@ export function KeyboardPage({ device, session }: { device: Peripheral; session:
         <div className="mt-4 flex flex-wrap items-center gap-2 pb-1">
           <button type="button" className="cap" onClick={() => setPicked(new Set(ids))}>{tx("Tüm tuşlar")}</button>
           <button type="button" className="cap" onClick={() => setPicked(byName("W", "A", "S", "D"))}>{tx("WASD")}</button>
-          {s.matrix!.map((r, i) => <button key={i} type="button" className="cap" onClick={() => setPicked(new Set(r.flatMap((code, ci) => (code ? [keyId(i, ci)] : []))))}>{i + 1}{tx(". satır")}</button>)}
+          {s.matrix!.map((r, i) => <button key={i} type="button" className="cap" onClick={() => setPicked(new Set(r.flatMap((code, ci) => (code ? [keyId(i, ci)] : []))))}>{tx("{0}. satır", i + 1)}</button>)}
           <button type="button" className="cap" disabled={!picked.size} onClick={() => setPicked(new Set())}>{tx("Seçimi kaldır")}</button>
           <span className="ml-2 text-dim">{picked.size ? tx("{0} tuş seçili", picked.size) : tx("Tuşa tıkla veya sürükleyerek seç")}</span>
         </div>

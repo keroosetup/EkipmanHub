@@ -1,4 +1,4 @@
-import { tx } from "../core/dil";
+import { dec, tx } from "../core/dil";
 import { ANSI_60, keyId } from "../core/keys";
 import type { KeyboardClient, KeyboardState, KeySetting, MouseClient, MouseState, Peripheral } from "../core/types";
 
@@ -15,7 +15,7 @@ export function createDemoMouse(): MouseClient {
     dpi: 800, dpiStages: [400, 800, 1600, 3200, 6400, 26000], dpiStagesY: [400, 800, 1600, 3200, 6400, 26000],
     dpiStageColors: ["#d9655b", "#5fb3a8", "#7d9be0", "#e0a84e", "#b98ad6", "#e6e3da"], activeDpiStage: 1, separateAxes: true,
     dpiLimits: { min: 50, max: 26000, step: 50, maxStages: 6, countEditable: true },
-    pollingRateHz: 1000, pollingRates: [125, 250, 500, 1000, 2000, 4000, 8000], lod: "Medium", lods: ["Low", "Medium", "High"], lodLabels: { Low: "0,7 mm", Medium: "1,0 mm", High: "2,0 mm" },
+    pollingRateHz: 1000, pollingRates: [125, 250, 500, 1000, 2000, 4000, 8000], lod: "Medium", lods: ["Low", "Medium", "High"], lodLabels: { Low: `${dec("0.7")} mm`, Medium: `${dec("1.0")} mm`, High: `${dec("2.0")} mm` },
     debounceMs: 4, debounceMax: 20, sleepSeconds: 120, sleepOptions: [30, 60, 120, 300, 600, 1800], motionSync: true, angleSnapping: false, rippleControl: false,
     performanceMode: false, longRangeMode: false,
     buttons: { "Sol tuş": "Sol tık", "Sağ tuş": "Sağ tık", "Tekerlek": "Orta tık", "İleri": "İleri", "Geri": "Geri", "DPI tuşu": "DPI döngüsü" },
