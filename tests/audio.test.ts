@@ -61,5 +61,5 @@ test("marka sayfaları doğru cihaza açılır", () => {
   const s = { sessions: {}, showUnknown: false, picks: {}, custom: [] }; expect(mainDevices([dev(0x258a, "Gaming Keyboard", 6), dev(0x1111, "USB Receiver", 2)], s)).toHaveLength(2); expect(mainDevices([dev(0x258a, "Gaming Keyboard", 6), dev(0x1111, "USB Receiver", 6)], s)).toHaveLength(1);
 });
 test("ses modu: çalan sesin düzeyi okunur, hata sync'i durdurur", async () => {
-  let say = "ok;0.4200"; const s = createSound(await mkdtemp(path.join(tmpdir(), "ses-")), fake([], () => say)); expect(await s.sync()).toBe(true); expect(s.peak()).toBe(0.42); say = "changed"; expect(await s.sync()).toBe(false); expect(s.peak()).toBe(0);
+  let say = "ok;0.4200;0.1000"; const s = createSound(await mkdtemp(path.join(tmpdir(), "ses-")), fake([], () => say)); expect(await s.sync()).toBe(true); expect(s.peak()).toBe(0.42); expect(s.reach()).toBe(0.1); say = "changed"; expect(await s.sync()).toBe(false); expect(s.peak()).toBe(0);
 });

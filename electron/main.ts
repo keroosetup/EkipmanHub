@@ -110,18 +110,26 @@ else {
     ipcMain.handle("basic", async (_e, key, value) => { await fixed; return sound.basic(key ?? undefined, value); });
     ipcMain.handle("mic", async (_e, name, change) => { await fixed; return sound.mic(name, change); });
     // Yalnızca ses modu başlarken ve yalnızca bilgisayarın kendi sesi verilir; ekran görüntüsü alınmaz.
-    let capturing = false;
-    session.defaultSession.setDisplayMediaRequestHandler((request, done) => { if (capturing && request.frame) done({ video: request.frame, audio: "loopback" }); else done({}); });
+    // İlk yol programların sesini çıkış susturulmadan önce alır. İkincisi çıkışın kendisini dinler; bazı sürücüler susturulan çıkışı ona sessiz verir.
+    const WAYS = ["loopbackWithoutChrome", "loopback"]; let capturing: string | null = null;
+    session.defaultSession.setDisplayMediaRequestHandler((request, done) => { if (capturing && request.frame) done({ video: request.frame, audio: capturing as "loopback" }); else done({}); });
+    const grab = async (way: string): Promise<boolean> => { capturing = way; try { return !!(await win!.webContents.executeJavaScript("window.kokpitSes()", true)); } catch { return false; } finally { capturing = null; } };
     ipcMain.handle("sound:start", async (_e, headset) => {
       await fixed; if (!win || typeof headset !== "string") return "Ses modu başlatılamadı.";
       const problem = await sound.route(headset); if (problem) return problem;
-      capturing = true; const ok = await win.webContents.executeJavaScript("window.kokpitSes()", true).catch(() => false); capturing = false;
-      if (!ok) { await sound.unroute(); return "Windows ses akışı alınamadı. Bilgisayarı yeniden başlatıp dene."; }
-      busy.add("mod"); clearInterval(follow); let asking = false, loud = 0, silent = 0, heard = false;
-      // Bazı ses sürücüleri susturulan çıkışın sesini uygulamaya da vermez: Windows'ta ses çalıyor ama bize sessizlik geliyorsa her şey hemen geri alınır.
-      const listen = async () => { if (heard || sound.peak() < 0.02 || ++loud % 4) return true; heard = await win!.webContents.executeJavaScript("window.kokpitDinle()").catch(() => true); return heard || ++silent < 3; };
+      let at = 0; while (at < WAYS.length && !(await grab(WAYS[at]!))) at++;
+      if (at === WAYS.length) { await sound.unroute(); return "Windows ses akışı alınamadı. Bilgisayarı yeniden başlatıp dene."; }
+      busy.add("mod"); clearInterval(follow); let asking = false, loud = 0, silent = 0, heard = false, seen = 0, lost = 0;
+      const tell = (state: string) => win?.webContents.send("sound:info", state); tell("wait");
+      // Windows'ta ses çalıyor ama bize sessizlik geliyorsa öbür yola geçilir; o da olmazsa her şey geri alınır.
+      const listen = async () => {
+        if (sound.peak() < 0.01 || ++loud % 2) return true;
+        if (heard) { if (seen + lost < 6) { if (sound.reach() > 0.0005) seen++; else lost++; if (seen + lost === 6) tell(seen ? "ok" : "lost"); } return true; }
+        heard = await win!.webContents.executeJavaScript("window.kokpitDinle()").catch(() => true); if (heard || ++silent < 3) return true;
+        silent = 0; while (++at < WAYS.length) if (busy.has("mod") && (await grab(WAYS[at]!))) return true; return false;
+      };
       // Klavyedeki ses düğmeleri kulaklığı kısıp açmaya devam etsin.
-      follow = setInterval(() => { if (asking) return; asking = true; void (async () => { const good = await sound.sync(), fine = !good || (await listen()); asking = false; if ((!good || !fine) && busy.has("mod")) { clearInterval(follow); win?.webContents.send("sound:end", good); } })(); }, 250);
+      const mine = setInterval(() => { if (asking) return; asking = true; void (async () => { const good = await sound.sync(), fine = !good || (await listen()); asking = false; if ((!good || !fine) && follow === mine && busy.has("mod")) { clearInterval(mine); win?.webContents.send("sound:end", good); } })(); }, 250); follow = mine;
       return null;
     });
     ipcMain.handle("sound:stop", async (_e, restore) => { clearInterval(follow); busy.delete("mod"); await sound.unroute(restore !== false); });

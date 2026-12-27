@@ -7,7 +7,7 @@ import { JACK_ID } from "./enumeration";
 import type { Peripheral } from "./types";
 
 /** Ses modları ve mikrofon susturma, uygulamanın içinde çalışır; başka program gerekmez. */
-export const useSound = create<{ on: string | null; busy: boolean; problem: string | null; gate: string | null; gateBusy: boolean; talking: boolean; /** Öndeki program yüzünden geçici olarak açılan mod. */ auto: Match | null }>(() => ({ auto: null, on: null, busy: false, problem: null, gate: null, gateBusy: false, talking: true }));
+export const useSound = create<{ /** Sesin kulaklığa ulaşıp ulaşmadığı: ses çaldıkça ölçülür. */ flow: string; on: string | null; busy: boolean; problem: string | null; gate: string | null; gateBusy: boolean; talking: boolean; /** Öndeki program yüzünden geçici olarak açılan mod. */ auto: Match | null }>(() => ({ flow: "wait", auto: null, on: null, busy: false, problem: null, gate: null, gateBusy: false, talking: true }));
 const set = useSound.setState, get = useSound.getState;
 const flat = (g: readonly number[] | undefined) => !g || g.every((x) => x === 0);
 const real = (d: MediaDeviceInfo) => d.deviceId !== "default" && d.deviceId !== "communications";
@@ -145,5 +145,6 @@ export function startEngine() {
   (window as unknown as { kokpitDinle: () => boolean }).kokpitDinle = () => { if (!ear) return true; const v = new Float32Array(ear.fftSize); ear.getFloatTimeDomainData(v); return v.some((x) => Math.abs(x) > 1e-4); };
   window.uph?.onFront((app) => { const hit = pilot.feed(app, Date.now(), useAuto.getState().rules); if (hit !== undefined) void applyAuto(hit); });
   if (useAuto.getState().on) void window.uph?.watchFront(true);
+  window.uph?.onSoundInfo((flow) => set({ flow }));
   window.uph?.onSoundEnd((silent) => void serial(() => silent ? halt(true, tx("Bu bilgisayarın ses sürücüsü ses modunda sesi kesiyor. Mod kapatıldı, sesin eski haline alındı.")) : halt(false, tx("Windows'ta başka bir ses çıkışı seçildiği için ses modu durdu. Yeniden açmak için modu seç."))));
 }

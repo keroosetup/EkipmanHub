@@ -10,7 +10,7 @@ vi.mock("../src/adapters/registry", () => ({
 const { applySetting, connect, setSite, start, useHub } = await import("../src/core/store");
 const raw: RawHid[] = [{ vendorId: 0x36a7, productId: 0xa887, product: "Mouse", usagePage: 1, usage: 2, interface: 0, path: "p" } as RawHid];
 let push: (l: RawHid[]) => void = () => {}; const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)), ID = "36a7:a887:";
-vi.stubGlobal("window", { uph: { language() {}, onUpdate() {}, updateInfo: async () => ({ version: "1.0.0", now: { state: "idle" }, store: false }), onHidChanged: (f: typeof push) => { push = f; }, listHid: async () => ({ devices: [], error: null }), products: async () => [], onProducts() {}, onFront() {}, onSoundEnd() {}, battery() {}, gate: async () => true } });
+vi.stubGlobal("window", { uph: { language() {}, onUpdate() {}, updateInfo: async () => ({ version: "1.0.0", now: { state: "idle" }, store: false }), onHidChanged: (f: typeof push) => { push = f; }, listHid: async () => ({ devices: [], error: null }), products: async () => [], onProducts() {}, onFront() {}, onSoundEnd() {}, onSoundInfo() {}, battery() {}, gate: async () => true } });
 await start();
 beforeEach(async () => { box.asleep = false; box.slow = 0; push([]); await wait(20); box.open = box.made = 0; });
 

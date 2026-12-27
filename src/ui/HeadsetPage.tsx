@@ -15,7 +15,7 @@ const TABS = [["mode", tx("Ses modu")], ["mic", tx("Mikrofon")], ["eq", tx("Ekol
 export function HeadsetPage({ device }: { device: Peripheral }) {
   const start = () => savedEq()[soundKey(device)]?.gains ?? [...MODES[0]!.gains];
   const [gains, setGains] = useState<number[]>(start), [live, setLive] = useState<number[]>(start), [tab, setTab] = useState<(typeof TABS)[number][0]>("mode"), [micLabel, setMic] = useState<string | null>(null);
-  const on = useSound((s) => s.on === soundKey(device)), busy = useSound((s) => s.busy), problem = useSound((s) => s.problem), auto = useSound((s) => s.auto);
+  const on = useSound((s) => s.on === soundKey(device)), busy = useSound((s) => s.busy), problem = useSound((s) => s.problem), auto = useSound((s) => s.auto), flow = useSound((s) => s.flow);
   useEffect(() => { void navigator.mediaDevices?.enumerateDevices().then((l) => setMic(endpointOf(device, "audioinput", l)?.label ?? null)); }, [device.id]);
   const now = auto ? MODES.find((m) => m.id === auto.mode)!.gains : on ? live : MODES[0]!.gains, mode = modeOf(now), preset = PRESETS.find((p) => p.gains.every((g, i) => g === gains[i]))?.name;
   const apply = async (next: number[]) => { setGains(next); const bad = await send(device, next); if (bad) return notify(bad, "bad"); setLive(next); notify(next.every((g) => g === 0) ? tx("Ses modu kapatıldı.") : tx("Ses ayarı uygulandı.")); };
@@ -28,7 +28,8 @@ export function HeadsetPage({ device }: { device: Peripheral }) {
         <Caps label={tx("Ses modu")} disabled={busy} options={MODES.map((x) => ({ value: x.id, label: x.name }))} value={mode} onPick={(id) => void apply([...MODES.find((x) => x.id === id)!.gains])} />
         <p className="mt-2 text-dim">{busy ? tx("Ses modu açılıyor…") : MODES.find((x) => x.id === mode)?.help ?? tx("Şu an kendi ekolayzer ayarın çalışıyor.")}</p>
         {!on && !busy && problem && <p role="status" className="mt-2 max-w-[62ch] text-amber">{tx(problem)}</p>}
-        {on && <p className="mt-2 max-w-[62ch] text-dim">{tx("Mod açıkken Windows'un ses listesinde başka bir çıkış seçili ve sessiz görünür, bu normal: ses kulaklığına uygulamanın içinden gelir. Kapatınca eski haline döner.")}</p>}</Row><AutoMode /><AtLogin /></>}
+        {on && <p className="mt-2 max-w-[62ch] text-dim">{tx("Mod açıkken Windows'un ses listesinde başka bir çıkış seçili ve sessiz görünür, bu normal: ses kulaklığına uygulamanın içinden gelir. Kapatınca eski haline döner.")}</p>}
+        {on && flow === "ok" && <p role="status" className="mt-2">{tx("Ses kulaklığına ulaşıyor.")}</p>}{on && flow === "lost" && <p role="status" className="mt-2 max-w-[62ch] text-amber">{tx("Ses alınıyor ama kulaklığın çıkışından geçmiyor. Modu kapatıp yeniden aç.")}</p>}</Row><AutoMode /><AtLogin /></>}
       {tab === "mic" && micLabel && <MicPanel key={plainLabel(micLabel)} label={micLabel} />}
       {tab === "eq" && <Row label={tx("Ekolayzer")} help={tx("Hazır bir ayar seç veya çubukları kendin oynat.")}>
         <Caps label={tx("Hazır ayarlar")} options={PRESETS.map((p) => ({ value: p.name, label: p.name }))} value={preset} onPick={(n) => slide([...PRESETS.find((p) => p.name === n)!.gains])} />
