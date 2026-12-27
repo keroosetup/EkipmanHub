@@ -1,5 +1,6 @@
 import { BRANDS, findBrand } from "./catalog";
 import USB from "./ids.json";
+import { madName } from "./madlions";
 import KINDS from "./kinds.json";
 import VIA from "./via.json";
 import { headsetName, headsetVendor } from "./headsets";
@@ -84,12 +85,12 @@ export function groupDevices(raw: RawHid[]): Peripheral[] {
     const manufacturer = list.find((d) => d.manufacturer?.trim())?.manufacturer?.trim() ?? "";
     const product = list.find((d) => d.product?.trim())?.product?.trim() ?? "";
     // 093a:522c kimliğini Incott da kullanır; cihaz adını söylüyorsa ona inanılır.
-    const known = /incott/i.test(product) ? undefined : vendorId === 0x2e3c && productId === 0xc365 ? wraithKeyboard(product) : KNOWN[`${hex(vendorId)}:${hex(productId)}`];
+    const known = /incott/i.test(product) ? undefined : vendorId === 0x2e3c && productId === 0xc365 ? wraithKeyboard(product) : KNOWN[`${hex(vendorId)}:${hex(productId)}`] ?? madName(vendorId, productId);
     const headset = headsetName(vendorId, productId), listed = known ? undefined : IDS[`${hex(vendorId)}:${hex(productId)}`];
     const brand = findBrand({ vendorId, name: known ?? headset ?? product, manufacturer }, listed?.[0]);
     const model = listed?.[2] && brand?.id === listed[0] && VAGUE.test(product) ? (brand.match.test(listed[2]) ? listed[2] : `${BRANDS.find((b) => b.id === listed[0])!.name.split(" / ")[0]} ${listed[2]}`) : undefined;
     const name = known ?? headset ?? model ?? (product || (brand ? tx("{0} cihazı", brand.name) : tx("Bilinmeyen cihaz {0}", `${hex(vendorId)}:${hex(productId)}`)));
-    const full = `${manufacturer} ${known ?? ""} ${product}`, both = BOTH.has(`${hex(vendorId)}:${hex(productId)}`), type = both ? "m" : listed?.[1] ?? KIND.get(`${hex(vendorId)}:${hex(productId)}`), has = (u: number) => list.some((d) => d.usagePage === 1 && d.usage === u);
+    const full = `${manufacturer} ${known ?? ""} ${product}`, both = BOTH.has(`${hex(vendorId)}:${hex(productId)}`), type = both ? "m" : madName(vendorId, productId) ? "k" : listed?.[1] ?? KIND.get(`${hex(vendorId)}:${hex(productId)}`), has = (u: number) => list.some((d) => d.usagePage === 1 && d.usage === u);
     const out = !headset && notGear(list), category = headset ? "audio" : out ? "accessory" : detectCategory(full, list, brand?.categories, type);
     // İki sırayı da dene: sonuç değişiyorsa tür kesin değildir.
     const unsure = !out && (both || !headset && has(2) && has(6) && detectCategory(full, list.map((d) => (d.usagePage === 1 && (d.usage === 2 || d.usage === 6) ? { ...d, usage: 8 - d.usage } : d)), brand?.categories, type) !== category);

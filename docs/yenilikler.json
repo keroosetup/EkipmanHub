@@ -1,4 +1,5 @@
 [
+ {"surum":"1.8.1","tarih":"2026-12-27","notlar":["MAD68 ve MAD68 V2 artık ayrı sürücü sayfası açıyor","Madlions klavyelerin model adı doğru yazıyor"]},
  {"surum":"1.8.0","tarih":"2026-12-27","notlar":["Ses modu seçilince bazı dizüstülerde sesin tamamen kesilmesi için yeni ses alma yöntemi eklendi","Ses modu açıkken sesin kulaklığa ulaşıp ulaşmadığı ekranda yazıyor; ses gelmezse mod kendiliğinden kapanıyor"]},
  {"surum":"1.7.9","tarih":"2026-12-27","notlar":["Ses modu açıkken Windows'taki sessiz simgesine basınca kulaklığın susması düzeltildi","Ses sürücüsü ses modunda sesi keserse mod kendiliğinden kapanıyor ve ses eski haline dönüyor"]},
  {"surum":"1.7.8","tarih":"2026-12-27","notlar":["Rampage BLITZ kablosuz kulaklık, USB alıcısından adıyla tanınıyor"]},

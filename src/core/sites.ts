@@ -11,7 +11,9 @@ const both = (brand: string, site: Site): Row[] => [[brand, "keyboard", site], [
 const TABLE: Row[] = [
   ["wraith", "keyboard", S("wraith-klavye", "Wraith", "https://wraith.software/", true)],
   ["wraith", "mouse", S("wraith-mouse", "Wraith W1", "https://www.w1.software/", true)],
-  ["fgg-madlions", "keyboard", S("fgg", "FGG HUB", "https://v2-hub.fgg.com.cn/#/hub", true)],
+  // Aynı marka, iki ayrı sayfa: ilk sürüm hub.fgg, V2 v2-hub (kullanıcı bildirdi, 27.12.2026). Numarası tanınmayan yeni modeller V2 sayfasına gider.
+  ["fgg-madlions", "keyboard", S("fgg-ilk", "FGG HUB (ilk sürüm)", "https://hub.fgg.com.cn/", true), /^MADLIONS (?!.*\bV2\b)/],
+  ["fgg-madlions", "keyboard", S("fgg", "FGG HUB V2", "https://v2-hub.fgg.com.cn/#/hub", true)],
   ["wooting", "keyboard", { ...S("wooting", "Wootility", "https://wootility.io/"), need: [1440, 810] }],
   ["keychron", "keyboard", S("keychron", "Keychron Launcher", "https://launcher.keychron.com/")],
   ["arbiter-studio", "keyboard", S("arbiter", "Arbiter", "https://app.arbiterstudio.com/")],
@@ -103,6 +105,8 @@ export const COMMON: Record<"mouse" | "keyboard", readonly Site[]> = {
 export const isCommon = (s: Site): boolean => s.key.startsWith("ortak-");
 export const SITES: readonly Site[] = [...new Map([...TABLE.map((t) => t[2]), VIA_SITE, ...COMMON.keyboard, ...COMMON.mouse].map((s) => [s.key, s])).values()];
 export const siteFor = (brandId: string | null, category: Category, model = ""): Site | null => TABLE.find((t) => t[0] === brandId && t[1] === category && (!t[3] || t[3].test(model)))?.[2] ?? null;
+/** Madlions klavyesi sayfada çıkmazsa denenecek öbür sürümün sayfası. */
+export const otherVersion = (s: Site): Site | null => (s.key === "fgg" || s.key === "fgg-ilk" ? SITES.find((x) => x.key === (s.key === "fgg" ? "fgg-ilk" : "fgg")) ?? null : null);
 export const sitesOf = (brandId: string): Site[] => [...new Map(TABLE.filter((t) => t[0] === brandId).map((t) => [t[2].key, t[2]])).values()];
 /** Sayfa kendi alan adının içinde gezebilir (örneğin legacy.w1.software), dışarı çıkamaz. */
 export function onSite(site: Site, url: string): boolean {

@@ -691,5 +691,7 @@
 "Mod açıkken Windows'un ses listesinde başka bir çıkış seçili ve sessiz görünür, bu normal: ses kulaklığına uygulamanın içinden gelir. Kapatınca eski haline döner.": "While a mode is on, Windows shows another output as selected and muted. This is normal: the sound reaches your headset through the app. It goes back when you turn the mode off.",
 "Bu bilgisayarın ses sürücüsü ses modunda sesi kesiyor. Mod kapatıldı, sesin eski haline alındı.": "This computer's audio driver cuts the sound in sound modes. The mode was turned off and your sound was restored.",
 "Ses kulaklığına ulaşıyor.": "Sound is reaching your headset.",
-"Ses alınıyor ama kulaklığın çıkışından geçmiyor. Modu kapatıp yeniden aç.": "Sound is captured but does not pass through the headset output. Turn the mode off and on again."
+"Ses alınıyor ama kulaklığın çıkışından geçmiyor. Modu kapatıp yeniden aç.": "Sound is captured but does not pass through the headset output. Turn the mode off and on again.",
+"Klavyen çıkmıyorsa: V2 sayfası": "Keyboard not showing? V2 page",
+"Klavyen çıkmıyorsa: ilk sürüm sayfası": "Keyboard not showing? First version page"
 }

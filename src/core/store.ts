@@ -1,3 +1,4 @@
+import { madName } from "./madlions";
 import { lang, saveLang, tx, type Lang } from "./dil";
 import { create } from "zustand";
 import { DEMO_KEYBOARD, DEMO_MOUSE } from "../adapters/demo";
@@ -111,7 +112,7 @@ export function openDevice(id: string) {
 export function deviceSite(d: Peripheral, pick: Product | undefined): Site | null {
   if (d.demo) return null;
   const chosen = pick ? BRANDS.find((b) => sameBrand(pick, b.name))?.id ?? null : null;
-  return siteFor(sharedId(d) ? chosen ?? d.brandId : d.brandId ?? chosen, d.category, `${d.name} ${pick?.title ?? ""}`);
+  return siteFor(sharedId(d) ? chosen ?? d.brandId : d.brandId ?? chosen, d.category, d.brandId === "fgg-madlions" ? madName(d.vendorId, d.productId) ?? "" : `${d.name} ${pick?.title ?? ""}`);
 }
 const ATK_FAMILY = ["atk", "vxe", "vgn", "velota"];
 /** Kimliğinden markası belli olan cihaza başka markanın modeli verilemez: RS7 takılıyken W65 seçilip Wraith sayfası açılmasın. */

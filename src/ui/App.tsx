@@ -6,7 +6,7 @@ import { BRANDS } from "../core/catalog";
 import { JACK_ID, sharedId } from "../core/enumeration";
 import { linkState, LINK_TEXT } from "../core/link-state";
 import { notPlugged } from "../core/known";
-import { VIA_SITE, type Site } from "../core/sites";
+import { VIA_SITE, type Site, otherVersion } from "../core/sites";
 import { allDevices, closeTab, deviceSite, connect, openDevice, setDemo, setPick, mainDevices, setColor, setHidden, setShowUnknown, setBatteryAlert, setLang, useHub, setKind } from "../core/store";
 import type { Category, KeyboardState, MouseState, Peripheral, TransportKind } from "../core/types";
 import { CatalogPage } from "./CatalogPage";
@@ -151,13 +151,13 @@ function DevicePage({ device }: { device: Peripheral }) {
   // Uygulamanın kendi sürücüsü bu modele bağlanamazsa üreticinin sayfası kendiliğinden açılır.
   const asked = useRef(false), stuck = !!site && !site.download && !!x && !x.loading && !x.client;
   useEffect(() => { if (stuck && !asked.current) { asked.current = true; setWeb(true); } }, [stuck]);
-  const [common, setCommon] = useState<Site | null>(null);
+  const [common, setCommon] = useState<Site | null>(null), other = site && otherVersion(site);
   const locked = sharedId(device) && x?.kind === "mouse" && !(st as MouseState | null)?.dpiLimits;
   if (common) return <>
     <header className="mb-3 flex items-center gap-3"><h1 className="flex-1 truncate text-xl font-semibold">{name}</h1><button type="button" className="cap" onClick={() => setCommon(null)}>{tx("Geri dön")}</button><SiteReload /></header>
     <SitePage site={common} device={device} /></>;
   if (site && web) return <>
-    <header className="mb-3 flex items-center gap-3"><h1 className="flex-1 truncate text-xl font-semibold">{name}</h1>{!site.first && <button type="button" className="cap" onClick={() => { asked.current = true; setWeb(false); }}>{tx("Uygulamanın kendi sayfası")}</button>}<SiteReload /></header>
+    <header className="mb-3 flex items-center gap-3"><h1 className="flex-1 truncate text-xl font-semibold">{name}</h1>{!site.first && <button type="button" className="cap" onClick={() => { asked.current = true; setWeb(false); }}>{tx("Uygulamanın kendi sayfası")}</button>}{other && <button type="button" className="cap" onClick={() => setCommon(other)}>{other.key === "fgg" ? tx("Klavyen çıkmıyorsa: V2 sayfası") : tx("Klavyen çıkmıyorsa: ilk sürüm sayfası")}</button>}<SiteReload /></header>
     <SitePage site={site} device={device} /></>;
   if (device.category === "audio") return <><div className="flex items-start gap-4"><h1 className="flex-1 text-2xl font-semibold">{name}</h1>{site && <button type="button" className="cap" onClick={() => (site.download ? void window.uph?.siteDownload(site.key) : setWeb(true))}>{site.download ? tx("{0} indirme sayfası", site.name) : tx("{0} sayfasını aç", site.name)}</button>}</div><p className="mt-1 mb-5 text-dim">{device.id === JACK_ID ? tx("3,5 mm girişte") : tx("USB ile takılı")}</p><HeadsetPage device={device} /></>;
   if (device.category === "mic") return <><h1 className="text-2xl font-semibold">{name}</h1><p className="mt-1 mb-5 text-dim">{device.vendorId ? tx("USB ile takılı") : tx("Bilgisayarın kendi girişi")}</p><MicPanel label={device.audioMatch ?? device.name} /></>;
