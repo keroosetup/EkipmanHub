@@ -5,6 +5,7 @@ import { net } from "electron";
 import { clearOldEq } from "./eq";
 import { createSound } from "./sound";
 import { spawn } from "node:child_process";
+import type { UpdateState } from "../src/core/release";
 import { createStore, createUpdater, HOME, STORE } from "./update";
 import { askStore } from "./magaza";
 import { cutGet, cutLoad, cutSave, loadAll, loadImage } from "./products";
@@ -159,24 +160,26 @@ else {
       return readFile(file, "utf8");
     });
 
-    const updater = createUpdater({ dir: host.dir, version: host.version, base: host.base, home: (!app.isPackaged && process.env.EKIPMAN_TEST) || HOME, files: host.fs.promises, get: (url) => net.fetch(url, { cache: "no-store" }), say: (s) => { if (win && !win.isDestroyed()) win.webContents.send("update:state", s); } });
+    const tell = (s: UpdateState) => { if (win && !win.isDestroyed()) win.webContents.send("update:state", s); };
+    const updater = createUpdater({ dir: host.dir, version: host.version, base: host.base, home: (!app.isPackaged && process.env.EKIPMAN_TEST) || HOME, files: host.fs.promises, get: (url) => net.fetch(url, { cache: "no-store" }), say: (s) => { if (!(process.windowsStore && s.state === "setup")) tell(s); } });
+    // Store sürümü de küçük güncellemeleri kendi indirir. Yalnızca motor değişirse kurulum gerekir; onu Windows, Store paketiyle yapar.
     const shop = createStore({
       version: host.version, get: (url) => net.fetch(url, { cache: "no-store" }), ask: (args, onPart, wait) => askStore(path.join(process.resourcesPath, "magaza.exe"), args, onPart, wait),
       window: () => { const b = win && !win.isDestroyed() ? win.getNativeWindowHandle() : null; return b?.length === 8 ? String(b.readBigInt64LE()) : null; },
-      open: () => shell.openExternal(STORE), say: (s) => { if (win && !win.isDestroyed()) win.webContents.send("update:state", s); },
+      open: () => shell.openExternal(STORE), say: tell,
     });
-    ipcMain.handle("update:info", () => ({ version: host.version, now: process.windowsStore ? shop.state() : updater.state(), store: !!process.windowsStore }));
-    ipcMain.handle("update:check", () => (process.windowsStore ? shop.check() : updater.check()));
+    const engine = () => !!process.windowsStore && updater.state().state === "setup", lookNew = async () => { const s = await updater.check(); return engine() ? shop.check() : s; };
+    ipcMain.handle("update:info", () => ({ version: host.version, now: engine() ? shop.state() : updater.state(), store: !!process.windowsStore }));
+    ipcMain.handle("update:check", () => lookNew());
     ipcMain.handle("update:apply", async () => {
-      if (process.windowsStore) { await shop.apply(); return; }
+      if (engine()) { await shop.apply(); return; }
       const s = updater.state().state;
       if (s === "ready") { app.relaunch({ args: process.argv.slice(1).filter((a) => a !== "--gizli") }); app.quit(); }
       else if (s === "setup") { const file = await updater.setup(); if (file) { spawn(file, ["--updated"], { detached: true, stdio: "ignore" }).unref(); app.quit(); } }
     });
     // Pencere çizildiyse yeni sürüm sağlamdır; deneme sayacı silinir.
     ipcMain.once("ui:ready", () => { host.fs.rm(path.join(host.dir, "deneme.json"), { force: true }, () => undefined); });
-    if (!process.windowsStore && (app.isPackaged || process.env.EKIPMAN_TEST)) { setTimeout(() => void updater.check(), 4000); setInterval(() => void updater.check(), 6 * 36e5); }
-    if (process.windowsStore) { setTimeout(() => void shop.check(), 4000); setInterval(() => void shop.check(), 6 * 36e5); }
+    if (app.isPackaged || process.env.EKIPMAN_TEST) { setTimeout(() => void lookNew(), 4000); setInterval(() => void lookNew(), 6 * 36e5); }
 
     createWindow();
     try {
