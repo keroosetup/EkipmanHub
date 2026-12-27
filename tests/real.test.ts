@@ -64,7 +64,7 @@ test("mouse köprüsü yalnızca değişeni yazar, kapalı ayarı göstermez", a
 import { audioDevices, groupDevices, JACK_ID } from "../src/core/enumeration";
 import { mainDevices } from "../src/core/store";
 import { shortTitle } from "../src/core/products";
-import { contentBox } from "../src/ui/ShopImage";
+import { contentBox } from "../src/core/contentBox";
 test("ana sayfada yalnızca tanınan klavye, mouse ve kulaklık", () => {
   const d = [...groupDevices([{ vendorId: 0x373b, productId: 1, product: "ATK RS7 Air Klavye" }, { vendorId: 9, productId: 9, product: "LED Controller" }, { vendorId: 8, productId: 8, product: "USB Keyboard" }, { vendorId: 7, productId: 7, product: "Xbox Controller" }, { vendorId: 0x093a, productId: 0x522c, product: "2.4G Mouse" }]),
     ...audioDevices([{ kind: "audiooutput", label: "Hoparlör (Realtek(R) Audio)", deviceId: "a" }, { kind: "audiooutput", label: "LG Monitör (NVIDIA High Definition Audio)", deviceId: "b" }, { kind: "audiooutput", label: "Kulaklık (HyperX Cloud) (0951:16a4)", deviceId: "c" }])];

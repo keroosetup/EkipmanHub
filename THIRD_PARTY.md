@@ -47,3 +47,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## U-2-Net (public/model/u2netp.onnx)
+
+Model: U²-Net (küçük sürüm), Xuebin Qin ve arkadaşları, https://github.com/xuebinqin/U-2-Net. ONNX dosyası: https://github.com/danielgatis/rembg (MIT). U-2-Net lisansı Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+## ONNX Runtime Web
+
+MIT License, Copyright (c) Microsoft Corporation. https://github.com/microsoft/onnxruntime/blob/main/LICENSE

@@ -1,51 +1,46 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { cutBackground } from "../core/cutout";
 import { TYPE, type Product } from "../core/products";
 
-/** Kenardaki boşluğu (saydam veya beyaz) bulur; ürün kartta büyük görünsün diye kırpılır. */
-export function contentBox(px: Uint8ClampedArray, w: number, h: number, cut = false): { x: number; y: number; w: number; h: number } | null {
-  const empty = (i: number) => px[i + 3]! < 12 || (!cut && px[i]! > 246 && px[i + 1]! > 246 && px[i + 2]! > 246);
-  let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!empty((y * w + x) * 4)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
-}
-const done = new Map<string, string>(), used = new Set<string>();
+const done = new Map<string, string>(), running = new Map<string, Promise<string | null>>();
 /** Program açılırken bir kez: önceden hazırlanmış görselleri belleğe alır, böylece kartlar ilk karede dolu gelir. */
 export async function warmImages() { for (const [k, v] of Object.entries((await window.uph?.cutLoad().catch(() => null)) ?? {})) done.set(k, v); }
-const keepOnDisk = (key: string, data?: string) => { if (!key.startsWith("1400:") || used.has(key)) return; used.add(key); void window.uph?.cutSave(key, data).catch(() => undefined); };
-/** Arka planı saydam yapar, boşluğu kırpar. */
-export async function trim(url: string, holes = false): Promise<string> { return (await clean(url, holes)).url; }
-/** ok: ürün saydam zeminde; değilse fotoğrafın arka planı ayrılamamıştır. */
-export async function clean(url: string, holes = false): Promise<{ url: string; ok: boolean }> {
-  const img = new Image(); img.src = url; await img.decode();
-  const W = img.naturalWidth, H = img.naturalHeight, c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true })!;
-  c.width = W; c.height = H; g.drawImage(img, 0, 0);
-  const data = g.getImageData(0, 0, W, H), cut = cutBackground(data.data, W, H, holes), b = contentBox(data.data, W, H, cut);
-  let clear = 0; for (const i of [3, (W - 1) * 4 + 3, (H - 1) * W * 4 + 3, W * H * 4 - 1]) if (data.data[i]! < 12) clear++;
-  const ok = cut || clear >= 3;
-  if (!b || (!cut && b.w > W * 0.95 && b.h > H * 0.95)) return { url, ok };
-  if (cut) g.putImageData(data, 0, 0);
-  const o = document.createElement("canvas"); o.width = b.w; o.height = b.h; o.getContext("2d")!.drawImage(c, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
-  return { url: o.toDataURL("image/webp", 0.96), ok };
+
+/* Arka plan silme ayrı iş parçacığında yapılır; ekran takılmaz. Model yalnızca ilk sahneli fotoğrafta yüklenir. */
+let worker: Worker | null = null, turn = 0; const waiting = new Map<number, (r: { data?: string | null; next?: boolean }) => void>();
+function photoWorker(): Worker {
+  if (worker) return worker;
+  worker = new Worker(new URL("../core/photo.worker.ts", import.meta.url), { type: "module" });
+  worker.onmessage = async (e: MessageEvent) => {
+    if (e.data.model) { const m = await window.uph?.photoModel().catch(() => null); worker!.postMessage({ model: m ?? null }); return; }
+    waiting.get(e.data.id)?.(e.data);
+  };
+  worker.onerror = (e) => { console.error("Fotoğraf işleyici:", e.message); worker?.terminate(); worker = null; for (const f of waiting.values()) f({ data: null }); };
+  return worker;
+}
+/** Adaylar sırayla verilir; ilk temiz olan yeterse kalanlar hiç indirilmez. */
+async function isolate(images: readonly string[], width: number, audio: boolean): Promise<string | null> {
+  const id = ++turn, w = photoWorker(); let at = 0, sent = 0;
+  return new Promise((resolve) => {
+    const step = async () => { let raw: string | null | undefined = null; while (at < images.length && !raw) raw = await window.uph?.productImage(images[at++]!, width).catch(() => null); if (raw) { sent++; w.postMessage({ id, raw, audio }); } else if (sent) w.postMessage({ id, end: true, audio }); else { waiting.delete(id); resolve(null); } };
+    waiting.set(id, (r) => { if (r.next) void step(); else { waiting.delete(id); resolve(r.data ?? null); } }); void step();
+  });
 }
 async function load(product: Product, width: number): Promise<string | null> {
-  const key = `${width}:${product.image}`, hit = done.get(key); if (hit) { keepOnDisk(key); return hit; }
-  let first: string | null = null;
-  // Arka planı temiz ayrılan ilk fotoğraf kullanılır; hiçbiri olmazsa mağazanın ana fotoğrafı.
-  for (const image of [product.image, ...(product.more ?? [])]) {
-    const raw = await window.uph?.productImage(image, width).catch(() => null); if (!raw) continue;
-    const c = await clean(raw, TYPE.audio!.test(product.type)).catch(() => ({ url: raw, ok: false })); first ??= c.url;
-    if (c.ok) { done.set(key, c.url); keepOnDisk(key, c.url); return c.url; }
-  }
-  if (first) { done.set(key, first); keepOnDisk(key, first); } return first;
+  const key = `${width}:${product.image}`, hit = done.get(key); if (hit) { void window.uph?.cutSave(key).catch(() => undefined); return hit; }
+  const busy = running.get(key); if (busy) return busy;
+  const job = (async (): Promise<string | null> => {
+    const data: string | null | undefined = (await window.uph?.cutGet(key).catch(() => null)) ?? (await isolate([product.image, ...(product.more ?? [])], width, TYPE.audio!.test(product.type)).then((d) => { if (d) void window.uph?.cutSave(key, d).catch(() => undefined); return d; }));
+    if (data) done.set(key, data); return data ?? null;
+  })().finally(() => running.delete(key));
+  running.set(key, job); return job;
 }
 /** Görsel bir kez diske indirilir; sonraki açılışlarda internet gerekmez. */
-export function ShopImage({ product, width, className, fallback }: { product: Product; width: number; className: string; fallback: ReactNode }) {
+export function ShopImage({ product, width, className, fallback, none }: { product: Product; width: number; className: string; fallback: ReactNode; /** Temiz fotoğrafı olmayan üründe gösterilir. */ none?: ReactNode }) {
   const [src, setSrc] = useState<string | null | undefined>(() => done.get(`${width}:${product.image}`)), box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     let live = true; setSrc(done.get(`${width}:${product.image}`));
-    const seen = new IntersectionObserver((e) => { if (!e.some((x) => x.isIntersecting)) return; seen.disconnect(); void load(product, width).then((v) => { if (live) setSrc(v); }); }, { rootMargin: "200px" });
+    const seen = new IntersectionObserver((e) => { if (!e.some((x) => x.isIntersecting)) return; seen.disconnect(); void load(product, width).then((v) => { if (live) setSrc(v); }); }, { rootMargin: "500px" });
     seen.observe(box.current!); return () => { live = false; seen.disconnect(); };
   }, [product.image, width]);
-  return <span ref={box} className="block h-full w-full">{src ? <img src={src} decoding="sync" alt={product.title} className={className} onError={() => setSrc(null)} /> : fallback}</span>;
+  return <span ref={box} className="block h-full w-full">{src ? <img src={src} decoding="sync" alt={product.title} className={className} onError={() => setSrc(null)} /> : src === null ? none ?? fallback : fallback}</span>;
 }

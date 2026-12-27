@@ -99,18 +99,25 @@ export async function loadImage(dir: string, url: string, width: number, get: Fe
   } catch { return null; }
 }
 
-/** Son kullanılan 24 hazır görsel: ana sayfa ilk karede dolu gelsin. */
+/** Arkası silinmiş görseller. Büyük olanlar "b-", liste için küçük olanlar "k-" ile başlar. */
+const READY = "hazir2", MAX_READY = 6000, cutFile = (dir: string, key: string) => path.join(dir, READY, `${key.startsWith("1400:") ? "b" : "k"}-${createHash("sha256").update(key).digest("hex").slice(0, 32)}`);
+const readCut = async (file: string) => { const { key, data } = JSON.parse(await readFile(file, "utf8")); return typeof key === "string" && /^data:image\//.test(data) ? { key, data: data as string } : null; };
+/** Son kullanılan 24 büyük görsel: ana sayfa ilk karede dolu gelsin. Çok eski olanlar ve eski yöntemle hazırlananlar silinir. */
 export async function cutLoad(dir: string): Promise<Record<string, string>> {
-  const at = path.join(dir, "hazir"), out: Record<string, string> = {};
+  const at = path.join(dir, READY), out: Record<string, string> = {}; void rm(path.join(dir, "hazir"), { recursive: true, force: true }).catch(() => undefined);
   try {
     const files = (await Promise.all((await readdir(at)).map(async (f) => ({ f, t: (await stat(path.join(at, f))).mtimeMs })))).sort((a, b) => b.t - a.t);
-    for (const { f } of files.slice(24)) await rm(path.join(at, f), { force: true });
-    await Promise.all(files.slice(0, 24).map(async ({ f }) => { const { key, data } = JSON.parse(await readFile(path.join(at, f), "utf8")); if (typeof key === "string" && /^data:image\//.test(data)) out[key] = data; }));
+    for (const { f } of files.slice(MAX_READY)) await rm(path.join(at, f), { force: true });
+    await Promise.all(files.filter((x) => x.f.startsWith("b-")).slice(0, 24).map(async ({ f }) => { const c = await readCut(path.join(at, f)).catch(() => null); if (c) out[c.key] = c.data; }));
   } catch { /* henüz görsel yok */ }
   return out;
 }
+export async function cutGet(dir: string, key: unknown): Promise<string | null> {
+  if (typeof key !== "string") return null; const file = cutFile(dir, key);
+  try { const c = await readCut(file), t = new Date(); if (c?.key !== key) return null; void utimes(file, t, t).catch(() => undefined); return c.data; } catch { return null; }
+}
 /** data boşsa yalnızca "yeni kullanıldı" diye işaretler. */
 export async function cutSave(dir: string, key: unknown, data?: unknown): Promise<void> {
-  if (typeof key !== "string") return; const file = path.join(dir, "hazir", createHash("sha256").update(key).digest("hex").slice(0, 32));
+  if (typeof key !== "string") return; const file = cutFile(dir, key);
   try { if (data == null) { const t = new Date(); await utimes(file, t, t); } else if (typeof data === "string" && /^data:image\//.test(data) && data.length < 2e7) { await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, JSON.stringify({ key, data })); } } catch { /* yer yoksa görsel bir sonraki sefer yeniden hazırlanır */ }
 }

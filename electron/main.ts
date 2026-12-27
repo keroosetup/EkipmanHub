@@ -1,12 +1,12 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, shell, Tray } from "electron";
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { net } from "electron";
 import { clearOldEq } from "./eq";
 import { createSound } from "./sound";
 import { spawn } from "node:child_process";
 import { createUpdater, HOME } from "./update";
-import { cutLoad, cutSave, loadAll, loadImage } from "./products";
+import { cutGet, cutLoad, cutSave, loadAll, loadImage } from "./products";
 import { createSite } from "./site";
 import { SITES } from "../src/core/sites";
 import { pct, tx, useLang } from "../src/core/dil";
@@ -98,7 +98,8 @@ else {
     let products: ReturnType<typeof loadAll> | null = null;
     ipcMain.handle("products:list", async () => { products ??= loadAll(store, get, (list) => win?.webContents.send("products:changed", list)); const list = await products; if (!list.length) products = null; return list; });
     // Hazırlanmış (arka planı silinmiş) görseller diskte durur; sonraki açılışta işlem yapılmadan gelir.
-    ipcMain.handle("cut:load", () => cutLoad(store)); ipcMain.handle("cut:save", (_e, key, data) => cutSave(store, key, data));
+    ipcMain.handle("cut:load", () => cutLoad(store)); ipcMain.handle("cut:get", (_e, key) => cutGet(store, key));
+    ipcMain.handle("cut:model", async () => { const at = path.join(__dirname, "../dist"), wasm = (await readdir(path.join(at, "assets"))).find((f) => /^ort-wasm.*\.wasm$/.test(f))!; return { net: await readFile(path.join(at, "model/u2netp.onnx")), wasm: await readFile(path.join(at, "assets", wasm)) }; }); ipcMain.handle("cut:save", (_e, key, data) => cutSave(store, key, data));
     ipcMain.handle("products:image", (_e, url: string, width: number) => loadImage(store, String(url), Number(width), get));
     const eqDir = path.join(process.env.ProgramFiles ?? "C:\\Program Files", "EqualizerAPO", "config");
     void clearOldEq(eqDir);
