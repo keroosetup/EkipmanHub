@@ -28,6 +28,16 @@ const KNOWN: Record<string, string> = { "093a:522c": "Wraith W1" };
 /** Wraith klavyelerinin birden çok boyu (W60, W65, W75…) bu numarayı paylaşır: model yalnızca cihaz kendisi söylerse yazılır. */
 const wraithKeyboard = (product: string): string => { const n = /\bW[ -]?(\d{2,3})(?!\d)/i.exec(product)?.[1]; return n ? `Wraith W${n}` : tx("Wraith klavye"); };
 
+/** Windows'un sanal aygıtları, dokunmatik yüzey ve dokunmatik ekran: mouse veya klavye gibi görünürler ama değildirler. */
+const NOT_GEAR = /\bvirtual\b|hidmini|\bvhid|hidi2c|i2c[ -]?hid|touch ?(pad|screen|panel)|track ?pad|digitizer|dokunmatik|\bstylus\b/i;
+export const notGearName = (name: string): boolean => NOT_GEAR.test(name);
+/** USB ve Bluetooth cihazların Windows yolunda üretici numarası (vid) yazar; bilgisayarın içindekilerde ve sanal olanlarda yazmaz. */
+const inside = (d: RawHid): boolean => /^\\\\[?.]\\hid#/i.test(d.path ?? "") && !/vid[_&]/i.test(d.path!);
+const touch = (list: RawHid[]): boolean => list.some((d) => d.usagePage === 0x0d && (d.usage === 4 || d.usage === 5)) && !list.some((d) => d.usagePage === 1 && d.usage === 6);
+const notGear = (list: RawHid[]): boolean => list.every(inside) || touch(list) || list.some((d) => notGearName(`${d.manufacturer ?? ""} ${d.product ?? ""}`));
+/** Dizüstü: dokunmatik yüzeyi bilgisayarın içine (I2C) bağlıdır. */
+export const isLaptop = (raw: readonly RawHid[]): boolean => raw.some((d) => /hidi2c|i2c[ -]?hid/i.test(d.product ?? "") || (inside(d) && d.usagePage === 0x0d && d.usage === 5));
+
 export function detectTransport(paths: string[], name: string): TransportKind {
   const path = paths.join(" ").toLowerCase();
   // Windows Bluetooth HID hizmet kimlikleri: klasik {00001124-…}, LE {00001812-…}
@@ -80,9 +90,9 @@ export function groupDevices(raw: RawHid[]): Peripheral[] {
     const model = listed?.[2] && brand?.id === listed[0] && VAGUE.test(product) ? (brand.match.test(listed[2]) ? listed[2] : `${BRANDS.find((b) => b.id === listed[0])!.name.split(" / ")[0]} ${listed[2]}`) : undefined;
     const name = known ?? headset ?? model ?? (product || (brand ? tx("{0} cihazı", brand.name) : tx("Bilinmeyen cihaz {0}", `${hex(vendorId)}:${hex(productId)}`)));
     const full = `${manufacturer} ${known ?? ""} ${product}`, both = BOTH.has(`${hex(vendorId)}:${hex(productId)}`), type = both ? "m" : listed?.[1] ?? KIND.get(`${hex(vendorId)}:${hex(productId)}`), has = (u: number) => list.some((d) => d.usagePage === 1 && d.usage === u);
-    const category = headset ? "audio" : detectCategory(full, list, brand?.categories, type);
+    const out = !headset && notGear(list), category = headset ? "audio" : out ? "accessory" : detectCategory(full, list, brand?.categories, type);
     // İki sırayı da dene: sonuç değişiyorsa tür kesin değildir.
-    const unsure = both || !headset && has(2) && has(6) && detectCategory(full, list.map((d) => (d.usagePage === 1 && (d.usage === 2 || d.usage === 6) ? { ...d, usage: 8 - d.usage } : d)), brand?.categories, type) !== category;
+    const unsure = !out && (both || !headset && has(2) && has(6) && detectCategory(full, list.map((d) => (d.usagePage === 1 && (d.usage === 2 || d.usage === 6) ? { ...d, usage: 8 - d.usage } : d)), brand?.categories, type) !== category);
     return {
       id, vendorId, productId, manufacturer, name, serial: (list[0]!.serialNumber ?? "").trim(),
       category, ...(unsure ? { unsure } : {}),
@@ -114,8 +124,10 @@ export function audioDevices(list: { kind: string; label: string; deviceId: stri
       brandId: findBrand({ vendorId, name, manufacturer: "" })?.id ?? null, interfaces: [] });
   }
   // 3,5 mm girişe takılan kulaklık kendini tanıtmaz; tek bir kartta gösterilir, modeli kullanıcı seçer.
-  if (list.some((d) => d.kind === "audiooutput" && d.deviceId !== "default" && d.deviceId !== "communications" && !/\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i.test(d.label) && /realtek|high definition|hoparl|speaker|kulakl|headphone/i.test(d.label) && !/hdmi|displayport|nvidia|amd|intel.*(display|ekran)|virtual|cable|steam|voicemeeter|monit/i.test(d.label)))
-    seen.set(JACK_ID, { id: JACK_ID, vendorId: 0, productId: 1, name: tx("3,5 mm kulaklık"), manufacturer: "", serial: "", category: "audio", transport: "usb", brandId: null, interfaces: [] });
+  const jack = list.filter((d) => d.kind === "audiooutput" && d.deviceId !== "default" && d.deviceId !== "communications" && !/\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i.test(d.label) && /realtek|high definition|hoparl|speaker|kulakl|headphone/i.test(d.label) && !/hdmi|displayport|nvidia|amd|intel.*(display|ekran)|virtual|cable|steam|voicemeeter|monit/i.test(d.label));
+  if (jack.length)
+    seen.set(JACK_ID, { id: JACK_ID, vendorId: 0, productId: 1, name: tx("3,5 mm kulaklık"), manufacturer: "", serial: "", category: "audio", transport: "usb", brandId: null, interfaces: [],
+      ...(jack.some((d) => /kulakl|headphone|headset/i.test(d.label) && !/hoparl|speaker/i.test(d.label)) ? {} : { loose: true }) });
   return [...seen.values()];
 }
 
@@ -130,7 +142,7 @@ export function micDevices(list: { kind: string; label: string; deviceId: string
     if (ids ? headsets.some((h) => h.vendorId === vendorId && h.productId === productId) : headsets.some((h) => h.id === JACK_ID)) continue;
     const raw = (/\((.+)\)\s*$/.exec(label)?.[1] ?? label).replace(/^\d+- ?/, ""), brand = findBrand({ vendorId, name: raw, manufacturer: "" });
     const id = `mic:${ids ? `${ids[1]}:${ids[2]}`.toLowerCase() : "jack"}`;
-    if (!seen.has(id)) seen.set(id, { id, vendorId, productId, name: ids ? raw : tx("Bilgisayarın mikrofonu"), manufacturer: "", serial: "", category: "mic", transport: "usb", audioMatch: label, brandId: ids ? brand?.id ?? null : null, interfaces: [] });
+    if (!seen.has(id)) seen.set(id, { id, vendorId, productId, name: ids ? raw : tx("Bilgisayarın mikrofonu"), manufacturer: "", serial: "", category: "mic", transport: "usb", audioMatch: label, brandId: ids ? brand?.id ?? null : null, interfaces: [], ...(ids || /kulakl|headset/i.test(d.label) ? {} : { loose: true }) });
   }
   return [...seen.values()];
 }

@@ -13,6 +13,10 @@ export interface Peripheral {
   vendorId: number; productId: number;
   name: string; manufacturer: string; serial: string;
   category: Category;
+  /** Girişe kulaklık takıldığı kesin değil: Windows yalnızca hoparlör ya da mikrofon diyor. */
+  loose?: boolean;
+  /** Dizüstünün kendi hoparlörü veya mikrofonu. */
+  internal?: boolean;
   transport: TransportKind;
   brandId: string | null;
   /** Türü yalnızca arayüz sırasından tahmin edildi. */

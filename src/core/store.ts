@@ -5,7 +5,7 @@ import { resolveDriver } from "../adapters/registry";
 import { remember, type KnownDevice } from "./known";
 import { siteFor, type Site } from "./sites";
 import type { BasicKey, BasicState } from "./basic";
-import { audioDevices, groupDevices, micDevices, sharedId, typed } from "./enumeration";
+import { audioDevices, groupDevices, isLaptop, micDevices, notGearName, sharedId, typed } from "./enumeration";
 import type { UpdateState } from "./release";
 import { ensureAudio, rest, startEngine } from "./engine";
 import { keyId } from "./keys";
@@ -54,7 +54,7 @@ interface State {
 export const useHub = create<State>(() => ({
   raw: [], audio: [], showDemo: load("uph.demo", true), custom: load("uph.custom", []), kinds: load("uph.kinds", {}), scanError: null, scanned: false,
   products: [], picks: load("uph.picks", {}), colors: load("uph.colors", {}), hidden: load("uph.hidden", []), showUnknown: load("uph.unknown", false),
-  known: load("uph.known", []), site: null, menuOpen: false, version: "", fromStore: false, updating: false, update: { state: "idle" },
+  known: load<KnownDevice[]>("uph.known", []).filter((k) => !notGearName(k.name)), site: null, menuOpen: false, version: "", fromStore: false, updating: false, update: { state: "idle" },
   batteryAlert: load("uph.pil", true), tabs: [], photos: load("uph.photos", {}),
   view: { page: "home" }, sessions: {}, profiles: load("uph.profiles", []), macros: load("uph.macros", []), notice: null,
 }));
@@ -66,7 +66,7 @@ export function allDevices(s: Pick<State, "raw" | "audio" | "showDemo" | "custom
   for (const a of s.audio) {
     const twin = hid.find((h) => h.vendorId === a.vendorId && h.productId === a.productId);
     if (twin && a.category === "mic") hid.splice(hid.indexOf(twin), 1);
-    if (twin && a.category !== "mic") Object.assign(twin, { category: "audio", audioMatch: a.audioMatch }); else hid.push(a);
+    if (twin && a.category !== "mic") Object.assign(twin, { category: "audio", audioMatch: a.audioMatch }); else hid.push(a.loose && isLaptop(s.raw) ? { ...a, internal: true } : a);
   }
   const pointing = (k: string) => k === "mouse" || k === "keyboard";
   // Hem klavye hem mouse arayüzü olan tanınmayan cihaz: mouse zaten belliyse bu klavyedir, klavye belliyse mouse.
@@ -361,7 +361,9 @@ export const setShowUnknown = (showUnknown: boolean) => { save("uph.unknown", sh
 /** Hawk, Quantum gibi markaların bir kısmı USB'de yalnızca "Gaming Keyboard" der; onlar da görünsün ki markası yazılabilsin. */
 const looksGaming = (d: Peripheral) => (d.category === "keyboard" || d.category === "mouse") && /gaming|gamer|mechanical|mekanik|optical mouse/i.test(`${d.manufacturer} ${d.name}`);
 /** Ana sayfa: klavye, mouse, kulaklık ve mikrofon. Tanınmayan klavye (mouse) yalnızca tanınan bir klavye (mouse) yokken görünür; markası oradan yazılır. */
-export function mainDevices(devices: Peripheral[], s: Pick<State, "sessions" | "showUnknown" | "picks" | "custom">): Peripheral[] {
+export function mainDevices(all: Peripheral[], s: Pick<State, "sessions" | "showUnknown" | "picks" | "custom">): Peripheral[] {
+  // Dizüstünün kendi hoparlörü ve mikrofonu takılı ürün değildir. Girişe takılan kulaklığın modeli seçildiyse kart kalır.
+  const devices = all.filter((d) => !d.internal || s.showUnknown || !!s.picks[`${d.vendorId}:${d.productId}`]);
   const known = devices.filter((d) => ["keyboard", "mouse", "audio", "mic"].includes(d.category) && (d.demo || d.category === "audio" || d.category === "mic" || looksGaming(d) || s.showUnknown || !!d.brandId || !!s.sessions[d.id]?.client || !!s.picks[`${d.vendorId}:${d.productId}`] || s.custom.some((c) => c.vendorId === d.vendorId && c.productId === d.productId)));
   return devices.filter((d) => known.includes(d) || ((d.category === "keyboard" || d.category === "mouse") && !known.some((k) => !k.demo && k.category === d.category)));
 }
