@@ -1,4 +1,4 @@
-import { nativeTheme, app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, shell, Tray } from "electron";
+import { nativeTheme, Notification, app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, shell, Tray } from "electron";
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { net } from "electron";
@@ -162,7 +162,11 @@ else {
       return readFile(file, "utf8");
     });
 
-    const tell = (s: UpdateState) => { if (win && !win.isDestroyed()) win.webContents.send("update:state", s); };
+    let told2 = "";
+    // Pencere arkadaysa Windows bildirimi de çıkar; her sürüm için bir kez.
+    const announce = (s: UpdateState) => { if (!["ready", "setup", "store"].includes(s.state) || told2 === (s.version ?? s.state) || !Notification.isSupported()) return; told2 = s.version ?? s.state; if (win && !win.isDestroyed() && win.isFocused()) return;
+      const n = new Notification({ title: tx("Bir güncelleme geldi"), body: s.version ? tx("{0} sürümü hazır. Kurmak için tıkla.", s.version) : tx("Yeni sürüm hazır. Kurmak için tıkla."), icon: path.join(__dirname, "../build/icon.png") }); n.on("click", () => { if (!win) createWindow(); win?.show(); win?.focus(); }); n.show(); };
+    const tell = (s: UpdateState) => { announce(s); if (win && !win.isDestroyed()) win.webContents.send("update:state", s); };
     const updater = createUpdater({ dir: host.dir, version: host.version, base: host.base, home: (!app.isPackaged && process.env.EKIPMAN_TEST) || HOME, files: host.fs.promises, get: (url) => net.fetch(url, { cache: "no-store" }), say: (s) => { if (!(process.windowsStore && s.state === "setup")) tell(s); } });
     // Store sürümü de küçük güncellemeleri kendi indirir. Yalnızca motor değişirse kurulum gerekir; onu Windows, Store paketiyle yapar.
     const shop = createStore({
@@ -181,7 +185,7 @@ else {
     });
     // Pencere çizildiyse yeni sürüm sağlamdır; deneme sayacı silinir.
     ipcMain.once("ui:ready", () => { host.fs.rm(path.join(host.dir, "deneme.json"), { force: true }, () => undefined); });
-    if (app.isPackaged || process.env.EKIPMAN_TEST) { setTimeout(() => void lookNew(), 4000); setInterval(() => void lookNew(), 6 * 36e5); }
+    if (app.isPackaged || process.env.EKIPMAN_TEST) { setTimeout(() => void lookNew(), 4000); setInterval(() => void lookNew(), 18e5); }
 
     createWindow();
     try {

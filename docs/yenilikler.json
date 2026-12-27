@@ -1,4 +1,5 @@
 [
+ {"surum":"1.7.2","tarih":"2026-12-27","notlar":["Yeni sürüm çıkınca ayarları açmadan 'Bir güncelleme geldi' uyarısı çıkıyor"]},
  {"surum":"1.7.1","tarih":"2026-12-27","notlar":["Koyu tema siyah ve gri, aydınlık tema beyaz ve siyah oldu"]},
  {"surum":"1.7.0","tarih":"2026-12-27","notlar":["Siyah tema geldi, ayarlardan aydınlık, karanlık veya sistem seçiliyor","Mouse'ların klavye, klavyelerin mouse görünmesi düzeltildi (ASUS ROG klavyeler ve Logitech alıcıları dahil)","Tanınmayan mouse ve klavyeye basit ayarlar eklendi: imleç hızı, ivme, tekerlek, çift tıklama, tuş tekrarı","Tanınmayan cihazda DPI, Hz, ışık ve tuş hassasiyeti için ortak ayar sayfaları denenebiliyor"]},
  {"surum":"1.6.0","tarih":"2026-12-27","notlar":["Tanınmayan klavye ve mouse artık gizlenmiyor, ana ekranda görünüyor","Markasını ve modelini yazınca (örneğin Blueforce Runner) hep o adla tanınıyor"]},
