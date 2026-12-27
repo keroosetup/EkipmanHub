@@ -1,7 +1,7 @@
 import type { Category } from "./types";
 
 /** Üreticinin kendi web ayar sayfası. Uygulama yalnızca bu listedeki adresleri kendi içinde açar. */
-export interface Site { key: string; name: string; url: string; /** Uygulamanın kendi sürücüsü yok: sayfa doğrudan bununla açılır. */ first?: boolean; /** Ayar sayfası değil, üreticinin indirme sayfası; tarayıcıda açılır. */ download?: boolean; /** Sayfa geniş ekran istiyorsa küçültülerek gösterilir. */ zoom?: number }
+export interface Site { key: string; name: string; url: string; /** Uygulamanın kendi sürücüsü yok: sayfa doğrudan bununla açılır. */ first?: boolean; /** Ayar sayfası değil, üreticinin indirme sayfası; tarayıcıda açılır. */ download?: boolean; /** Sayfanın düzgün çalışmak için istediği en küçük alan; pencere darsa sayfa küçültülür. Yazmıyorsa WIDE geçerlidir. */ need?: readonly [width: number, height: number] }
 const S = (key: string, name: string, url: string, first?: boolean): Site => ({ key, name, url, ...(first ? { first } : {}) });
 type Row = [brand: string, category: Category, site: Site, only?: RegExp];
 /** Tarayıcıdan ayar yapılamayan modeller: yalnızca üreticinin indirme sayfası vardır. */
@@ -12,7 +12,7 @@ const TABLE: Row[] = [
   ["wraith", "keyboard", S("wraith-klavye", "Wraith", "https://wraith.software/", true)],
   ["wraith", "mouse", S("wraith-mouse", "Wraith W1", "https://www.w1.software/", true)],
   ["fgg-madlions", "keyboard", S("fgg", "FGG HUB", "https://v2-hub.fgg.com.cn/#/hub", true)],
-  ["wooting", "keyboard", S("wooting", "Wootility", "https://wootility.io/")],
+  ["wooting", "keyboard", { ...S("wooting", "Wootility", "https://wootility.io/"), need: [1440, 810] }],
   ["keychron", "keyboard", S("keychron", "Keychron Launcher", "https://launcher.keychron.com/")],
   ["arbiter-studio", "keyboard", S("arbiter", "Arbiter", "https://app.arbiterstudio.com/")],
   ["melgeek", "keyboard", S("melgeek", "MelGeek Hive", "https://hive.melgeek.com/")],
@@ -35,7 +35,7 @@ const TABLE: Row[] = [
   ["xrades", "mouse", D("xrades-indir", "Xrades", "https://www.xrades.com/pages/driverlar")],
   // Kaynak: driver.ulugames.com.tr (27.12.2026): Howl 75, Reload serisi; Smailwolf RS6, M9 Max, M8
   ...both("ulugames", S("ulugames", "Ulugames", "https://driver.ulugames.com.tr/", true)), ["smailwolf", "mouse", S("smailwolf", "Smailwolf", "https://driver.ulugames.com.tr/", true)],
-  ["aula", "keyboard", S("aula-hero", "AULA HERO", "https://hero.aulastar.com/"), /hero ?(68|84) ?he/i], ...both("aula", S("aula", "AULA HUB", "https://hub.aulacn.com/")),
+  ["aula", "keyboard", S("aula-hero", "AULA HERO", "https://hero.aulastar.com/"), /hero ?(68|84) ?he/i], ...both("aula", { ...S("aula", "AULA HUB", "https://hub.aulacn.com/"), need: [1600, 950] }),
   ["akko", "keyboard", S("akko-tac", "Akko TAC75", "https://demo.hubx.pro/keyboard/"), /tac ?75/i], ["akko", "keyboard", S("akko-klavye", "Akko", "https://web.akkogear.com/")], ["akko", "mouse", S("akko-mouse", "Akko Mouse", "https://driver.akkogear.com/")],
   ["monsgeek", "keyboard", S("monsgeek-eski", "MonsGeek", "https://monsgeek.rongyuan.tech/"), /mg ?(108|75)/i], ["monsgeek", "keyboard", S("monsgeek", "MonsGeek", "https://app.monsgeek.com/")],
   ["g-wolves", "mouse", S("gwolves", "G-Wolves", "https://www.mouse.xyz/")],
@@ -46,9 +46,9 @@ const TABLE: Row[] = [
   ["yunzii", "mouse", S("yunzii-mouse", "YUNZII", "https://controlhub.top/YUNZII/")], ["yunzii", "keyboard", S("yunzii-al21", "YUNZII", "https://qmk.top/"), /AL ?21/i], ["yunzii", "keyboard", S("yunzii-c75", "YUNZII", "https://yunzii.hubx.pro/"), /C ?75/i], ["yunzii", "keyboard", S("yunzii", "YUNZII", "https://yunzii.driveall.cn/")],
   // Kaynak: furycube.com/pages/drivers altındaki model sayfaları (26.12.2026)
   ["furycube", "keyboard", S("fury-xs", "FURYCUBE M68HE (XS)", "https://furycube.xsyd.top/", true), /M68.*\bXS\b/i],
-  ["furycube", "keyboard", { ...S("fury-he", "FURYCUBE HE V2", "https://www.he.furycube.com/", true), zoom: 0.7 }, /M68.*V ?2\b|M35|AE30|AE75 ?HE/i],
+  ["furycube", "keyboard", { ...S("fury-he", "FURYCUBE HE V2", "https://www.he.furycube.com/", true), need: [1740, 900] }, /M68.*V ?2\b|M35|AE30|AE75 ?HE/i],
   ["furycube", "keyboard", S("fury-he-eski", "FURYCUBE M30HE ve M68HE", "https://driver.furycube.com/", true), /M30|M68/i],
-  ["furycube", "mouse", { ...S("fury-mouse", "FURYCUBE Mouse", "https://inputdrv.com/Furycube", true), zoom: 0.7 }, /\b(G7|G9|G11|G13 ?S)\b/i],
+  ["furycube", "mouse", { ...S("fury-mouse", "FURYCUBE Mouse", "https://inputdrv.com/Furycube", true), need: [1740, 900] }, /\b(G7|G9|G11|G13 ?S)\b/i],
   ["furycube", "mouse", S("fury-hub", "FURYCUBE Control HUB", "https://controlhub.top/Furycube/", true), /\b(G11 ?X|G13 ?PRO|G16|R7(?! ?wired)|R9)\b/i],
   ...both("furycube", D("fury-indir", "FURYCUBE", "https://www.furycube.com/pages/drivers")),
   // Rampage'in web ayar sayfası yok; Windows programları kendi indirme sayfasında.
@@ -99,3 +99,6 @@ export const sitesOf = (brandId: string): Site[] => [...new Map(TABLE.filter((t)
 export function onSite(site: Site, url: string): boolean {
   try { const u = new URL(url), root = new URL(site.url).hostname.replace(/^www\./, ""); return u.protocol === "https:" && (u.hostname === root || u.hostname.endsWith(`.${root}`)); } catch { return false; }
 }
+/** Birçok ayar sayfası daha dar pencerede "pencere çok küçük" deyip çalışmıyor (denendi: 27.12.2026). */
+const WIDE = [1280, 700] as const;
+export const zoomFor = (site: Site, width: number, height: number): number => { const [w, h] = site.need ?? WIDE; return width > 0 && height > 0 ? Math.max(0.5, Math.min(1, width / w, height / h)) : 1; };

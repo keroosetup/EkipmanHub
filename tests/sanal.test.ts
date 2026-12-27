@@ -94,3 +94,8 @@ test("yeni ayar sayfaları doğru modele açılır", async () => {
   for (const [b, c, m, url] of cases) expect([m, u(b, c, m)]).toEqual([m, url]);
   expect(SITES.every((s) => onSite(s, s.url))).toBe(true); expect(new Set(SITES.map((s) => s.key)).size).toBe(SITES.length);
 });
+test("ayar sayfası dar pencerede istediği genişliğe göre küçülür", async () => {
+  const { SITES, zoomFor } = await import("../src/core/sites"); const z = (k: string, w: number, h: number) => zoomFor(SITES.find((s) => s.key === k)!, w, h);
+  for (const [k, w, h] of [["aula", 1600, 950], ["wooting", 1440, 810], ["akko-klavye", 1280, 700]] as const) { const f = z(k, 1216, 650); expect(1216 / f).toBeGreaterThanOrEqual(w - 1); expect(650 / f).toBeGreaterThanOrEqual(h - 1); }
+  expect(z("akko-klavye", 1900, 950)).toBe(1); expect(z("aula", 300, 100)).toBe(0.5); expect(z("aula", 0, 0)).toBe(1);
+});

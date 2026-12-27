@@ -1,5 +1,5 @@
 import { type BrowserWindow, session, shell, WebContentsView } from "electron";
-import { onSite, SITES, type Site } from "../src/core/sites";
+import { onSite, SITES, zoomFor, type Site } from "../src/core/sites";
 
 interface Device { vendorId: number; productId: number }
 const id = (d: Device) => `${d.vendorId}:${d.productId}`;
@@ -9,7 +9,7 @@ const id = (d: Device) => `${d.vendorId}:${d.productId}`;
  * uygulamanın dosyalarına ve verilerine ulaşamaz, yalnızca açılan cihazla USB HID üzerinden konuşur.
  */
 export function createSite(win: () => BrowserWindow | null, say: (state: { key: string; state: "loading" | "ready" | "error" | "no-device" }) => void) {
-  let view: WebContentsView | null = null, site: Site | null = null, device: Device | null = null, ready = false; const granted = new Set<string>();
+  let size = { width: 0, height: 0 }, view: WebContentsView | null = null, site: Site | null = null, device: Device | null = null, ready = false; const granted = new Set<string>();
   const ok = (url: string | undefined) => !!site && !!url && onSite(site, url);
   const prepare = () => {
     const s = session.fromPartition("persist:ayar-sayfasi"); if (ready) return s; ready = true;
@@ -25,6 +25,7 @@ export function createSite(win: () => BrowserWindow | null, say: (state: { key: 
   };
   const outside = (url: string) => { if (/^(https:|mailto:)/.test(url)) void shell.openExternal(url); };
   const close = () => { if (!view) return; try { win()?.contentView.removeChildView(view); } catch { /* pencere kapanmış */ } if (!view.webContents.isDestroyed()) view.webContents.close(); view = null; site = null; device = null; };
+  const fit = () => { if (view && site && !view.webContents.isDestroyed()) view.webContents.setZoomFactor(zoomFor(site, size.width, size.height)); };
   return {
     open(key: unknown, d: Device) {
       const next = SITES.find((s) => s.key === key && !s.download), w = win(); if (!next || !w) return false;
@@ -34,7 +35,7 @@ export function createSite(win: () => BrowserWindow | null, say: (state: { key: 
       wc.setWindowOpenHandler(({ url }) => { if (ok(url)) void wc.loadURL(url); else outside(url); return { action: "deny" }; });
       const guard = (e: { preventDefault(): void }, url: string) => { if (!ok(url)) { e.preventDefault(); outside(url); } };
       wc.on("will-navigate", (e, url) => guard(e, url)); wc.on("will-redirect", (e, url, _s, main) => { if (main) guard(e, url); });
-      if (next.zoom) { const z = next.zoom; wc.on("dom-ready", () => wc.setZoomFactor(z)); }
+      wc.on("dom-ready", fit); wc.on("did-navigate", fit);
       let failed = false;
       wc.on("did-start-navigation", (d) => { if (d.isMainFrame && !d.isSameDocument) failed = false; });
       wc.on("did-fail-load", (_e, code, _t, _u, main) => { if (main && code !== -3 && view === v) { failed = true; v.setVisible(false); say({ key: next.key, state: "error" }); } });
@@ -42,7 +43,10 @@ export function createSite(win: () => BrowserWindow | null, say: (state: { key: 
       void wc.loadURL(next.url).catch(() => undefined);
       return true;
     },
-    place(b: { x: number; y: number; width: number; height: number; shown: boolean }) { if (!view) return; const n = (v: number) => Math.max(0, Math.round(Number(v) || 0)); view.setBounds({ x: n(b.x), y: n(b.y), width: n(b.width), height: b.shown ? n(b.height) : 0 }); },
+    place(b: { x: number; y: number; width: number; height: number; shown: boolean }) {
+      const n = (v: number) => Math.max(0, Math.round(Number(v) || 0)), changed = n(b.width) !== size.width || n(b.height) !== size.height; size = { width: n(b.width), height: n(b.height) };
+      if (!view) return; view.setBounds({ x: n(b.x), y: n(b.y), width: size.width, height: b.shown ? size.height : 0 }); if (changed) fit();
+    },
     reload() { view?.webContents.reload(); },
     close,
   };
