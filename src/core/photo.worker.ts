@@ -1,7 +1,7 @@
 import * as ort from "onnxruntime-web/wasm";
 import { contentBox } from "./contentBox";
 import { cutBackground } from "./cutout";
-import { choose, cleanRim, dropPale, fitMask, NET, onlyProduct, paleRim, toInput, type Shape } from "./isolate";
+import { choose, cleanRim, dropPale, fitMask, NET, onlyProduct, paleRim, toInput, UNSURE, unsure, type Shape } from "./isolate";
 
 const post = (m: unknown) => (self as unknown as { postMessage(m: unknown): void }).postMessage(m);
 interface Shot { data: ImageData; px: Uint8ClampedArray; shape: Shape | null; clean: boolean }
@@ -27,21 +27,22 @@ function simple(d: ImageData, audio: boolean): Shot {
   const clean = cutBackground(px, w, h, audio) || clear >= 3; return { data: d, px, clean, shape: clean ? onlyProduct(px, w, h, share(audio)) : null };
 }
 /** Modelin maskesi, fotoğrafın kenarlarına oturtulmuş olarak. */
-async function mask(d: ImageData): Promise<Float32Array | null> {
+async function mask(d: ImageData): Promise<{ a: Float32Array; doubt: number } | null> {
   const s = await session(); if (!s) return null; const { width: w, height: h } = d;
   const n = new OffscreenCanvas(NET, NET), g = n.getContext("2d")!; g.imageSmoothingQuality = "high"; g.fillStyle = "#fff"; g.fillRect(0, 0, NET, NET); g.drawImage(canvas(d), 0, 0, NET, NET);
-  const r = await s.run({ [s.inputNames[0]!]: new ort.Tensor("float32", toInput(g.getImageData(0, 0, NET, NET).data), [1, 3, NET, NET]) }); return fitMask(r[s.outputNames[0]!]!.data as Float32Array, d.data, w, h);
+  const r = await s.run({ [s.inputNames[0]!]: new ort.Tensor("float32", toInput(g.getImageData(0, 0, NET, NET).data), [1, 3, NET, NET]) }); const m = r[s.outputNames[0]!]!.data as Float32Array; return { a: fitMask(m, d.data, w, h), doubt: unsure(m) };
 }
+/** Model emin değilse null: bozuk kesilmiş ürün göstermektense fotoğraf gösterilmez. */
 async function deep(d: ImageData, audio: boolean): Promise<Shot | null> {
-  const a = await mask(d); if (!a) return null; const { width: w, height: h } = d, px = new Uint8ClampedArray(d.data);
+  const m = await mask(d); if (!m || m.doubt > UNSURE) return null; const { a } = m, { width: w, height: h } = d, px = new Uint8ClampedArray(d.data);
   for (let i = 0; i < a.length; i++) px[i * 4 + 3] = Math.min(px[i * 4 + 3]!, a[i]! * 255);
   // Kulaklığın bandı ve kablosu boşluk bırakır, orada iç doldurulmaz.
-  const shape = onlyProduct(px, w, h, share(audio), !audio); cleanRim(px, w, h); return { data: d, px, clean: false, shape };
+  const shape = onlyProduct(px, w, h, share(audio), !audio); if (!audio && shape.parts > 2) return null; cleanRim(px, w, h); return { data: d, px, clean: false, shape };
 }
 /** Düz zeminden ayrılmış ama kenarında soluk bölge kalmış fotoğrafı modele danışarak bitirir. */
 async function polish(s: Shot, audio: boolean) {
   const { width: w, height: h } = s.data; if (!s.clean || paleRim(s.px, w, h) < 0.12) return;
-  const a = await mask(s.data), px = new Uint8ClampedArray(s.px); if (!a || !dropPale(px, a, s.data.data)) return;
+  const a = (await mask(s.data))?.a, px = new Uint8ClampedArray(s.px); if (!a || !dropPale(px, a, s.data.data)) return;
   const shape = onlyProduct(px, w, h, share(audio)); if (!shape.area || shape.parts > (s.shape?.parts ?? 1) || shape.area < (s.shape?.area ?? 0) * 0.6) return;
   cleanRim(px, w, h); s.px = px; s.shape = shape;
 }

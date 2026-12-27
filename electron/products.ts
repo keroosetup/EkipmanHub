@@ -106,11 +106,11 @@ export async function loadImage(dir: string, url: string, width: number, get: Fe
 }
 
 /** Arkası silinmiş görseller. Büyük olanlar "b-", liste için küçük olanlar "k-" ile başlar. */
-const READY = "hazir2", MAX_READY = 6000, cutFile = (dir: string, key: string) => path.join(dir, READY, `${key.startsWith("1400:") ? "b" : "k"}-${createHash("sha256").update(key).digest("hex").slice(0, 32)}`);
+const READY = "hazir3", MAX_READY = 6000, cutFile = (dir: string, key: string) => path.join(dir, READY, `${key.startsWith("1400:") ? "b" : "k"}-${createHash("sha256").update(key).digest("hex").slice(0, 32)}`);
 const readCut = async (file: string) => { const { key, data } = JSON.parse(await readFile(file, "utf8")); return typeof key === "string" && /^data:image\//.test(data) ? { key, data: data as string } : null; };
 /** Son kullanılan 24 büyük görsel: ana sayfa ilk karede dolu gelsin. Çok eski olanlar ve eski yöntemle hazırlananlar silinir. */
 export async function cutLoad(dir: string): Promise<Record<string, string>> {
-  const at = path.join(dir, READY), out: Record<string, string> = {}; void rm(path.join(dir, "hazir"), { recursive: true, force: true }).catch(() => undefined);
+  const at = path.join(dir, READY), out: Record<string, string> = {}; for (const old of ["hazir", "hazir2"]) void rm(path.join(dir, old), { recursive: true, force: true }).catch(() => undefined);
   try {
     const files = (await Promise.all((await readdir(at)).map(async (f) => ({ f, t: (await stat(path.join(at, f))).mtimeMs })))).sort((a, b) => b.t - a.t);
     for (const { f } of files.slice(MAX_READY)) await rm(path.join(at, f), { force: true });

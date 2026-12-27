@@ -37,6 +37,12 @@ export function fitMask(mask: Float32Array, px: Uint8ClampedArray, w: number, h:
   for (let i = 0; i < w * h; i++) { const t = Math.min(1, Math.max(0, (out[i]! / weight![i]! - 0.3) / 0.4)); out[i] = t * t * (3 - 2 * t); }
   return out;
 }
+/** Modelin kararsız kaldığı alanın ürüne oranı. 35 zor fotoğrafta (27.12.2026) 0,045'in altı neredeyse hep temizdi; üstünde eksik köşe, kalan zemin ve bozuk kesim başlıyor. */
+export const UNSURE = 0.045;
+export function unsure(mask: Float32Array): number {
+  let lo = Infinity, hi = -Infinity, sum = 0, area = 0; for (const v of mask) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  const k = 1 / Math.max(1e-6, hi - lo); for (const v of mask) { const a = (v - lo) * k; sum += Math.min(a, 1 - a); if (a > 0.5) area++; } return sum / Math.max(1, area);
+}
 export interface Shape { /** Kalan parça sayısı. */ parts: number; /** Fotoğraftaki payı. */ area: number; /** Ürünün fotoğraf kenarına değen payı: yarım çekilmiş üründe yüksektir. */ touch: number; /** Dış çerçevesini ne kadar doldurduğu. */ solid: number; /** Eni boyunun kaç katı. */ wide: number }
 /**
  * Alfa kanalında yalnızca ürünü bırakır: en büyük parça ve ona yakın büyüklüktekiler (kulaklığın iki teki gibi) kalır;

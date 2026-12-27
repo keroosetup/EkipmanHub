@@ -37,5 +37,10 @@ test("hazır görseller diskte saklanır, eski yöntemin klasörü silinir", asy
   const d = await mkdtemp(path.join(tmpdir(), "uph-")); await mkdir(path.join(d, "hazir")); await writeFile(path.join(d, "hazir", "x"), "eski");
   await cutSave(d, "360:a", "data:image/webp;base64,AA"); await cutSave(d, "1400:a", "data:image/webp;base64,BB"); await cutSave(d, "360:b", "http://kötü");
   expect([await cutGet(d, "360:a"), await cutGet(d, "360:b"), await cutGet(d, "yok"), await cutGet(d, 5)]).toEqual(["data:image/webp;base64,AA", null, null, null]); expect(await cutLoad(d)).toEqual({ "1400:a": "data:image/webp;base64,BB" });
-  await new Promise((r) => setTimeout(r, 100)); expect((await readdir(d))).toEqual(["hazir2"]);
+  await new Promise((r) => setTimeout(r, 100)); expect((await readdir(d))).toEqual(["hazir3"]);
+});
+test("model kararsızsa ölçü yükselir, emin olduğunda düşük kalır", async () => {
+  const { unsure, UNSURE } = await import("../src/core/isolate"); const n = 320, make = (f: (x: number, y: number) => number) => Float32Array.from({ length: n * n }, (_, i) => f(i % n, (i / n) | 0));
+  const inside = (x: number, y: number) => x > 60 && x < 260 && y > 100 && y < 220; expect(unsure(make((x, y) => (inside(x, y) ? 0.99 : 0.01)))).toBeLessThan(UNSURE);
+  expect(unsure(make((x, y) => (inside(x, y) ? (x < 160 ? 1 : 0.55) : 0)))).toBeGreaterThan(UNSURE); expect(unsure(new Float32Array(n * n))).toBe(0);
 });
