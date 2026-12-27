@@ -106,7 +106,7 @@ else {
     const eqDir = path.join(process.env.ProgramFiles ?? "C:\\Program Files", "EqualizerAPO", "config");
     void clearOldEq(eqDir);
     const fixed = sound.repair();
-    ipcMain.on("theme", (_e, t) => { nativeTheme.themeSource = t === "light" || t === "system" ? t : "dark"; win?.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#000000" : "#f2f3f5"); });
+    ipcMain.on("theme", (_e, t) => { nativeTheme.themeSource = t === "light" || t === "system" ? t : "dark"; win?.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#000000" : "#ffffff"); });
     ipcMain.handle("basic", async (_e, key, value) => { await fixed; return sound.basic(key ?? undefined, value); });
     ipcMain.handle("mic", async (_e, name, change) => { await fixed; return sound.mic(name, change); });
     // Yalnızca ses modu başlarken ve yalnızca bilgisayarın kendi sesi verilir; ekran görüntüsü alınmaz.

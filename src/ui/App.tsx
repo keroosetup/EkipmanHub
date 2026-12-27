@@ -30,7 +30,7 @@ const OPEN: Partial<Record<Category, string>> = { mouse: tx("Mouse ayarları"), 
 const LINK: Record<TransportKind, string> = { "usb-wired": tx("Kabloyla takılı"), usb: tx("USB ile takılı"), "dongle-24ghz": tx("2.4 GHz alıcı takılı"), bluetooth: tx("Bluetooth ile bağlı"), "virtual-mock": tx("Sanal cihaz") };
 const PAGES = [["tests", tx("Testler"), Stethoscope], ["macros", tx("Makrolar"), ListVideo], ["catalog", tx("Markalar"), LayoutGrid]] as const;
 function useDevices() { const raw = useHub((s) => s.raw), audio = useHub((s) => s.audio), showDemo = useHub((s) => s.showDemo), custom = useHub((s) => s.custom), sessions = useHub((s) => s.sessions), kinds = useHub((s) => s.kinds); return allDevices({ raw, audio, showDemo, custom, sessions, kinds }); }
-const Demo = () => <span className="rounded bg-amber px-1.5 text-[12px] font-semibold text-capedge">{tx("Demo")}</span>;
+const Demo = () => <span className="rounded bg-amber px-1.5 text-[12px] font-semibold text-desk">{tx("Demo")}</span>;
 
 export function App() {
   const view = useHub((s) => s.view), notice = useHub((s) => s.notice), wide = useHub((s) => !!s.site), known = useHub((s) => s.known), devices = useDevices();

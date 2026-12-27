@@ -2,14 +2,15 @@
 @import "@fontsource-variable/archivo/wdth.css";
 @theme {
   --font-sans: "Archivo Variable", "Segoe UI", sans-serif;
-  --color-desk: #000000; --color-tray: #141414; --color-cap: #292929; --color-capedge: #0a0a0a; --color-line: #363636;
-  --color-legend: #f2f2f2; --color-dim: #a8a8a8; --color-teal: #6cc3b7; --color-tealdeep: #1f5f57; --color-amber: #eab35c; --color-red: #ee8379;
+  --color-desk: #000000; --color-tray: #141414; --color-cap: #2b2b2b; --color-capedge: #0a0a0a; --color-line: #383838;
+  --color-legend: #f2f2f2; --color-dim: #a6a6a6; --color-teal: #f2f2f2; --color-tealdeep: #f2f2f2; --color-amber: #eab35c; --color-red: #ee8379;
 }
-:root { color-scheme: dark; --cap-hover: #383838; --main-text: #0c1a17; --main-edge: #2c6d65; --main-hover: #83d2c7; --field: #0a0a0a; --pick: #f2f2f2; --pick-text: #0a0a0a; }
+/* Koyu: siyah ve gri. Açık: beyaz ve siyah. Renk yalnızca uyarı ve hatada kullanılır. */
+:root { color-scheme: dark; --cap-hover: #3a3a3a; --main-edge: #8c8c8c; --main-hover: #ffffff; --field: #0a0a0a; --pick: #f2f2f2; --pick-text: #0a0a0a; }
 :root[data-theme="light"] { color-scheme: light;
-  --color-desk: #f2f3f5; --color-tray: #ffffff; --color-cap: #e4e7eb; --color-capedge: #c5cad2; --color-line: #d3d7de;
-  --color-legend: #16191d; --color-dim: #565e69; --color-teal: #0f766e; --color-tealdeep: #0f766e; --color-amber: #8a5600; --color-red: #b3261e;
-  --cap-hover: #d8dce2; --main-text: #ffffff; --main-edge: #0a4f4a; --main-hover: #115e57; --field: #ffffff; --pick: #16191d; --pick-text: #ffffff;
+  --color-desk: #ffffff; --color-tray: #f4f4f4; --color-cap: #e6e6e6; --color-capedge: #c9c9c9; --color-line: #d6d6d6;
+  --color-legend: #0f0f0f; --color-dim: #5c5c5c; --color-teal: #0f0f0f; --color-tealdeep: #0f0f0f; --color-amber: #8a5600; --color-red: #b3261e;
+  --cap-hover: #dadada; --main-edge: #6e6e6e; --main-hover: #2b2b2b; --field: #ffffff; --pick: #0f0f0f; --pick-text: #ffffff;
 }
 html, body, #root { height: 100%; }
 body { background: var(--color-desk); color: var(--color-legend); font: 14px/1.5 var(--font-sans); font-variant-numeric: tabular-nums; user-select: none; }
@@ -19,9 +20,9 @@ h1, h2 { font-stretch: 112%; }
 .cap { background: var(--color-cap); border-radius: 5px; box-shadow: 0 3px 0 var(--color-capedge); padding: 5px 12px; cursor: pointer; white-space: nowrap; }
 .cap:hover:not(:disabled, [aria-pressed="true"], [aria-checked="true"]) { background: var(--cap-hover); }
 .cap:active:not(:disabled), .cap[aria-pressed="true"], .cap[aria-checked="true"] { transform: translateY(2px); box-shadow: 0 1px 0 var(--color-capedge); }
-.cap[aria-pressed="true"], .cap[aria-checked="true"] { background: var(--color-tealdeep); color: #fff; }
+.cap[aria-pressed="true"], .cap[aria-checked="true"] { background: var(--pick); color: var(--pick-text); }
 .cap:disabled { opacity: .45; cursor: not-allowed; }
-.cap-main { background: var(--color-teal); color: var(--main-text); font-weight: 600; box-shadow: 0 3px 0 var(--main-edge); }
+.cap-main { background: var(--color-teal); color: var(--pick-text); font-weight: 600; box-shadow: 0 3px 0 var(--main-edge); }
 .cap-main:hover:not(:disabled) { background: var(--main-hover); }
 .field { background: var(--field); border: 1px solid var(--color-line); border-radius: 4px; padding: 5px 9px; color: inherit; user-select: text; }
 select.field { appearance: auto; }
@@ -29,8 +30,8 @@ input[type="range"] { accent-color: var(--color-teal); cursor: pointer; }
 input[type="color"] { width: 34px; height: 28px; padding: 2px; border: 1px solid var(--color-line); border-radius: 4px; background: var(--color-capedge); cursor: pointer; }
 .key { position: relative; height: 52px; border-radius: 6px; background: var(--color-cap); box-shadow: 0 3px 0 var(--color-capedge); display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 5px 7px 4px; line-height: 1.1; font-size: 13px; min-width: 0; overflow: hidden; cursor: pointer; touch-action: none; }
 .key small { font-size: 11px; color: var(--color-dim); }
-.key[aria-pressed="true"] { background: var(--color-tealdeep); color: #fff; transform: translateY(2px); box-shadow: 0 1px 0 var(--color-capedge); }
-.key[aria-pressed="true"] small { color: #d5ece8; }
+.key[aria-pressed="true"] { background: var(--pick); color: var(--pick-text); transform: translateY(2px); box-shadow: 0 1px 0 var(--color-capedge); }
+.key[aria-pressed="true"] small { color: inherit; opacity: .75; }
 ::-webkit-scrollbar { width: 11px; height: 11px; } ::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 6px; border: 3px solid var(--color-desk); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 /* Yan yana seçim: seçili olan ters renkte */
