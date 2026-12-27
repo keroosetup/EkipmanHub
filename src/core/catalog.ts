@@ -16,7 +16,7 @@ const rows: [string, Category[], BrandKind, number[]?][] = [
   ["7Hz", A, "mixed"], ["AbyssGaming", P, "passive"], ["Aeperion", P, "passive"], ["AFUL", A, "passive"],
   ["Angry Miao", MK, "device"], ["APNX", X, "mixed"], ["Arbiter Studio", K, "device"], ["ARYE", M, "device"],
   ["AsiaHorse", X, "passive"], ["ATK", ["mouse", "keyboard", "mousepad"], "device", [0x373b]], ["AvusGear", P, "passive"],
-  ["Celest", A, "passive"], ["Cherry", MK, "mixed", [0x046a]], ["Chilkey", K, "device"],
+  ["Celest", A, "passive"], ["Cherry", MK, "mixed", [0x046a]], ["Chilkey", MK, "device"],
   ["Darmoshark", MK, "device"], ["DrunkDeer", K, "device", [0x352d]], ["DUNU", A, "mixed"], ["Durock", X, "passive"], ["DYSPHORIA", P, "passive"],
   ["EarAcoustic", A, "passive"], ["EasySMX", G, "device"], ["EPOMAKER", MK, "device"], ["EPZ", A, "passive"], ["ESPTiger", P, "passive"],
   ["Fantech", ["mouse", "keyboard", "audio", "gamepad"], "device"], ["FGG Madlions", K, "device"], ["Finalmouse", MK, "device", [0x361d]],
