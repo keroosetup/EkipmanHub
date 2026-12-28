@@ -12,6 +12,8 @@
   "LICENSE",
   "src/vendor/rnnoise.LICENSE",
   "build/icon.png",
+  "build/icon.ico",
+  "build/tray.png",
   "package.json",
   "!node_modules/node-hid/prebuilds/*",
   "node_modules/node-hid/prebuilds/HID-win32-x64/**",

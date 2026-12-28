@@ -1,6 +1,8 @@
 import { nativeTheme, Notification, app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, shell, Tray } from "electron";
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { freshShortcuts } from "./simge";
 import { net } from "electron";
 import { clearOldEq } from "./eq";
 import { createSound } from "./sound";
@@ -201,8 +203,12 @@ else {
     if (app.isPackaged || process.env.EKIPMAN_TEST) { setTimeout(() => void lookNew(), 4000); setInterval(() => void lookNew(), 18e5); }
 
     createWindow();
+    if (process.platform === "win32" && app.isPackaged && !process.windowsStore) setTimeout(() => { try {
+      const ico = path.join(app.getPath("userData"), "simge-e.ico"); writeFileSync(ico, readFileSync(path.join(__dirname, "../build/icon.ico")));
+      freshShortcuts({ exists: existsSync, read: (p) => shell.readShortcutLink(p), update: (p, d) => shell.writeShortcutLink(p, "update", d) }, [app.getPath("desktop"), path.join(app.getPath("appData"), "Microsoft", "Windows", "Start Menu", "Programs")], process.execPath, ico);
+    } catch { /* simge yenilenemezse eskisi kalır */ } }, 6000);
     try {
-      tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "../build/icon.png")).resize({ width: 16, height: 16 }));
+      tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "../build/tray.png")).resize({ width: 16, height: 16 }));
       drawTray([]);
       tray.on("click", () => { win?.show(); win?.focus(); });
     } catch { /* sistem tepsisi olmayan ortam */ }
