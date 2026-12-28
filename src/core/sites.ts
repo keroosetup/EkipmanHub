@@ -7,6 +7,7 @@ type Row = [brand: string, category: Category, site: Site, only?: RegExp];
 /** Tarayıcıdan ayar yapılamayan modeller: yalnızca üreticinin indirme sayfası vardır. */
 const D = (key: string, name: string, url: string): Site => ({ key, name, url, download: true });
 const both = (brand: string, site: Site): Row[] => [[brand, "keyboard", site], [brand, "mouse", site]];
+export const VIA_SITE = S("via", "VIA", "https://usevia.app/");
 /** only: bu sayfa yalnızca adı uyan modeller içindir; aynı markada üstte olan kazanır. */
 const TABLE: Row[] = [
   ["wraith", "keyboard", S("wraith-klavye", "Wraith", "https://wraith.software/", true)],
@@ -68,7 +69,11 @@ const TABLE: Row[] = [
   ["iqunix", "keyboard", S("iqunix-ev", "IQUNIX EV", "https://ev.iqunix.com/"), /\bEV ?\d/i], ["iqunix", "keyboard", S("iqunix-ez", "IQUNIX EZ", "https://ez.iqunix.com/"), /\bEZ ?\d/i], ["iqunix", "keyboard", S("iqunix-ec", "IQUNIX EC", "https://ec.iqunix.com/"), /\bEC ?\d/i],
   ["lofree", "keyboard", S("lofree", "Lofree Control HUB", "https://www.lofree.tech/home"), /flow ?lite/i], ...both("lofree", D("lofree-indir", "Lofree", "https://www.lofree.co/pages/download-center")),
   ["wobkey", "keyboard", D("wobkey-indir", "WOBKEY", "https://wobkey.com/pages/rainy_75_support")],
-  ["xvx", "keyboard", D("xvx-indir", "XVX", "https://www.xvxchannel.com/pages/softwares")],
+  // Kaynak: xvxchannel.com/pages/softwares (28.12.2026). VIA'lılar uygulamanın kendi ekranında ayarlanır; kalan eski modeller ve mouse'lar Windows programı ister.
+  ["xvx", "keyboard", VIA_SITE, /\bM ?67\b|\bL ?75 ?Air\b|\bMU ?68\b|\bC ?67\b/i],
+  ["xvx", "keyboard", S("xvx-m98", "XVX M98", "https://m98.xvxchannel.com/"), /\bM ?98\b/i], ["xvx", "keyboard", S("xvx-m61pro", "XVX M61 Pro", "https://m61pro.xvxchannel.com/"), /\bM ?61 ?Pro\b/i],
+  ["xvx", "keyboard", S("xvx-he68", "XVX HE68", "https://he68.xvxchannel.com/"), /\bHE ?68\b/i], ["xvx", "keyboard", S("xvx-trooper", "XVX Trooper63 HE", "https://trooper63.xvxchannel.com/"), /trooper ?63/i],
+  ...both("xvx", D("xvx-indir", "XVX", "https://www.xvxchannel.com/pages/softwares")),
   ...(["feker", "cidoo", "leobog", "sikakeyb", "royalaxe", "machenike"] as const).map((b): Row => [b, "keyboard", D("epomaker-indir", "EPOMAKER sürücü listesi", "https://epomaker.com/blogs/software")]),
   ["fl-esports", "keyboard", D("whatgeek-indir", "WhatGeek sürücü listesi", "https://www.whatgeek.com/pages/software-downloads")],
   ...both("redragon", D("redragon-indir", "Redragon", "https://redragonshop.com/pages/software")), ...both("trust", D("trust-indir", "Trust", "https://support.trust.com/tr/support/home")),
@@ -96,7 +101,6 @@ const TABLE: Row[] = [
   ...both("newmen", D("newmen-indir", "Newmen", "https://www.newmen.com.cn/download.php")), ...both("cougar", D("cougar-indir", "Cougar", "https://cougargaming.com/downloads/")), ...both("marvo", D("marvo-indir", "Marvo", "https://www.marvo-tech.com/collections/download")),
   ...both("corsair", S("corsair", "Corsair Web Hub", "https://www.corsair.com/web-hub/index.html")),
 ];
-export const VIA_SITE = S("via", "VIA", "https://usevia.app/");
 /** Birçok markanın aynı anda kullandığı ortak üretici sayfaları; sürücüsü olmayan cihazda kullanıcı sırayla dener. */
 export const COMMON: Record<"mouse" | "keyboard", readonly Site[]> = {
   keyboard: [S("ortak-gearhub", "GearHub", "https://gearhub.top/"), S("ortak-illumi", "iLLumiPC", "https://www.illumipc.com/"), S("ortak-driveall", "DriveAll", "https://prod.driveall.cn/")],
