@@ -2,17 +2,17 @@ import { lang, tx } from "../core/dil";
 import { AudioLines, Keyboard, LayoutGrid, EyeOff, ListVideo, Search, Mic, Mouse, RefreshCw, RotateCcw, Settings, Stethoscope, X, Contrast, Moon, Sun } from "lucide-react";
 import { readTheme, setTheme, type Theme } from "../core/theme";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BRANDS } from "../core/catalog";
+import { BRANDS, brandIn } from "../core/catalog";
 import { JACK_ID, sharedId } from "../core/enumeration";
-import { liveName } from "../core/identity";
+import { answerName, liveName } from "../core/identity";
 import { linkState, LINK_TEXT } from "../core/link-state";
 import { notPlugged } from "../core/known";
 import { VIA_SITE, type Site, otherVersion } from "../core/sites";
-import { allDevices, closeTab, deviceSite, connect, openDevice, setDemo, setPick, mainDevices, setColor, setHidden, setShowUnknown, setBatteryAlert, setLang, useHub, setKind } from "../core/store";
+import { allDevices, closeTab, deviceSite, connect, openDevice, setDemo, setPick, mainDevices, setColor, setHidden, setShowUnknown, setBatteryAlert, setLang, useHub, setKind, answer, forgetAnswer } from "../core/store";
 import type { Category, KeyboardState, MouseState, Peripheral, TransportKind } from "../core/types";
 import { CatalogPage } from "./CatalogPage";
 import { DeviceArt } from "./DeviceArt";
-import { inColor, matchProduct, shortTitle, swatch } from "../core/products";
+import { sameBrand, inColor, matchProduct, shortTitle, swatch } from "../core/products";
 import { ShopImage } from "./ShopImage";
 import { BasicPanel } from "./BasicPanel";
 import { GenericPage } from "./GenericPage";
@@ -22,6 +22,7 @@ import { MicPanel } from "./MicPanel";
 import { Caps } from "./parts";
 import { MousePage } from "./MousePage";
 import { ProductPicker } from "./ProductPicker";
+import { WhichOne } from "./WhichOne";
 import { SitePage, SiteReload } from "./SitePage";
 import { HeadsetPage } from "./HeadsetPage";
 import { TestsPage } from "./tests/TestsPage";
@@ -124,23 +125,29 @@ function Card({ device, wide, compact }: { device: Peripheral; wide: boolean; co
   const brand = BRANDS.find((b) => b.id === device.brandId)?.name, session = useHub((s) => s.sessions[device.id]), products = useHub((s) => s.products);
   const pick = useHub((s) => s.picks[key]), [choose, setChoose] = useState(false);
   const st = session?.status, name = pick ? shortTitle(pick) : liveName(device, st?.name);
-  const color = useHub((s) => s.colors[key]), custom = useHub((s) => s.custom), nameless = !device.demo && !brand && !device.maybe && !pick && !st && (device.category === "keyboard" || device.category === "mouse") && !custom.some((c) => c.vendorId === device.vendorId && c.productId === device.productId);
-  const base = useMemo(() => (pick ?? matchProduct(products, { name: device.demo && device.category === "mouse" ? "WLMouse Beast X" : name, brand: brand ?? null, category: device.category })), [products, name, brand, pick, device]);
+  const color = useHub((s) => s.colors[key]), nameless = !device.demo && !brand && !device.maybe && !pick && !st && (device.category === "keyboard" || device.category === "mouse") && !device.chosen, ask = !pick && !device.demo && (!!device.doubt || nameless), [which, setWhich] = useState<{ brandId?: string } | null>(null);
+  const base = useMemo(() => (pick ?? device.photo ?? matchProduct(products, { name: device.demo && device.category === "mouse" ? "WLMouse Beast X" : name, brand: brand ?? null, category: device.category })), [products, name, brand, pick, device]);
   const product = base && inColor(base, color), shade = base?.colors?.find((c) => c.image === product?.image)?.name;
   const small = "grid size-9 cursor-pointer place-items-center rounded-md bg-desk/80 text-dim hover:text-legend";
   return (
     <li className={`card group relative flex flex-col overflow-hidden rounded-xl border border-line bg-tray hover:border-teal ${wide ? "w-[760px] max-w-full" : "w-[calc(50%-12px)] min-w-[400px] max-w-[600px]"}`}>
       <button type="button" className="flex flex-1 cursor-pointer flex-col text-left" onClick={() => openDevice(device.id)}>
         <span className={`block w-full bg-capedge/50 ${device.category === "keyboard" ? (product ? "p-2" : "p-8") : compact ? "p-4" : "px-8 py-6"} overflow-hidden ${wide ? "h-72" : compact ? "h-44" : "h-60"}`}>{product ? <ShopImage product={product} width={1400} className="h-full w-full object-contain" fallback={<DeviceArt device={device} />} /> : <DeviceArt device={device} />}</span>
-        <span className="flex w-full flex-1 items-center gap-4 border-t border-line p-5"><span className="min-w-0 flex-1"><b className="flex items-center gap-2 text-xl font-semibold"><span className="truncate">{name}</span>{device.demo && <Demo />}</b><span className="block text-dim">{device.demo ? tx("Sanal cihaz, gerçek donanımı değiştirmez") : `${brand ? `${brand}, ` : ""}${device.id === JACK_ID ? (pick ? tx("3,5 mm girişte") : tx("Modelini seçince fotoğrafı gelir")) : nameless ? tx("Tanınmadı. Büyütece basıp markasını yaz") : `${LINK[device.transport]}${device.maybe && !st ? tx(", markası bağlanınca yazılır") : ""}`}${st?.batteryPercent != null ? tx(", pil %{0}", st.batteryPercent) : session?.error ? tx(", yanıt vermiyor (uykuda olabilir)") : ""}`}</span></span>
+        <span className="flex w-full flex-1 items-center gap-4 border-t border-line p-5"><span className="min-w-0 flex-1"><b className="flex items-center gap-2 text-xl font-semibold"><span className="truncate">{name}</span>{device.demo && <Demo />}</b><span className="block text-dim">{device.demo ? tx("Sanal cihaz, gerçek donanımı değiştirmez") : `${brand ? `${brand}, ` : ""}${device.id === JACK_ID ? (pick ? tx("3,5 mm girişte") : tx("Modelini seçince fotoğrafı gelir")) : nameless ? tx("Markasını bildirmiyor") : `${LINK[device.transport]}${device.maybe && !st ? tx(", markası bağlanınca yazılır") : ""}`}${st?.batteryPercent != null ? tx(", pil %{0}", st.batteryPercent) : session?.error ? tx(", yanıt vermiyor (uykuda olabilir)") : ""}`}</span></span>
           <span className="cap cap-main shrink-0">{OPEN[device.category]}</span></span>
       </button>
       {base?.colors && <div role="group" aria-label={tx("{0} rengi", name)} className="flex flex-wrap items-center gap-2.5 px-5 pb-4">{base.colors.map((c) => { const s = swatch(c.name), on = shade === c.name; return <button key={c.name} type="button" title={c.name} aria-label={c.name} aria-pressed={on} onClick={() => setColor(key, c.name)} className={`size-8 shrink-0 cursor-pointer overflow-hidden rounded-full border border-line p-0 ${on ? "outline-2 outline-offset-2 outline-teal" : ""}`} style={s ? { background: s } : undefined}>{!s && <ShopImage product={{ ...base, image: c.image }} width={360} className="h-full w-full object-cover" fallback={<span />} />}</button>; })}<span className="ml-1 text-dim">{shade}</span></div>}
       <span className={`absolute right-3 top-3 flex gap-2 ${product ? "opacity-0 group-hover:opacity-100 focus-within:opacity-100" : ""}`}>
         {(device.category === "audio" || device.category === "mic") && <button type="button" className={small} title={tx("Bu kartı gizle")} aria-label={tx("{0} kartını gizle", device.name)} onClick={() => setHidden([...useHub.getState().hidden, device.id])}><EyeOff size={17} /></button>}
         {products.length > 0 && <button type="button" className={small} title={tx("Takılan cihazlar")} aria-label={tx("{0} için takılan cihazlar listesi", device.name)} onClick={() => setChoose(true)}><Search size={17} /></button>}
-        {pick && <button type="button" className={small} title={tx("Seçimi kaldır")} aria-label={tx("{0} için seçimi kaldır", device.name)} onClick={() => setPick(key, null)}><RotateCcw size={17} /></button>}</span>
-      {choose && <ProductPicker device={device} close={() => setChoose(false)} pick={(p) => { setPick(key, p); setChoose(false); }} />}
+        {(pick || device.chosen) && <button type="button" className={small} title={tx("Seçimi kaldır")} aria-label={tx("{0} için seçimi kaldır", device.name)} onClick={() => { if (pick) setPick(key, null); if (device.chosen) forgetAnswer(device); }}><RotateCcw size={17} /></button>}</span>
+      {!device.demo && device.id !== JACK_ID && !device.internal && <div className="flex flex-wrap items-center gap-2.5 border-t border-line px-5 py-3">
+        {ask ? <>{device.maybe || nameless || !base ? <><span className="mr-1 font-semibold text-amber">{tx("Bu hangisi?")}</span>{device.maybe?.slice(0, 3).map((id) => <button key={id} type="button" className="cap" onClick={() => setWhich({ brandId: id })}>{BRANDS.find((b) => b.id === id)?.name.replace("FGG Madlions", "MADLIONS") ?? id}</button>)}<button type="button" className="cap" onClick={() => setWhich(device.brandId ? { brandId: device.brandId } : {})}>{device.maybe ? tx("Başka") : tx("Seç")}</button></>
+          : <><span className="mr-1 font-semibold text-amber">{tx("Bu {0} mi?", name)}</span><button type="button" className="cap" onClick={() => answer(device, name, device.brandId)}>{tx("Evet")}</button><button type="button" className="cap" onClick={() => setWhich({})}>{tx("Değil")}</button></>}</>
+          : <button type="button" className="cursor-pointer text-[13px] text-dim underline underline-offset-4 hover:text-legend" onClick={() => setWhich({})}>{tx("Yanlış mı tanındı?")}</button>}
+      </div>}
+      {which && <WhichOne device={device} shown={name} {...which} close={() => setWhich(null)} />}
+      {choose && <ProductPicker device={device} close={() => setChoose(false)} pick={(p) => { if (device.id === JACK_ID) setPick(key, p); else { const id = BRANDS.find((b) => brandIn(p.title)?.id === b.id)?.id ?? BRANDS.find((b) => sameBrand(p, b.name))?.id ?? null; answer(device, answerName(p, id), id, p); } setChoose(false); }} />}
     </li>
   );
 }

@@ -13,6 +13,7 @@ import { keyId } from "./keys";
 import { parseProfile, profileFits, type Profile } from "./profiles";
 import { ATK_FAMILY, BRANDS, brandIn } from "./catalog";
 import { liveName, settleBrand } from "./identity";
+import { answers } from "./print";
 import { sameBrand, shortTitle, type Product, versionOf } from "./products";
 import { batteries, LowBattery, type Battery } from "./battery";
 import { KEYBOARD_SETTINGS, MOUSE_SETTINGS, same, type Setting } from "./settings";
@@ -33,7 +34,7 @@ export interface LiveSession {
   /** Bağlandığı andaki ayarlar; "ilk haline döndür" bunu kullanır. */
   original: Profile | null;
 }
-export interface CustomDevice { vendorId: number; productId: number; name: string; brandId: string | null; category: Category }
+export interface CustomDevice { vendorId: number; productId: number; name: string; brandId: string | null; category: Category; /** Cevabın verildiği cihazın parmak izi: aynı numaralı başka ürüne uygulanmaz. */ print?: string; photo?: Product }
 export type View = { page: "device"; id: string } | { page: "tests" } | { page: "catalog" } | { page: "macros" } | { page: "home" };
 
 const load = <T,>(key: string, fallback: T): T => { try { return JSON.parse(localStorage.getItem(key) ?? "") as T; } catch { return fallback; } };
@@ -75,12 +76,16 @@ export function allDevices(s: Pick<State, "raw" | "audio" | "showDemo" | "custom
   const sure = (d: Peripheral) => pointing(d.category) && !d.unsure;
   for (const d of hid) if (d.unsure) { const m = hid.some((x) => sure(x) && x.category === "mouse"), k = hid.some((x) => sure(x) && x.category === "keyboard"); if (m !== k) d.category = m ? "keyboard" : "mouse"; }
   for (const d of hid) {
-    const c = s.custom.find((x) => x.vendorId === d.vendorId && x.productId === d.productId);
+    const c = s.custom.find((x) => answers(x, d)), was = d.brandId;
     // Mouse alıcıları klavye arayüzü de bildirir; bağlanan sürücü türü kesin bilir.
     const x = s.sessions?.[d.id], fixed = s.kinds?.[`${d.vendorId}:${d.productId}`];
     if (x?.client && pointing(x.kind) && pointing(d.category) && !typed(d)) d.category = x.kind as "mouse" | "keyboard";
     settleBrand(d, x?.client ? x.status?.name : null);
-    if (c) Object.assign(d, { name: c.name, brandId: c.brandId, category: c.category, maybe: undefined });
+    if (c) {
+      // Başka markanın sürücüsü, aynı çipi kullanan bu cihaza bağlanmaz.
+      if (was && c.brandId !== was && !(ATK_FAMILY.includes(was) && ATK_FAMILY.includes(c.brandId ?? ""))) d.other = true;
+      Object.assign(d, { name: c.name, brandId: c.brandId, category: c.category, chosen: true, photo: c.photo }); delete d.maybe; delete d.doubt;
+    }
     if (fixed && pointing(d.category)) d.category = fixed;
   }
   return s.showDemo ? [...hid, DEMO_MOUSE, DEMO_KEYBOARD] : hid;
@@ -338,9 +343,20 @@ export const saveMacros = (macros: Macro[]) => { save("uph.macros", macros); set
 export const setDemo = (showDemo: boolean) => { save("uph.demo", showDemo); set((s) => ({ showDemo, view: !showDemo && s.view.page === "device" && s.view.id.startsWith("demo:") ? { page: "home" } : s.view })); };
 export function setKind(d: Peripheral, kind: "mouse" | "keyboard") { const kinds = { ...get().kinds, [`${d.vendorId}:${d.productId}`]: kind }; save("uph.kinds", kinds); set({ kinds }); void connect(d.id, true); }
 export function saveCustom(c: CustomDevice) {
-  const custom = [...get().custom.filter((x) => x.vendorId !== c.vendorId || x.productId !== c.productId), c];
+  const custom = [...get().custom.filter((x) => !answers(x, c)), c];
   save("uph.custom", custom); set({ custom });
 }
+/** "Bu hangisi?" cevabı: cihaz bu bilgisayarda artık bu adla tanınır ve gerekirse doğru sürücüyle yeniden bağlanır. */
+export function answer(device: Peripheral, name: string, brandId: string | null, photo?: Product) {
+  const key = `${device.vendorId}:${device.productId}`; if (get().picks[key]) setPick(key, null);
+  saveCustom({ vendorId: device.vendorId, productId: device.productId, name, brandId, category: device.category, ...(device.print ? { print: device.print } : {}), ...(photo ? { photo } : {}) });
+  if (get().sessions[device.id]) void connect(device.id, true);
+}
+export function forgetAnswer(device: Peripheral) {
+  const custom = get().custom.filter((x) => !answers(x, device)); save("uph.custom", custom); set({ custom });
+  if (get().sessions[device.id]) void connect(device.id, true);
+}
+export const saveText = async (name: string, text: string): Promise<boolean> => !!(await window.uph?.saveFile(name, text));
 export async function exportJson(name: string, value: unknown): Promise<boolean> {
   return !!(await window.uph?.saveFile(name, JSON.stringify(value, null, 2)));
 }
@@ -378,7 +394,7 @@ const looksGaming = (d: Peripheral) => (d.category === "keyboard" || d.category 
 export function mainDevices(all: Peripheral[], s: Pick<State, "sessions" | "showUnknown" | "picks" | "custom">): Peripheral[] {
   // Dizüstünün kendi hoparlörü ve mikrofonu takılı ürün değildir. Girişe takılan kulaklığın modeli seçildiyse kart kalır.
   const devices = all.filter((d) => !d.internal || s.showUnknown || !!s.picks[`${d.vendorId}:${d.productId}`]);
-  const known = devices.filter((d) => ["keyboard", "mouse", "audio", "mic"].includes(d.category) && (d.demo || d.category === "audio" || d.category === "mic" || looksGaming(d) || s.showUnknown || !!d.brandId || !!d.maybe || !!s.sessions[d.id]?.client || !!s.picks[`${d.vendorId}:${d.productId}`] || s.custom.some((c) => c.vendorId === d.vendorId && c.productId === d.productId)));
+  const known = devices.filter((d) => ["keyboard", "mouse", "audio", "mic"].includes(d.category) && (d.demo || d.category === "audio" || d.category === "mic" || looksGaming(d) || s.showUnknown || !!d.brandId || !!d.maybe || !!s.sessions[d.id]?.client || !!s.picks[`${d.vendorId}:${d.productId}`] || !!d.chosen));
   return devices.filter((d) => known.includes(d) || ((d.category === "keyboard" || d.category === "mouse") && !known.some((k) => !k.demo && k.category === d.category)));
 }
 export async function loadProducts() { if (!window.uph) return; let first = () => {}; const soon = new Promise<void>((done) => { first = done; }); window.uph.onProducts((products) => { set({ products }); first(); }); void window.uph.products().then((products) => { if (products.length) set({ products }); first(); }).catch(() => first()); await soon; }
@@ -388,11 +404,11 @@ function record() {
   // Yanıt vermeyen (uyuyan) cihazın önceden okunmuş adı, alıcının genel adıyla ezilmez.
   const asleep = (d: Peripheral) => {
     const x = s.sessions[d.id], waiting = !x || x.loading || !!x.error;
-    if (!waiting || (d.category !== "mouse" && d.category !== "keyboard") || s.custom.some((c) => c.vendorId === d.vendorId && c.productId === d.productId) || deviceSite(d, undefined)?.first) return undefined;
+    if (!waiting || (d.category !== "mouse" && d.category !== "keyboard") || d.chosen || deviceSite(d, undefined)?.first) return undefined;
     return s.known.find((k) => k.key === `${d.vendorId}:${d.productId}`)?.name;
   };
   const s = get(), on = mainDevices(allDevices({ ...s, showDemo: false }), s).filter((d) => !s.hidden.includes(d.id));
-  const known = remember(s.known, on.map((device) => { const pick = s.picks[`${device.vendorId}:${device.productId}`]; return { device, pick, name: pick ? shortTitle(pick) : s.sessions[device.id]?.status ? liveName(device, s.sessions[device.id]!.status!.name) : asleep(device) ?? device.name }; }), Date.now());
+  const known = remember(s.known, on.map((device) => { const pick = s.picks[`${device.vendorId}:${device.productId}`]; return { device, pick: pick ?? device.photo, name: pick ? shortTitle(pick) : s.sessions[device.id]?.status ? liveName(device, s.sessions[device.id]!.status!.name) : asleep(device) ?? device.name }; }), Date.now());
   if (known !== s.known) { save("uph.known", known); set({ known }); }
 }
 

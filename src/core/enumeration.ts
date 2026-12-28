@@ -1,5 +1,6 @@
 import { ATK_FAMILY, brandIn, findBrand } from "./catalog";
-import { candidateNames, candidates, otherProduct, vague } from "./identity";
+import { candidateNames, candidates, CHIP, otherProduct, vague } from "./identity";
+import { printOf, verified } from "./print";
 import USB from "./ids.json";
 import { madName } from "./madlions";
 import KINDS from "./kinds.json";
@@ -107,8 +108,13 @@ export function groupDevices(raw: RawHid[]): Peripheral[] {
     const unsure = !out && (both || !headset && has(2) && has(6) && detectCategory(full, list.map((d) => (d.usagePage === 1 && (d.usage === 2 || d.usage === 6) ? { ...d, usage: 8 - d.usage } : d)), brand?.categories, type) !== category);
     const maybe = brand && (known || headset || said || listed?.[0] || !ATK_FAMILY.includes(brand.id)) ? null : candidates(vendorId, productId, category), noun = category === "mouse" ? "mouse" : category === "keyboard" ? tx("klavye") : tx("cihaz");
     const name = maybe && (!plain || vague(plain)) ? `${candidateNames(maybe)} ${noun}` : plain ?? (brand ? `${short} ${noun}` : product || tx("Bilinmeyen cihaz {0}", at));
+    const print = printOf(list, product), sure = out || headset ? null : verified(at, print);
+    // Çip üreticisinin numarası ve genel bir ad: model listeden geliyor, cihaz doğrulamadı.
+    const doubt = !sure && !out && !headset && !known && (category === "mouse" || category === "keyboard") && (!!maybe || (CHIP.has(vendorId) && !!brand && !said && vague(product)));
+    if (sure) return { id, vendorId, productId, manufacturer, name: sure.name, serial: (list[0]!.serialNumber ?? "").trim(), category: sure.category, print, selfNamed: true, ...(listed?.[0] && listed[0] !== sure.brandId ? { other: true } : {}),
+      transport: detectTransport(list.map((d) => d.path ?? ""), product), brandId: sure.brandId, interfaces: list.map((d) => ({ usagePage: d.usagePage ?? 0, usage: d.usage ?? 0, interface: d.interface ?? -1 })) };
     return {
-      ...(maybe ? { maybe } : {}), ...(other ? { other } : {}), ...(said && brand?.id === said.id ? { selfNamed: true } : {}),
+      print, ...(doubt ? { doubt } : {}), ...(maybe ? { maybe } : {}), ...(other ? { other } : {}), ...(said && brand?.id === said.id ? { selfNamed: true } : {}),
       id, vendorId, productId, manufacturer, name, serial: (list[0]!.serialNumber ?? "").trim(),
       category, ...(unsure ? { unsure } : {}),
       transport: detectTransport(list.map((d) => d.path ?? ""), product), brandId: maybe ? null : brand?.id ?? null,

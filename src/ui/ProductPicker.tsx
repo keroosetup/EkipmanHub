@@ -6,7 +6,7 @@ import { JACK_ID } from "../core/enumeration";
 import { notPlugged, type KnownDevice } from "../core/known";
 import { offers } from "../core/offered";
 import { sameBrand, matchProduct, shortTitle, TYPE, type Product } from "../core/products";
-import { allDevices, forgetKnown, openDevice, saveCustom, useHub } from "../core/store";
+import { allDevices, forgetKnown, answer, openDevice, useHub } from "../core/store";
 import type { Category, Peripheral } from "../core/types";
 import { ShopImage } from "./ShopImage";
 
@@ -25,7 +25,7 @@ export function ProductPicker({ device, pick, close }: { device: Peripheral; pic
   // Kimliği belli olan cihaza başka model verilemez; yalnızca modelini bildirmeyen cihazda listeden seçim yapılır.
   const free = device.id === JACK_ID || !device.brandId, saved = (p: Product) => known.find((k) => photo(k)?.handle === p.handle);
   const found = (p: Product) => { const k = saved(p); if (free) pick(p); else if (k) choose(k); else setAway(tx("{0}: {1} Bu bilgisayarda kayıtlı da değil.", shortTitle(p), notPlugged(category))); };
-  const name = () => { const full = `${brand.trim()} ${model.trim()}`.trim(); saveCustom({ vendorId: device.vendorId, productId: device.productId, name: full, brandId: findBrand({ vendorId: 0, name: full, manufacturer: "" })?.id ?? null, category }); close(); };
+  const name = () => { const full = `${brand.trim()} ${model.trim()}`.trim(); answer(device, full, findBrand({ vendorId: 0, name: full, manufacturer: "" })?.id ?? null); close(); };
   const photo = (k: KnownDevice) => k.pick ?? matchProduct(products, { name: k.name, brand: BRANDS.find((b) => b.id === k.brandId)?.name ?? null, category: k.category });
   const known = all.filter((k) => k.category === category).sort((a, b) => Number(now.has(b.key)) - Number(now.has(a.key)) || b.last - a.last);
   const tile = "w-full rounded-lg bg-tray p-3 text-left";

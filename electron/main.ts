@@ -92,7 +92,7 @@ else {
   app.on("second-instance", () => { if (win?.isMinimized()) win.restore(); win?.show(); win?.focus(); });
   void app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
-    const allowed = new Set(["hid", "speaker-selection", "pointerLock", "display-capture"]);
+    const allowed = new Set(["hid", "speaker-selection", "pointerLock", "display-capture", "clipboard-sanitized-write"]);
     // Mikrofon yalnızca uygulamanın kendi mikrofon testi için açılır; kamera isteği reddedilir.
     session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowed.has(permission) || permission === "media");
     session.defaultSession.setPermissionRequestHandler((_wc, permission, done, d) => { const types = (d as { mediaTypes?: string[] }).mediaTypes ?? []; done(allowed.has(permission) || (permission === "media" && types.length > 0 && types.every((t) => t === "audio"))); });

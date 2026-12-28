@@ -1,4 +1,5 @@
 import { ATK_FAMILY, BRANDS, brandIn } from "./catalog";
+import { shortTitle, type Product } from "./products";
 import type { Category, Peripheral } from "./types";
 
 /**
@@ -43,8 +44,8 @@ export function trueName(name: string): string {
 /** Bağlanan cihazın kendisinden okunan marka; sürücü modeli bilmeyip varsayılan ad yazdıysa null. */
 export const statedBrand = (statusName: string): string | null => { const n = trueName(statusName); return vague(n) ? null : brandIn(n)?.id ?? null; };
 /** Ekranda görünen ad: cihazdan okunan model. Okunan ad başka markayı söylüyorsa veya model söylemiyorsa cihazın kendi adı kalır. */
-export function liveName(d: Pick<Peripheral, "name" | "brandId" | "demo">, statusName: string | null | undefined): string {
-  if (!statusName || d.demo) return d.name;
+export function liveName(d: Pick<Peripheral, "name" | "brandId" | "demo" | "chosen">, statusName: string | null | undefined): string {
+  if (!statusName || d.demo || d.chosen) return d.name;
   const n = trueName(statusName), said = brandIn(n)?.id ?? null;
   if (vague(n) && !vague(d.name)) return d.name;
   if (said && d.brandId && said !== d.brandId) return d.name;
@@ -56,13 +57,14 @@ export function liveName(d: Pick<Peripheral, "name" | "brandId" | "demo">, statu
 /** Sürücünün okuduğu marka cihaz kartına işlenir: ortak alıcıda ve ATK ailesinde mouse'un kendi sözü geçerlidir. */
 export function settleBrand(d: Peripheral, statusName: string | null | undefined): void {
   if (!statusName || d.demo) return;
+  if (!vague(trueName(statusName))) delete d.doubt;
   const said = statedBrand(statusName);
   if (!said || said === d.brandId) { if (said) delete d.maybe; return; }
   if (d.maybe || !d.brandId || (ATK_FAMILY.includes(d.brandId) && ATK_FAMILY.includes(said) && !d.selfNamed)) { d.brandId = said; delete d.maybe; }
 }
 
 /** Numarası markaya değil çip üreticisine ait olanlar: Sonix, SinoWealth, CompX, Yichip, Holtek, Areson, Evision, Nordic, PixArt, Telink… */
-const CHIP = new Set([0x0c45, 0x258a, 0x3554, 0x3151, 0x04d9, 0x1a2c, 0x0416, 0x25a7, 0x320f, 0x1915, 0x248a, 0x30fa, 0x04f3, 0x1d57, 0x0483, 0x342d]);
+export const CHIP = new Set([0x0c45, 0x258a, 0x3554, 0x3151, 0x04d9, 0x1a2c, 0x0416, 0x25a7, 0x320f, 0x1915, 0x248a, 0x30fa, 0x04f3, 0x1d57, 0x0483, 0x342d]);
 /** Listedeki model ile cihazın kendi söylediği ad başka ürünler mi? Öyleyse aynı çipi kullanan bambaşka bir cihazdır. */
 export function otherProduct(vendorId: number, product: string, listed: readonly [string, string, string?] | undefined): boolean {
   if (!listed?.[0] || !CHIP.has(vendorId) || vague(product)) return false;
@@ -70,3 +72,5 @@ export function otherProduct(vendorId: number, product: string, listed: readonly
   const words = (listed[2] ?? "").replace(brandIn(listed[2] ?? "")?.match ?? /$^/, " ").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
   return words.length > 0 && !words.some((w) => flat(product).includes(w));
 }
+/** Seçilen ürünün cihaz adı olarak yazılışı: marka başta geçer. */
+export const answerName = (p: Product, brandId: string | null): string => { const t = shortTitle(p), own = BRANDS.find((b) => b.id === brandId)?.name.split(" / ")[0]; return !own || brandIn(t)?.id === brandId ? t : `${own} ${t}`; };

@@ -1,3 +1,4 @@
+import type { Product } from "./products";
 export type Category = "mouse" | "keyboard" | "audio" | "gamepad" | "accessory" | "display" | "mousepad" | "mic";
 export type TransportKind = "usb-wired" | "dongle-24ghz" | "bluetooth" | "virtual-mock" | "usb";
 export type LinkState = "DISCONNECTED" | "DONGLE_ONLY_IDLE" | "CONNECTED_WIRELESS" | "CONNECTED_WIRED" | "UNKNOWN";
@@ -25,6 +26,14 @@ export interface Peripheral {
   selfNamed?: boolean;
   /** Numarası bilinen bir modelle aynı ama kendisi başka ürün: o modelin sürücüsü bu cihaza bağlanmaz. */
   other?: boolean;
+  /** Ad, yazılım sürümü ve bölümlerden çıkan parmak izi. */
+  print?: string;
+  /** Modeli yalnızca paylaşılan numaradan biliniyor: kesin değil, kullanıcıya sorulur. */
+  doubt?: boolean;
+  /** Adını kullanıcı söyledi: sürücünün okuduğu ad bunun yerine geçmez. */
+  chosen?: boolean;
+  /** Kullanıcının fotoğrafından seçtiği ürün. */
+  photo?: Product;
   /** Türü yalnızca arayüz sırasından tahmin edildi. */
   unsure?: boolean;
   interfaces: { usagePage: number; usage: number; interface: number }[];
