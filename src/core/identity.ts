@@ -12,6 +12,8 @@ const SHARED: readonly [RegExp, readonly string[], Category?][] = [
   [/^04f3:026[ef]$/, ["amkette", "ryunix"]],
   [/^3554:f523$/, ["teevolution", "fantech"]],
   [/^373b:/, ["atk", "vxe", "vgn"], "mouse"], [/^373b:/, ["atk", "fgg-madlions", "velota"], "keyboard"],
+  // Sonix çipli klavyeler: AK820 Pro ile WLMouse Huan63 aynı numarayla geliyor (kullanıcı bildirdi, 28.12.2026).
+  [/^0c45:(8009|800a|fdfd|fefe)$/, ["ajazz", "wlmouse"], "keyboard"],
   [/^373e:/, ["lamzu", "attack-shark", "crdrako", "vancer", "lunafury"]],
 ];
 const hex = (n: number) => n.toString(16).padStart(4, "0");
@@ -34,6 +36,8 @@ export function trueName(name: string): string {
   const n = name.trim().replace(/^(\S+) \1\b/i, "$1");
   if (/^((atk|vxe) )*mad r\b/i.test(n)) return n.replace(/^((atk|vxe) )*/i, "VXE ");
   if (/^((atk|vgn) )*(dragonfly )+f\d/i.test(n)) return n.replace(/^((atk|vgn) )*(dragonfly )+/i, "VGN Dragonfly ");
+  // Kutusunda "Beast X Max" yazan mouse kendini "BEAST MAX" diye tanıtır; X'siz ad Beast G Max ile karışır.
+  if (/^wl ?mouse beast (max|mini)\b/i.test(n)) return n.replace(/^wl ?mouse beast /i, "WLMouse Beast X ");
   return n.replace(/^atk (?=(vxe|vgn|velota|madlions)\b)/i, "");
 }
 /** Bağlanan cihazın kendisinden okunan marka; sürücü modeli bilmeyip varsayılan ad yazdıysa null. */
@@ -55,4 +59,14 @@ export function settleBrand(d: Peripheral, statusName: string | null | undefined
   const said = statedBrand(statusName);
   if (!said || said === d.brandId) { if (said) delete d.maybe; return; }
   if (d.maybe || !d.brandId || (ATK_FAMILY.includes(d.brandId) && ATK_FAMILY.includes(said) && !d.selfNamed)) { d.brandId = said; delete d.maybe; }
+}
+
+/** Numarası markaya değil çip üreticisine ait olanlar: Sonix, SinoWealth, CompX, Yichip, Holtek, Areson, Evision, Nordic, PixArt, Telink… */
+const CHIP = new Set([0x0c45, 0x258a, 0x3554, 0x3151, 0x04d9, 0x1a2c, 0x0416, 0x25a7, 0x320f, 0x1915, 0x248a, 0x30fa, 0x04f3, 0x1d57, 0x0483, 0x342d]);
+/** Listedeki model ile cihazın kendi söylediği ad başka ürünler mi? Öyleyse aynı çipi kullanan bambaşka bir cihazdır. */
+export function otherProduct(vendorId: number, product: string, listed: readonly [string, string, string?] | undefined): boolean {
+  if (!listed?.[0] || !CHIP.has(vendorId) || vague(product)) return false;
+  const said = brandIn(product); if (said) return said.id !== listed[0];
+  const words = (listed[2] ?? "").replace(brandIn(listed[2] ?? "")?.match ?? /$^/, " ").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+  return words.length > 0 && !words.some((w) => flat(product).includes(w));
 }

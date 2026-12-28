@@ -23,6 +23,8 @@ export interface Peripheral {
   maybe?: readonly string[];
   /** Markayı cihazın kendi adı söylüyor. */
   selfNamed?: boolean;
+  /** Numarası bilinen bir modelle aynı ama kendisi başka ürün: o modelin sürücüsü bu cihaza bağlanmaz. */
+  other?: boolean;
   /** Türü yalnızca arayüz sırasından tahmin edildi. */
   unsure?: boolean;
   interfaces: { usagePage: number; usage: number; interface: number }[];

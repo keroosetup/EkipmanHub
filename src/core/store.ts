@@ -6,7 +6,7 @@ import { resolveDriver } from "../adapters/registry";
 import { remember, type KnownDevice } from "./known";
 import { siteFor, type Site } from "./sites";
 import type { BasicKey, BasicState } from "./basic";
-import { audioDevices, groupDevices, isLaptop, micDevices, notGearName, sharedId, typed } from "./enumeration";
+import { audioDevices, ghostKey, groupDevices, isLaptop, micDevices, notGearName, sharedId, typed } from "./enumeration";
 import type { UpdateState } from "./release";
 import { ensureAudio, rest, startEngine } from "./engine";
 import { keyId } from "./keys";
@@ -56,7 +56,7 @@ interface State {
 export const useHub = create<State>(() => ({
   raw: [], audio: [], showDemo: load("uph.demo", true), custom: load("uph.custom", []), kinds: load("uph.kinds", {}), scanError: null, scanned: false,
   products: [], picks: load("uph.picks", {}), colors: load("uph.colors", {}), hidden: load("uph.hidden", []), showUnknown: load("uph.unknown", false),
-  known: load<KnownDevice[]>("uph.known", []).filter((k) => !notGearName(k.name)), site: null, menuOpen: false, version: "", fromStore: false, updating: false, update: { state: "idle" },
+  known: load<KnownDevice[]>("uph.known", []).filter((k) => !notGearName(k.name) && !ghostKey(k.key)), site: null, menuOpen: false, version: "", fromStore: false, updating: false, update: { state: "idle" },
   batteryAlert: load("uph.pil", true), tabs: [], photos: load("uph.photos", {}),
   view: { page: "home" }, sessions: {}, profiles: load("uph.profiles", []), macros: load("uph.macros", []), notice: null,
 }));
@@ -113,7 +113,7 @@ export function openDevice(id: string) {
 /** Cihazın üretici sayfası; kullanıcı modeli listeden seçtiyse onun markası geçerlidir. */
 export function deviceSite(d: Peripheral, pick: Product | undefined): Site | null {
   if (d.demo) return null;
-  const chosen = pick ? BRANDS.find((b) => sameBrand(pick, b.name))?.id ?? null : null, id = d.brandId ?? chosen ?? d.maybe?.[0] ?? null;
+  const chosen = pick ? BRANDS.find((b) => sameBrand(pick, b.name))?.id ?? null : null, id = d.brandId ?? chosen ?? (d.category === "mouse" ? d.maybe?.[0] : null) ?? null;
   const name = d.maybe && !chosen ? `${BRANDS.find((b) => b.id === id)?.name ?? ""} mouse` : d.name;
   return siteFor(id, d.category, id === "fgg-madlions" ? madName(d.vendorId, d.productId) ?? "" : `${name} ${pick?.title ?? ""}`);
 }

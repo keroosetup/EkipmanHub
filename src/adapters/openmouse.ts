@@ -216,5 +216,6 @@ export const openmouse: DriverModule = {
     "redragon", "microsoft", "incott", "a4tech-bloody", "motospeed", "ajazz", "aula", "huawei", "rapoo", "cooler-master", "leobog", "dareu", "thermaltake", "xiaomi", "8bitdo", "delux", "edifier-hecate", "gravastar", "vancer", "crdrako", "lunafury", "unius", "aqirys", "hator", "noir-gear", "k-snake", "vortexseries", "utechsmart", "cosmic-byte", "redgear", "sades", "amkette", "ryunix", "fater", "zaunkoenig", "lingbao", "xinmeng", "kochi",
     // Klavyeleri VIA konuşan markalar; kimlikleri via.json'da.
     "drop", "durgod", "feker", "geonworks", "kbdcraft", "kbdfans", "meletrix", "owlab", "skyloong"],
-  open: async (d, hid) => (hid.length ? pick(hid, d.category) : null),
+  // AK820 Pro sürücüsü yalnızca numaraya bakar; aynı numaralı başka klavyeye (Huan63) yanlış komut gitmesin.
+  open: async (d, hid) => (!hid.length || d.other || (d.vendorId === 0x0c45 && [0x8009, 0x800a, 0xfdfd, 0xfefe].includes(d.productId) && d.brandId !== "ajazz") ? null : pick(hid, d.category)),
 };

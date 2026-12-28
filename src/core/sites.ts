@@ -23,6 +23,8 @@ const TABLE: Row[] = [
   ["angry-miao", "keyboard", S("am-klavye", "AM Master", "https://ammaster.angrymiao.com/rt")],
   ["angry-miao", "mouse", S("am-mouse", "AM Master", "https://ammaster.angrymiao.com/mouse")],
   ["wlmouse", "mouse", S("wlmouse", "WLMOUSE HUB", "https://gm.wlmouse.gg/")],
+  // Kaynak: wlmouse.com Software menüsü (28.12.2026)
+  ["wlmouse", "keyboard", S("wl-huan63", "WLMOUSE HUAN63", "https://chn.wlmouse.com/huan63/connect"), /huan ?63/i], ["wlmouse", "keyboard", S("wl-ying63", "WLMOUSE YING63", "https://kb.wlmouse.gg/connect/"), /ying ?63/i], ["wlmouse", "keyboard", S("wl-ying75", "WLMOUSE YING75", "https://kb75.wlmouse.gg/#/connect"), /ying ?75/i],
   ["lamzu", "mouse", S("lamzu", "LAMZU Aurora", "https://www.lamzu.net/")],
   ["pulsar", "mouse", S("pulsar", "Pulsar Bibimbap", "https://bbb.pulsar.gg/")],
   ["hitscan", "mouse", S("hitscan", "Hitscan Control", "https://beta.control.hitscan.com/")],
