@@ -22,6 +22,7 @@ import { MicPanel } from "./MicPanel";
 import { Caps } from "./parts";
 import { MousePage } from "./MousePage";
 import { ProductPicker } from "./ProductPicker";
+import { ProblemDialog } from "./Report";
 import { WhichOne } from "./WhichOne";
 import { SitePage, SiteReload } from "./SitePage";
 import { HeadsetPage } from "./HeadsetPage";
@@ -52,6 +53,7 @@ export function App() {
   );
 }
 function TopBar({ devices }: { devices: Peripheral[] }) {
+  const [problem, setProblem] = useState(false);
   const view = useHub((s) => s.view), tabs = useHub((s) => s.tabs), sessions = useHub((s) => s.sessions), picks = useHub((s) => s.picks), demo = useHub((s) => s.showDemo), unknown = useHub((s) => s.showUnknown), hidden = useHub((s) => s.hidden), menu = useHub((s) => s.menuOpen), setMenu = (menuOpen: boolean) => useHub.setState({ menuOpen }), box = useRef<HTMLDivElement>(null), bar = useRef<HTMLElement>(null);
   // Çok cihaz açıkken seçili sekme hep görünür.
   useEffect(() => { bar.current?.querySelector("[aria-current]")?.parentElement?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [view, tabs]);
@@ -66,8 +68,9 @@ function TopBar({ devices }: { devices: Peripheral[] }) {
       </nav>
       <div className="flex shrink-0 gap-1">{PAGES.map(([page, text, I]) => <button key={page} type="button" title={text} aria-label={text} className={icon(view.page === page)} onClick={() => useHub.setState({ view: { page } })}><I size={19} /></button>)}
         <div ref={box} className="relative"><button type="button" title={tx("Program ayarları")} aria-label={tx("Program ayarları")} aria-expanded={menu} className={icon(menu)} onClick={() => setMenu(!menu)}><Settings size={19} /></button>
-          {menu && <div className="menu-in absolute right-0 top-11 z-20 w-80 rounded-md border border-line bg-tray p-4 shadow-xl"><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 accent-teal" checked={demo} onChange={(e) => setDemo(e.target.checked)} /><span>{tx("Demo cihazları göster")}<span className="block text-[13px] text-dim">{tx("Yalnızca takılı mouse veya klavye yokken görünürler.")}</span></span></label><label className="mt-3 flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 accent-teal" checked={unknown} onChange={(e) => setShowUnknown(e.target.checked)} /><span>{tx("Tanınmayan klavye ve mouse'u göster")}<span className="block text-[13px] text-dim">{tx("Taktığın cihaz ana sayfada çıkmıyorsa aç.")}</span></span></label><BatteryAlert />{hidden.length > 0 && <button type="button" className="cap mt-3" onClick={() => setHidden([])}>{tx("Gizlenenleri geri getir")}</button>}<Interface /><UpdateInfo /></div>}
+          {menu && <div className="menu-in absolute right-0 top-11 z-20 w-80 rounded-md border border-line bg-tray p-4 shadow-xl"><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 accent-teal" checked={demo} onChange={(e) => setDemo(e.target.checked)} /><span>{tx("Demo cihazları göster")}<span className="block text-[13px] text-dim">{tx("Yalnızca takılı mouse veya klavye yokken görünürler.")}</span></span></label><label className="mt-3 flex cursor-pointer items-start gap-3"><input type="checkbox" className="mt-1 accent-teal" checked={unknown} onChange={(e) => setShowUnknown(e.target.checked)} /><span>{tx("Tanınmayan klavye ve mouse'u göster")}<span className="block text-[13px] text-dim">{tx("Taktığın cihaz ana sayfada çıkmıyorsa aç.")}</span></span></label><BatteryAlert />{hidden.length > 0 && <button type="button" className="cap mt-3" onClick={() => setHidden([])}>{tx("Gizlenenleri geri getir")}</button>}<Interface /><button type="button" className="cap mt-4 w-full" onClick={() => { setMenu(false); setProblem(true); }}>{tx("Sorun bildir")}</button><UpdateInfo /></div>}
         </div></div>
+      {problem && <ProblemDialog close={() => setProblem(false)} />}
     </header>
   );
 }

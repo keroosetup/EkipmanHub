@@ -14,6 +14,7 @@ import { parseProfile, profileFits, type Profile } from "./profiles";
 import { ATK_FAMILY, BRANDS, brandIn } from "./catalog";
 import { liveName, settleBrand } from "./identity";
 import { answers } from "./print";
+import { trouble } from "./log";
 import { sameBrand, shortTitle, type Product, versionOf } from "./products";
 import { batteries, LowBattery, type Battery } from "./battery";
 import { KEYBOARD_SETTINGS, MOUSE_SETTINGS, same, type Setting } from "./settings";
@@ -93,12 +94,13 @@ export function allDevices(s: Pick<State, "raw" | "audio" | "showDemo" | "custom
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 export function notify(text: string, tone: "ok" | "bad" = "ok") {
+  if (tone === "bad") trouble("Bildirim", text);
   clearTimeout(noticeTimer);
   set({ notice: { text: tx(text), tone } });
   noticeTimer = setTimeout(() => set({ notice: null }), 5000);
 }
 const patch = (id: string, change: Partial<LiveSession>) => set((s) => (s.sessions[id] ? { sessions: { ...s.sessions, [id]: { ...s.sessions[id]!, ...change } } } : s));
-const outcome = (id: string, key: string, o: Outcome) => { const x = get().sessions[id]; if (x) patch(id, { outcomes: { ...x.outcomes, [key]: o } }); };
+const outcome = (id: string, key: string, o: Outcome) => { if (o.state === "error") trouble(`Ayar ${key}`, o.message); const x = get().sessions[id]; if (x) patch(id, { outcomes: { ...x.outcomes, [key]: o } }); };
 
 /** Cihaza giden işlemler sırayla çalışır: yarım kalmış iki yazma üst üste binmez. */
 const queues = new Map<string, Promise<unknown>>();
@@ -201,6 +203,7 @@ async function link(id: string, device: Peripheral) {
   } catch (e) {
     // Uyuyan mouse 15 saniyede bir yeniden denenir: yanıt vermeyen bağlantı kapatılmazsa her denemede bir tane daha birikir.
     await session?.client.close().catch(() => undefined);
+    trouble(`Bağlanma ${device.name}`, text(e));
     patch(id, { client: null, loading: false, error: text(e) });
   }
 }

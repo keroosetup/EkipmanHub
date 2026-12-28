@@ -828,5 +828,15 @@
 "Mouse markaları": "Mouse brands",
 "Kulaklık markaları": "Headset brands",
 "Mikrofon markaları": "Microphone brands",
-"Bu marka bu türün listesinde yok. Eminsen modeli yazıp kaydedebilirsin.": "This brand is not in the list for this type. If you are sure, type the model and save."
+"Bu marka bu türün listesinde yok. Eminsen modeli yazıp kaydedebilirsin.": "This brand is not in the list for this type. If you are sure, type the model and save.",
+"EkipmanHub sorun raporu": "EkipmanHub problem report",
+"Cihaz çalışmıyor": "Device not working",
+"Ayar kaydolmuyor": "Setting not saved",
+"Ses veya mikrofon": "Sound or microphone",
+"Görünüm veya yazı": "Look or text",
+"Açılma ve güncelleme": "Startup and updates",
+"Sorun bildir": "Report a problem",
+"Sorunun türü": "Type of problem",
+"Ne yaptın, ne oldu? Kısaca yaz.": "What did you do, and what happened? Keep it short.",
+"Kopyalayıp EkipmanHub'ı sana gönderen kişiye at. Rapor kendiliğinden hiçbir yere gitmez. İçinde takılı cihazların adı ve son hatalar var, seri numarası yok.": "Copy it and send it to the person who gave you EkipmanHub. It is never sent automatically. It contains the names of connected devices and recent errors, and no serial numbers."
 }

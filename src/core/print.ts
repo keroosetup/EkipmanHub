@@ -1,4 +1,5 @@
 import { tx } from "./dil";
+import { clean, type Trouble } from "./log";
 import VERIFIED from "./prints.json";
 import type { Category, Peripheral, RawHid } from "./types";
 
@@ -20,8 +21,13 @@ export function verified(id: string, print: string, table: readonly Verified[] =
 /** Kullanıcının cevabı yalnızca aynı parmak izli cihaza uygulanır; eski kayıtlarda iz yoktur, numara yeter. */
 export const answers = (c: { vendorId: number; productId: number; print?: string }, d: Pick<Peripheral, "vendorId" | "productId" | "print">): boolean => c.vendorId === d.vendorId && c.productId === d.productId && (c.print === undefined || c.print === d.print);
 
-/** Kopyalanıp elle gönderilen rapor. Seri numarası ve Windows yolu yazılmaz. */
-export function wrongReport(d: Peripheral, right: string, shown: string, version: string): string {
-  const id = [d.vendorId, d.productId].map((n) => n.toString(16).padStart(4, "0")).join(":");
-  return [tx("EkipmanHub yanlış tanıma raporu"), `${tx("Doğrusu")}: ${right}`, `${tx("Uygulamanın yazdığı")}: ${shown}`, JSON.stringify({ v: version, id, print: d.print ?? "", maker: d.manufacturer, name: right, category: d.category, link: d.transport })].join("\n");
+/** Kopyalanıp elle gönderilen raporlar. Son satır panelin okuduğu veridir; seri numarası ve Windows yolu yazılmaz. */
+const idOf = (d: Pick<Peripheral, "vendorId" | "productId">) => [d.vendorId, d.productId].map((n) => n.toString(16).padStart(4, "0")).join(":");
+export function wrongReport(d: Peripheral, right: string, shown: string, version: string, at = Date.now()): string {
+  return [tx("EkipmanHub yanlış tanıma raporu"), `${tx("Doğrusu")}: ${right}`, `${tx("Uygulamanın yazdığı")}: ${shown}`, JSON.stringify({ ekipmanhub: "tani", at, v: version, id: idOf(d), print: d.print ?? "", maker: d.manufacturer, name: right, shown, category: d.category, link: d.transport })].join("\n");
+}
+export interface Problem { at: number; version: string; store: boolean; kind: string; text: string; devices: readonly Peripheral[]; errors: readonly Trouble[]; failing: ReadonlySet<string> }
+export function problemReport(p: Problem): string {
+  const devices = p.devices.filter((d) => ["keyboard", "mouse", "audio", "mic"].includes(d.category) && !d.internal && !d.demo).slice(0, 12).map((d) => ({ name: clean(d.name), id: idOf(d), category: d.category, print: d.print ?? "", ...(p.failing.has(d.id) ? { error: true } : {}) }));
+  return [tx("EkipmanHub sorun raporu"), `${p.kind}: ${p.text.trim() || "-"}`, JSON.stringify({ ekipmanhub: "sorun", at: p.at, v: p.version, store: p.store, kind: p.kind, text: p.text.trim(), devices, errors: p.errors.slice(-10).map((e) => ({ at: e.at, text: e.text, n: e.n })) })].join("\n");
 }

@@ -1,4 +1,5 @@
 [
+ {"surum":"1.9.9","tarih":"2026-12-28","notlar":["Program ayarlarına 'Sorun bildir' eklendi: ne olduğunu yaz, raporu kopyala, gönder","Son hatalar rapora kendiliğinden ekleniyor, seri numarası ve dosya yolları çıkarılıyor"]},
  {"surum":"1.9.8","tarih":"2026-12-28","notlar":["Yanlış tanıma ekranında klavyede yalnızca klavye, mouse'ta mouse, kulaklıkta kulaklık, mikrofonda mikrofon markaları çıkıyor","Marka listelerindeki yanlış türler düzeltildi"]},
  {"surum":"1.9.7","tarih":"2026-12-28","notlar":["'Yanlış mı tanındı?' ekranına kaydırılabilen marka listesi eklendi","Marka tek tuşla sıfırlanıyor, verdiğin ad da silinebiliyor"]},
  {"surum":"1.9.6","tarih":"2026-12-28","notlar":["Emin olunmayan cihazda uygulama tahmin etmez, 'Bu hangisi?' diye sorar ve cevabını hatırlar","Aynı çipi kullanan cihazlar yazılım sürümü ve parmak iziyle ayrılır","Kartlara 'Yanlış mı tanındı?' düğmesi eklendi: doğru modeli seç, istersen raporu gönder"]},

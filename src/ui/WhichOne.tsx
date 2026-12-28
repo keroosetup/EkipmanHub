@@ -6,8 +6,9 @@ import { answerName } from "../core/identity";
 import { OFFERED, offers } from "../core/offered";
 import { wrongReport } from "../core/print";
 import { sameBrand, shortTitle, TYPE, type Product } from "../core/products";
-import { answer, forgetAnswer, notify, saveText, useHub } from "../core/store";
+import { answer, forgetAnswer, useHub } from "../core/store";
 import type { Category, Peripheral } from "../core/types";
+import { CopyReport } from "./Report";
 import { ShopImage } from "./ShopImage";
 
 const ASK: Partial<Record<Category, string>> = { keyboard: tx("Bu klavye hangisi?"), mouse: tx("Bu mouse hangisi?"), audio: tx("Bu kulaklık hangisi?"), mic: tx("Bu mikrofon hangisi?") };
@@ -28,7 +29,6 @@ export function WhichOne({ device, shown, brandId, close }: { device: Peripheral
   const done = (name: string, id: string | null, photo?: Product) => { setReport(wrongReport(device, name, shown, version)); answer(device, name, id, photo); };
   const pick = (p: Product) => { const id = own?.id ?? brandIn(p.title)?.id ?? BRANDS.find((b) => sameBrand(p, b.name))?.id ?? null; done(answerName(p, id), id, p); };
   const typedName = () => { const name = `${brand.trim()} ${model.trim()}`.trim(); done(name, found?.id ?? null); };
-  const copy = async () => { try { await navigator.clipboard.writeText(report!); notify(tx("Rapor kopyalandı.")); } catch { notify(tx("Kopyalanamadı. Dosya olarak kaydet."), "bad"); } };
   return (
     <dialog ref={box} onClose={close} onClick={(e) => { if (e.target === box.current) box.current?.close(); }} className="m-auto h-[80vh] w-[860px] max-w-[92vw] rounded-xl border border-line bg-desk p-0 text-legend backdrop:bg-black/60">
       <div className="flex h-full flex-col p-6">
@@ -37,7 +37,7 @@ export function WhichOne({ device, shown, brandId, close }: { device: Peripheral
           <p className="max-w-[70ch]">{tx("Bu cihaz bu bilgisayarda artık seçtiğin adla tanınacak.")}</p>
           <p className="mt-2 max-w-[70ch] text-dim">{tx("Herkeste doğru tanınması için aşağıdaki raporu EkipmanHub'ı sana gönderen kişiye at. Rapor kendiliğinden hiçbir yere gitmez, seri numarası yazmaz.")}</p>
           <pre className="mt-4 whitespace-pre-wrap break-all rounded-lg bg-tray p-4 text-[13px] select-text">{report}</pre>
-          <div className="mt-4 flex flex-wrap gap-3"><button type="button" className="cap cap-main" onClick={() => void copy()}>{tx("Raporu kopyala")}</button><button type="button" className="cap" onClick={() => void saveText(tx("cihaz raporu.txt"), report)}>{tx("Dosya olarak kaydet")}</button></div>
+          <CopyReport report={report} />
         </div> : <>
           <form className="mb-4 flex flex-wrap gap-3" onSubmit={(e) => { e.preventDefault(); if (brand.trim()) typedName(); }}>
             <span className="relative w-52"><input ref={field} className="field w-full pr-10" placeholder={tx("Marka")} aria-label={tx("Marka")} value={brand} onChange={(e) => setBrand(e.target.value)} />{brand && <button type="button" className="absolute inset-y-0 right-0 grid w-10 cursor-pointer place-items-center text-dim hover:text-legend" title={tx("Markayı sıfırla")} aria-label={tx("Markayı sıfırla")} onClick={() => { setBrand(""); setModel(""); if (side.current) side.current.scrollTop = 0; field.current?.focus(); }}><X size={16} /></button>}</span>

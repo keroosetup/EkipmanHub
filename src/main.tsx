@@ -5,6 +5,8 @@ import { Guard } from "./ui/Guard";
 import { warmImages } from "./ui/ShopImage";
 import "./styles.css";
 import { startTheme } from "./core/theme";
+import { watch } from "./core/log";
+watch();
 startTheme();
 // Görseller, ürün listesi ve takılı cihazlar diskten okunur, sonra ilk kare çizilir: kartlar boş görünüp sonradan dolmaz.
 await Promise.race([Promise.all([warmImages(), start()]), new Promise((done) => setTimeout(done, 1500))]);
