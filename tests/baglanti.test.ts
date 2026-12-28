@@ -28,8 +28,8 @@ test("üretici sayfası açılırken yarım kalan bağlantı kapanır, sayfa kap
   await setSite(null); await wait(120); expect(box.open).toBe(1);
 });
 test("uyuyan cihazın bilinen adı alıcının genel adıyla ezilmez", async () => {
-  push(raw); await wait(20); const name = () => useHub.getState().known.find((k) => k.key === `${0x36a7}:${0xa887}`)?.name; expect(name()).toBe("Test");
-  push([]); box.asleep = true; push(raw); await wait(20); expect(name()).toBe("Test");
+  push(raw); await wait(20); const name = () => useHub.getState().known.find((k) => k.key === `${0x36a7}:${0xa887}`)?.name; expect(name()).toBe("WLMouse Test");
+  push([]); box.asleep = true; push(raw); await wait(20); expect(name()).toBe("WLMouse Test");
 });
 test("ışık modları hızlı değiştirilince aradakiler atlanır, son seçilen kalır", async () => {
   push(raw); await wait(20); const now = useHub.getState().sessions[ID]!.status as { lighting: object }; box.lights.length = 0;

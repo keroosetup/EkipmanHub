@@ -8,7 +8,10 @@ export function coreTokens(name: string, brand: string): string[] {
   const own = new Set([...words(brand), "madlions"]);
   return [...new Set(words(name).filter((w) => !own.has(w) && !GENERIC.test(w)))];
 }
-export const TYPE: Partial<Record<Category, RegExp>> = { mouse: /^(mouse|mice)$/i, keyboard: /^keyboard$/i, audio: /headphone|headset|earphone|earbud|in-ear|\biem\b|kulakl/i, gamepad: /controller|gamepad|kontrol/i };
+export const TYPE: Partial<Record<Category, RegExp>> = { mouse: /^(mouse|mice)$/i, keyboard: /^keyboard$/i, audio: /headphone|headset|earphone|earbud|in-ear|\biem\b|kulakl/i, mic: /^(microphones?|mikrofon)$/i };
+/** Aynı markanın mousepad, tuş kapağı, kasa fanı, ses kartı gibi ürünleri: ne listede görünür ne de fotoğrafı iner. */
+const NOT_GEAR = /mouse ?pads?\b|desk ?(mat|pad)|key ?caps?\b|tuş takımı|tuş kapağı|\bpcb\b|\bplate\b|barebone case|ses kart|\bdac\/amp\b|\bgrip|skate|\bfeet\b|(receiver|dongle|cable|\bcase|\bkablosu?|\bswitch(es)?)\s*$|\bstand(ı|\b)|askı|bileklik|\bfan(ı|\b)|\bped(i|\b)|kılıf|çanta/i;
+export const isGear = (p: Product): boolean => Object.values(TYPE).some((t) => t.test(p.type)) && !NOT_GEAR.test(p.title);
 const flat = (s: string) => s.toLocaleLowerCase("en").replace(/[^\p{L}\p{N}]/gu, "");
 export const sameBrand = (p: Product, brand: string): boolean => { const b = flat(brand), v = flat(p.vendor); if (b === "blue" && v === "blueforce") return false; return v === b || v === `${b}esports` || flat(p.title).startsWith(b) || (b === "fggmadlions" && v === "fgg"); };
 

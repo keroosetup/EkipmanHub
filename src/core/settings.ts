@@ -1,5 +1,5 @@
 import { tx } from "./dil";
-import type { KeyboardClient, KeyboardState, LightingState, Lod, MouseClient, MouseState, SocdPair } from "./types";
+import type { DongleScreen, KeyboardClient, KeyboardState, LightingState, Lod, MouseClient, MouseState, SocdPair, ZoneLight } from "./types";
 
 /** Bir ayarın tek tanımı: arayüz, doğrulama ve profil yedekleme aynı tanımı kullanır. */
 export interface Setting<C, S, V = unknown> {
@@ -28,6 +28,7 @@ const lightOk = (v: unknown, now: LightingState | null | undefined): string | nu
   if (!l || typeof l !== "object" || !now) return tx("Işık ayarı okunamadı.");
   if (!l.mode || !now.modes.includes(l.mode)) return tx("Bu cihazda böyle bir ışık modu yok.");
   if (l.color != null && !COLOR.test(l.color)) return tx("Renk #rrggbb biçiminde olmalı.");
+  if (l.color2 != null && !COLOR.test(l.color2)) return tx("Renk #rrggbb biçiminde olmalı.");
   if (l.brightness != null && !(l.brightness >= 0 && l.brightness <= 100)) return tx("Parlaklık 0 ile 100 arasında olmalı.");
   if (l.brightness != null && now.brightnessLevels && !now.brightnessLevels.includes(l.brightness)) return tx("Parlaklık şu değerlerden biri olmalı: {0}.", now.brightnessLevels.join(", "));
   return null;
@@ -35,8 +36,8 @@ const lightOk = (v: unknown, now: LightingState | null | undefined): string | nu
 /** Rengin en parlak hali: yalnızca tonu tutan klavye koyu rengi böyle bildirir. */
 export const brightest = (c: string): string => { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), top = Math.max(...v); return top ? `#${v.map((n) => Math.round((n * 255) / top).toString(16).padStart(2, "0")).join("")}` : "#ffffff"; };
 /** Işıkta yalnızca o modda anlamı olan alanlar karşılaştırılır. */
-const lightEqual = (asked: LightingState, g: LightingState): boolean => { const w = g.hueOnly && asked.color ? { ...asked, color: brightest(asked.color) } : asked; return w.mode === g.mode && (/^(Kapalı|Off)$/.test(w.mode ?? "") || ((w.brightness == null || g.brightness == null || Math.abs(w.brightness - g.brightness) <= (g.hueOnly ? 3 : 1))
-  && (w.color == null || g.color == null || (w.colorModes && !w.colorModes.includes(w.mode!)) || w.color.toLowerCase() === g.color.toLowerCase() || [1, 3, 5].every((i) => Math.abs(parseInt(w.color!.slice(i, i + 2), 16) - parseInt(g.color!.slice(i, i + 2), 16)) <= (g.colorTolerance ?? 0))) && (w.speed == null || g.speed == null || (!!w.speedModes && !w.speedModes.includes(w.mode!)) || Math.abs(w.speed - g.speed) <= (g.hueOnly ? 8 : 0)))); };
+const lightEqual = (asked: LightingState, g: LightingState): boolean => { const w = g.hueOnly && asked.color ? { ...asked, color: brightest(asked.color) } : asked; return w.mode === g.mode && (/^(Kapalı|Off)$/.test(w.mode ?? "") || ((w.brightness == null || g.brightness == null || (!!w.brightnessModes && !w.brightnessModes.includes(w.mode!)) || Math.abs(w.brightness - g.brightness) <= (g.hueOnly ? 3 : 1))
+  && (w.color == null || g.color == null || (w.colorModes && !w.colorModes.includes(w.mode!)) || w.color.toLowerCase() === g.color.toLowerCase() || [1, 3, 5].every((i) => Math.abs(parseInt(w.color!.slice(i, i + 2), 16) - parseInt(g.color!.slice(i, i + 2), 16)) <= (g.colorTolerance ?? 0))) && (w.color2 == null || g.color2 == null || !w.dualColorModes?.includes(w.mode!) || w.color2.toLowerCase() === g.color2.toLowerCase()) && (w.speed == null || g.speed == null || (!!w.speedModes && !w.speedModes.includes(w.mode!)) || Math.abs(w.speed - g.speed) <= (g.hueOnly ? 8 : 0)))); };
 /** Klavyenin kendi sınırı hata değildir: ne yaptığı düz bir cümleyle söylenir. */
 const lightNote = (w: LightingState, g: LightingState): string | null => (w.mode && !g.modes.includes(w.mode) ? tx("Bu klavyede {0} ışık modu var, liste buna göre düzeltildi.", g.modes.length - 1)
   : g.brightness != null && w.brightness != null && lightEqual({ ...w, brightness: g.brightness }, g) ? tx("Klavye parlaklığı %{0} olarak ayarladı.", g.brightness) : null);
@@ -97,6 +98,15 @@ export const MOUSE_SETTINGS = {
   }),
   dongleLight: m<LightingState>({ key: "dongleLight", label: tx("Alıcı ışığı"), can: (c, s) => !!c.setDongleLight && !!s.dongleLight, read: (s) => s.dongleLight, write: (c, v) => c.setDongleLight!(v), check: (v, s) => lightOk(v, s.dongleLight), equal: lightEqual, latest: true }),
   lighting: m<LightingState>({ key: "lighting", label: tx("Mouse ışığı"), can: (c, s) => !!c.setLighting && !!s.lighting, read: (s) => s.lighting, write: (c, v) => c.setLighting!(v), check: (v, s) => lightOk(v, s.lighting), equal: lightEqual, latest: true }),
+  // Yalnızca değişen bölgeler verilir; profil geri yüklenirken hepsi birden gelir.
+  zones: m<ZoneLight[]>({
+    key: "zones", label: tx("Mouse ışığı"), can: (c, s) => !!c.setZone && !!s.zones?.length, read: (s) => s.zones,
+    write: async (c, v, s) => { for (const z of v) { const now = s.zones!.find((x) => x.zone === z.zone)!; if (z.mode && (now.blind || !lightEqual(z, now))) await c.setZone!(z); } },
+    check: (v, s) => { if (!Array.isArray(v) || !v.length) return tx("Işık ayarı okunamadı."); for (const z of v as ZoneLight[]) { const now = s.zones?.find((x) => x.zone === z?.zone); if (now?.blind && z.mode == null) continue; const bad = lightOk(z, now); if (bad) return bad; } return null; },
+    equal: (w, g) => w.every((z) => { const now = g.find((x) => x.zone === z.zone); return !!now && (z.mode == null || lightEqual(z, now)); }),
+  }),
+  dongleLamps: m<number[]>({ key: "dongleLamps", label: tx("Alıcı ışıkları"), can: (c, s) => !!c.setDongleLamps && !!s.dongleLamps, read: (s) => s.dongleLamps, write: (c, v) => c.setDongleLamps!(v), check: (v, s) => (Array.isArray(v) && v.length === s.dongleLamps?.length && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 3) ? null : tx("Işık ayarı okunamadı.")) }),
+  dongleScreen: m<DongleScreen>({ key: "dongleScreen", label: tx("Alıcı ekranı"), can: (c, s) => !!c.setDongleScreen && !!s.dongleScreen, read: (s) => s.dongleScreen, write: (c, v) => c.setDongleScreen!(v), check: (v) => { const d = v as DongleScreen | null; return d && typeof d.enabled === "boolean" && typeof d.doubleTap === "boolean" && ["mouse-stats", "usb-monitor", "media"].includes(d.home) ? null : tx("Ekran ayarı okunamadı."); }, equal: (w, g) => w.enabled === g.enabled && w.home === g.home && w.doubleTap === g.doubleTap }),
 };
 
 const k = def<KeyboardClient, KeyboardState>();

@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import { MOUSE_SETTINGS as S, type MouseSettingKey } from "../core/settings";
 import { applySetting, type LiveSession } from "../core/store";
 import type { Lod, MouseClient, MouseState, Peripheral } from "../core/types";
+import { DonglePanel, hasDongle } from "./DonglePanel";
 import { Caps, LightEditor, OnOff, Row, Slider, Tabs } from "./parts";
 import { ProfilePanel } from "./ProfilePanel";
 
-const TABS = [["general", tx("Genel")], ["dpi", "DPI"], ["performance", tx("Performans")], ["sensor", tx("Sensör")], ["buttons", tx("Tuşlar")], ["profiles", tx("Profiller")]] as const;
+const TABS = [["general", tx("Genel")], ["dongle", tx("Alıcı")], ["dpi", "DPI"], ["performance", tx("Performans")], ["sensor", tx("Sensör")], ["buttons", tx("Tuşlar")], ["profiles", tx("Profiller")]] as const;
 const LOD_TEXT: Record<Lod, string> = { Low: tx("Düşük"), Medium: tx("Orta"), High: tx("Yüksek") };
 export const sleepText = (s: number) => (s === 65535 ? tx("Hiç") : s < 60 ? tx("{0} sn", s) : tx("{0} dk", dec(Number((s / 60).toFixed(1)))));
 
@@ -21,14 +22,16 @@ export function MousePage({ device, session }: { device: Peripheral; session: Li
   const row = (k: MouseSettingKey) => ({ outcome: session.outcomes[k], off: !can(k) });
   return (
     <>
-      <Tabs tabs={TABS.filter(([id]) => (id !== "dpi" || can("dpi")) && (id !== "buttons" || can("buttons")))} tab={tab} onTab={(t) => setTab(t)} />
+      <Tabs tabs={TABS.filter(([id]) => (id !== "dpi" || can("dpi")) && (id !== "dongle" || hasDongle(s)) && (id !== "buttons" || can("buttons")))} tab={tab} onTab={(t) => setTab(t)} />
+      <div key={tab} className="tab-in">
       {tab === "general" && <>
         <Row label={tx("Pil")}>{s.batteryPercent == null ? <p className="text-dim">{tx("Cihaz pil bilgisi vermiyor")}</p> : <p className="text-2xl font-semibold">{pct(s.batteryPercent)}{s.charging && <span className="ml-3 text-sm font-normal text-teal">{tx("Şarj oluyor")}</span>}</p>}</Row>
         <Row label={tx("Yazılım sürümü")}><p>{s.firmware.join(", ") || tx("Okunamadı")}</p></Row>
         <Row label={tx("Uyku süresi")} help={tx("Hareketsiz kaldığında pili korumak için kapanma süresi.")} {...row("sleep")}><Caps label={tx("Uyku süresi")} options={(s.sleepOptions ?? []).map((v) => ({ value: v, label: sleepText(v) }))} value={s.sleepSeconds} onPick={(v) => set("sleep", v)} /></Row>
-        <Row label={tx("Alıcı ışığı")} help={tx("Dongle üzerindeki LED.")} {...row("dongleLight")}>{s.dongleLight && <LightEditor light={s.dongleLight} onChange={(l) => set("dongleLight", l)} />}</Row>
         {can("lighting") && s.lighting && <Row label={tx("Mouse ışığı")} {...row("lighting")}><LightEditor light={s.lighting} onChange={(l) => set("lighting", l)} /></Row>}
+        {can("zones") && s.zones!.map((z, i) => <Row key={z.zone} label={tx("{0} ışığı", tx(z.zone))} {...(i === s.zones!.length - 1 ? row("zones") : {})}><LightEditor light={z} onChange={(l) => set("zones", [{ ...l, zone: z.zone }])} /></Row>)}
       </>}
+      {tab === "dongle" && <DonglePanel id={device.id} session={session} set={set} row={row} />}
       {tab === "dpi" && (can("dpi") ? <DpiEditor s={s} outcome={session.outcomes} set={set} canPick={can("activeStage")} original={session.original?.settings.dpi} /> : <Row label={tx("DPI kademeleri")} off />)}
       {tab === "performance" && <>
         <Row label={tx("Polling rate")} help={tx("Mouse'un saniyede kaç kez konum bildirdiği. Yüksek değer pili daha hızlı bitirir ve işlemciyi daha çok yorar.")} {...row("polling")}><Caps label={tx("Polling rate")} options={[125, 250, 500, 1000, 2000, 4000, 8000].map((v) => ({ value: v, label: `${v} Hz` })).filter((o) => s.pollingRates.includes(o.value))} value={s.pollingRateHz} onPick={(v) => set("polling", v)} />{s.pollingRates.length > 0 && Math.max(...s.pollingRates) < 8000 && <p className="text-[13px] text-dim">{tx("Bu bağlantı en fazla")}{" "}{Math.max(...s.pollingRates)}{" "}{tx("Hz destekliyor.")}</p>}</Row>
@@ -50,6 +53,7 @@ export function MousePage({ device, session }: { device: Peripheral; session: Li
         <Row key={b} label={actionText(b)}><select className="field w-56" aria-label={tx("{0} görevi", actionText(b))} value={a} onChange={(e) => set("buttons", { [b]: e.target.value })}>{s.buttonOptions!.map((o) => <option key={o} value={o}>{actionText(o)}</option>)}</select></Row>
       )).concat(<Row key="r" label={tx("Son işlem")} outcome={session.outcomes.buttons}>{!session.outcomes.buttons && <p className="text-dim">{tx("Henüz değişiklik yok")}</p>}</Row>) : <Row label={tx("Tuş atamaları")} off />)}
       {tab === "profiles" && <ProfilePanel device={device} session={session} />}
+    </div>
     </>
   );
 }

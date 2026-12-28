@@ -1,7 +1,7 @@
-import { dec, pct as percent, tx } from "../../core/dil";
+import { tx } from "../../core/dil";
 import { useEffect, useRef, useState } from "react";
 import { BANDS, preamp } from "../../core/eq";
-import { BounceDetector, CHATTER_MS, DOUBLE_CLICK_MS, nearestRate, RATES, RateCounter, stickOffset, suggestedDeadzone } from "../../core/measure";
+import { BounceDetector, CHATTER_MS, DOUBLE_CLICK_MS, nearestRate, RATES, RateCounter } from "../../core/measure";
 import { endpointOf } from "../../core/engine";
 import { groupDevices } from "../../core/enumeration";
 import type { Peripheral } from "../../core/types";
@@ -9,10 +9,10 @@ import { useHub } from "../../core/store";
 import { guessLayout, keyCodes, TEST_LAYOUTS } from "../../core/test-layouts";
 import { Caps, Row, Slider, Tabs } from "../parts";
 
-const TABS = [["hz", tx("Polling hızı")], ["click", tx("Çift tıklama")], ["keys", tx("Klavye")], ["pad", tx("Kontrolcü")], ["audio", tx("Ses")]] as const;
+const TABS = [["hz", tx("Polling hızı")], ["click", tx("Çift tıklama")], ["keys", tx("Klavye")], ["audio", tx("Ses")]] as const;
 export function TestsPage() {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("hz");
-  return <><h1 className="mb-1 text-2xl font-semibold">{tx("Testler")}</h1><p className="mb-5 text-dim">{tx("Her markayla çalışır, sürücü gerekmez.")}</p><Tabs tabs={TABS} tab={tab} onTab={(t) => setTab(t)} /><div className="pt-5">{tab === "hz" ? <Hz /> : tab === "click" ? <Clicks /> : tab === "keys" ? <Keys /> : tab === "pad" ? <Pad /> : <AudioTest />}</div></>;
+  return <><h1 className="mb-1 text-2xl font-semibold">{tx("Testler")}</h1><p className="mb-5 text-dim">{tx("Her markayla çalışır, sürücü gerekmez.")}</p><Tabs tabs={TABS} tab={tab} onTab={(t) => setTab(t)} /><div key={tab} className="tab-in pt-5">{tab === "hz" ? <Hz /> : tab === "click" ? <Clicks /> : tab === "keys" ? <Keys /> : <AudioTest />}</div></>;
 }
 const Big = ({ label, value }: { label: string; value: string }) => <div><p className="text-dim">{label}</p><p className="text-3xl font-semibold">{value}</p></div>;
 
@@ -65,26 +65,6 @@ function Keys() {
     {done.length === all.length ? <p className={bad.length ? "text-red" : "text-teal"}>{bad.length ? tx("Tüm tuşlar çalışıyor ama sıçrama yapan tuş var.") : tx("Tüm tuşlar sorunsuz çalışıyor.")}</p> : missing.length <= 12 && <p>{tx("Kalan tuşlar:")}{" "}{missing.map((k) => k[1]).join(", ")}</p>}
     {bad.length > 0 && <p className="text-red">{bad.slice(0, 10).join(", ")}</p>}{others.length > 0 && <p className="text-dim">{tx("Bu boyutta olmayan ama basılan tuşlar:")}{" "}{others.join(", ")}</p>}
     <p className="mt-2 max-w-[75ch] text-dim">{tx("Her tuşa bir kez bas. Klavyende olmayan bir tuş görünüyorsa üstüne tıkla, sayılmaz. Fn tuşu bilgisayara bildirilmez.")}</p></>;
-}
-function Pad() {
-  const [pad, setPad] = useState<{ index: number; id: string; axes: number[]; buttons: number[]; rumble: boolean } | null>(null), [rest, setRest] = useState<[number, number] | null>(null), sampling = useRef<{ until: number; max: [number, number] } | null>(null);
-  useEffect(() => {
-    let f = 0;
-    const tick = () => {
-      const p = navigator.getGamepads().find(Boolean) ?? null;
-      setPad(p && { index: p.index, id: p.id, axes: [...p.axes], buttons: p.buttons.map((b) => b.value), rumble: !!p.vibrationActuator });
-      const s = sampling.current;
-      if (s && p) { s.max = [Math.max(s.max[0], stickOffset(p.axes[0] ?? 0, p.axes[1] ?? 0)), Math.max(s.max[1], stickOffset(p.axes[2] ?? 0, p.axes[3] ?? 0))]; if (performance.now() > s.until) { setRest(s.max); sampling.current = null; } }
-      f = requestAnimationFrame(tick);
-    };
-    tick(); return () => cancelAnimationFrame(f);
-  }, []);
-  if (!pad) return <p className="rounded-lg bg-tray p-8 text-lg">{tx("Kontrolcüyü bağla ve bir tuşuna bas.")}</p>;
-  const pct = (n: number) => percent(dec((n * 100).toFixed(1)));
-  return <><p className="mb-4 text-dim">{pad.id}</p><div className="flex flex-wrap gap-10">{[0, 1].map((i) => { const x = pad.axes[i * 2] ?? 0, y = pad.axes[i * 2 + 1] ?? 0; return <div key={i}><svg viewBox="-110 -110 220 220" className="h-52 w-52" role="img" aria-label={tx("{0} çubuk", i ? tx("Sağ") : tx("Sol"))}><circle r="100" fill="var(--color-tray)" stroke="var(--color-line)" />{rest && <circle r={suggestedDeadzone(rest[i]!) * 100} fill="none" stroke="var(--color-amber)" strokeDasharray="4 3" />}<path d="M-100 0H100M0-100V100" stroke="var(--color-line)" /><circle cx={x * 100} cy={y * 100} r="7" fill="var(--color-teal)" /></svg><p>{i ? tx("Sağ") : tx("Sol")}{" "}{tx("çubuk, merkezden")}{" "}{pct(stickOffset(x, y))}</p></div>; })}
-    <div><p className="mb-2 text-dim">{tx("Tuşlar ve tetikler")}</p><div className="grid grid-cols-6 gap-2">{pad.buttons.map((v, i) => <span key={i} className="cap !cursor-default text-center" aria-pressed={v > 0.05}>{i}{v > 0.05 && v < 1 ? ` ${Math.round(v * 100)}` : ""}</span>)}</div></div></div>
-    <Row label={tx("Stick drift")} help={tx("Çubuklara dokunmadan başlat, 3 saniye ölçer.")}><button type="button" className="cap" onClick={() => { setRest(null); sampling.current = { until: performance.now() + 3000, max: [0, 0] }; }}>{tx("Ölçümü başlat")}</button>{rest && rest.map((r, i) => <p key={i} className={r > 0.08 ? "text-red" : "text-teal"}>{i ? tx("Sağ") : tx("Sol")}{tx(": boşta")}{" "}{pct(r)}{" "}{tx("sapma, önerilen ölü bölge")}{" "}{pct(suggestedDeadzone(r))}{r > 0.08 ? ". Drift var." : ""}</p>)}</Row>
-    <Row label={tx("Titreşim")} off={!pad.rumble}><button type="button" className="cap" onClick={() => void navigator.getGamepads()[pad.index]?.vibrationActuator?.playEffect("dual-rumble", { duration: 500, strongMagnitude: 0.8, weakMagnitude: 0.8 })}>{tx("Yarım saniye titret")}</button></Row></>;
 }
 export function AudioTest({ eq, device }: { eq?: readonly number[]; device?: Peripheral }) {
   const [outs, setOuts] = useState<MediaDeviceInfo[]>([]), [sink, setSink] = useState(""), [vol, setVol] = useState(10), [state, setState] = useState(""), [error, setError] = useState("");

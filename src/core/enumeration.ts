@@ -1,4 +1,5 @@
-import { BRANDS, findBrand } from "./catalog";
+import { ATK_FAMILY, brandIn, findBrand } from "./catalog";
+import { candidateNames, candidates, vague } from "./identity";
 import USB from "./ids.json";
 import { madName } from "./madlions";
 import KINDS from "./kinds.json";
@@ -11,7 +12,7 @@ import type { Category, Peripheral, RawHid, TransportKind } from "./types";
  * Attack Shark R1, X3, X6, X11 ve kardeşleri aynı numaraları paylaşır, kendini yalnızca "2.4G Wireless Device" diye tanıtır.
  * Kaynak: davifontesm/attack-shark-r1-linux, OpenMouse. Birkaç Delux ve VortexSeries mouse'u da aynı alıcıyı kullanır; model bu yüzden yazılmaz.
  */
-const SHARK = Object.fromEntries(["fa55", "fa60", "fa61"].map((p) => [`1d57:${p}`, ["attack-shark", "m", "mouse"]]));
+const SHARK = Object.fromEntries(["fa55", "fa60", "fa61"].map((p) => [`1d57:${p}`, ["", "m"]]));
 export const sharedId = (d: { vendorId?: number; productId?: number }): boolean => d.vendorId === 0x1d57 && [0xfa55, 0xfa60, 0xfa61].includes(d.productId ?? 0);
 const IDS = { ...VIA, ...USB, ...SHARK } as unknown as Record<string, [string, string, string?]>;
 /** Sürücü kitaplığında mouse diye geçen ASUS klavyeleri: Azoth, Azoth Extreme, Strix Scope II 96, Falchion RX. */
@@ -21,7 +22,7 @@ const BOTH = new Set([...["c52b", "c532", "c539", "c53a", "c53d", "c53f", "c541"
 /** Sürücüsü olan ama marka listesinde adı geçmeyen kimliklerin türü. */
 const KIND = new Map([...KINDS.m.map((k) => [k, "m"] as const), ...KINDS.k.map((k) => [k, "k"] as const)]);
 /** Türü numarasından kesin bilinen cihaz. */
-export const typed = (d: { vendorId: number; productId: number }): boolean => { const k = `${hex(d.vendorId)}:${hex(d.productId)}`; return !BOTH.has(k) && (!!IDS[k] || KIND.has(k)); };
+export const typed = (d: { vendorId: number; productId: number }): boolean => { const k = `${hex(d.vendorId)}:${hex(d.productId)}`; return !BOTH.has(k) && (!!IDS[k]?.[1] || KIND.has(k)); };
 const hex = (n: number) => n.toString(16).padStart(4, "0");
 
 /** Adını genel bildiren ama kimliği bilinen cihazlar (kaynak: Oztturk/WraithLinux). */
@@ -70,8 +71,6 @@ export function detectCategory(name: string, list: RawHid[], brandCategories: Ca
   return "accessory";
 }
 
-/** Alıcıların kendini tanıttığı, modeli söylemeyen adlar. */
-const VAGUE = /^((usb|2\.4 ?g(hz)?|wireless|gaming|optical|mouse|keyboard|receiver|dongle|device|composite|hid|[1-8]k|nearlink|bluetooth|rgb)[\s_-]*)*$/i;
 /** Aynı fiziksel cihazın birden çok HID arayüzünü tek kayıtta toplar. */
 export function groupDevices(raw: RawHid[]): Peripheral[] {
   const groups = new Map<string, RawHid[]>();
@@ -84,20 +83,26 @@ export function groupDevices(raw: RawHid[]): Peripheral[] {
     const { vendorId, productId } = list[0]!;
     const manufacturer = list.find((d) => d.manufacturer?.trim())?.manufacturer?.trim() ?? "";
     const product = list.find((d) => d.product?.trim())?.product?.trim() ?? "";
-    // 093a:522c kimliğini Incott da kullanır; cihaz adını söylüyorsa ona inanılır.
-    const known = /incott/i.test(product) ? undefined : vendorId === 0x2e3c && productId === 0xc365 ? wraithKeyboard(product) : KNOWN[`${hex(vendorId)}:${hex(productId)}`] ?? madName(vendorId, productId);
-    const headset = headsetName(vendorId, productId), listed = known ? undefined : IDS[`${hex(vendorId)}:${hex(productId)}`];
-    const brand = findBrand({ vendorId, name: known ?? headset ?? product, manufacturer }, listed?.[0]);
-    const model = listed?.[2] && brand?.id === listed[0] && VAGUE.test(product) ? (brand.match.test(listed[2]) ? listed[2] : `${BRANDS.find((b) => b.id === listed[0])!.name.split(" / ")[0]} ${listed[2]}`) : undefined;
-    const name = known ?? headset ?? model ?? (product || (brand ? tx("{0} cihazı", brand.name) : tx("Bilinmeyen cihaz {0}", `${hex(vendorId)}:${hex(productId)}`)));
-    const full = `${manufacturer} ${known ?? ""} ${product}`, both = BOTH.has(`${hex(vendorId)}:${hex(productId)}`), type = both ? "m" : madName(vendorId, productId) ? "k" : listed?.[1] ?? KIND.get(`${hex(vendorId)}:${hex(productId)}`), has = (u: number) => list.some((d) => d.usagePage === 1 && d.usage === u);
+    const at = `${hex(vendorId)}:${hex(productId)}`, said = brandIn(product);
+    const table = vendorId === 0x2e3c && productId === 0xc365 ? wraithKeyboard(product) : KNOWN[at] ?? madName(vendorId, productId);
+    // Aynı numarayı başka markalar da kullanabilir (093a:522c Incott'ta da var): cihaz kendi markasını söylüyorsa ona inanılır.
+    const known = table && (!said || said.id === brandIn(table)?.id) ? table : undefined;
+    const headset = headsetName(vendorId, productId), listed = known || table ? undefined : IDS[at];
+    const brand = findBrand({ vendorId, name: known ?? headset ?? product, manufacturer }, listed?.[0]), short = brand?.name.split(" / ")[0];
+    // Cihaz yalnızca "2.4G Receiver" ya da "VXE Mouse Dongle" diyorsa model, doğrulanmış listeden yazılır.
+    const model = listed?.[2] && brand?.id === listed[0] && vague(product) ? (brand.match.test(listed[2]) ? listed[2] : `${short} ${listed[2]}`) : undefined;
+    const plain = known ?? headset ?? model ?? (product && !(vague(product) && brand && !said) ? product : null);
+    const full = `${manufacturer} ${known ?? ""} ${product}`, both = BOTH.has(at), type = both ? "m" : madName(vendorId, productId) ? "k" : listed?.[1] || KIND.get(at), has = (u: number) => list.some((d) => d.usagePage === 1 && d.usage === u);
     const out = !headset && notGear(list), category = headset ? "audio" : out ? "accessory" : detectCategory(full, list, brand?.categories, type);
     // İki sırayı da dene: sonuç değişiyorsa tür kesin değildir.
     const unsure = !out && (both || !headset && has(2) && has(6) && detectCategory(full, list.map((d) => (d.usagePage === 1 && (d.usage === 2 || d.usage === 6) ? { ...d, usage: 8 - d.usage } : d)), brand?.categories, type) !== category);
+    const maybe = brand && (known || headset || said || listed?.[0] || !ATK_FAMILY.includes(brand.id)) ? null : candidates(vendorId, productId, category), noun = category === "mouse" ? "mouse" : category === "keyboard" ? tx("klavye") : tx("cihaz");
+    const name = maybe && (!plain || vague(plain)) ? `${candidateNames(maybe)} ${noun}` : plain ?? (brand ? `${short} ${noun}` : product || tx("Bilinmeyen cihaz {0}", at));
     return {
+      ...(maybe ? { maybe } : {}), ...(said && brand?.id === said.id ? { selfNamed: true } : {}),
       id, vendorId, productId, manufacturer, name, serial: (list[0]!.serialNumber ?? "").trim(),
       category, ...(unsure ? { unsure } : {}),
-      transport: detectTransport(list.map((d) => d.path ?? ""), product), brandId: brand?.id ?? null,
+      transport: detectTransport(list.map((d) => d.path ?? ""), product), brandId: maybe ? null : brand?.id ?? null,
       interfaces: list.map((d) => ({ usagePage: d.usagePage ?? 0, usage: d.usage ?? 0, interface: d.interface ?? -1 })),
     };
   }).sort((a, b) => a.name.localeCompare(b.name, "tr"));

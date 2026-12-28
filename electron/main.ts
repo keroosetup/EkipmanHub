@@ -8,6 +8,7 @@ import { spawn } from "node:child_process";
 import type { UpdateState } from "../src/core/release";
 import { createStore, createUpdater, HOME, STORE } from "./update";
 import { askStore } from "./magaza";
+import { fineModel } from "./photo-model";
 import { cutGet, cutLoad, cutSave, loadAll, loadImage } from "./products";
 import { createSite } from "./site";
 import { SITES } from "../src/core/sites";
@@ -101,7 +102,9 @@ else {
     ipcMain.handle("products:list", async () => { products ??= loadAll(store, get, (list) => win?.webContents.send("products:changed", list)); const list = await products; if (!list.length) products = null; return list; });
     // Hazırlanmış (arka planı silinmiş) görseller diskte durur; sonraki açılışta işlem yapılmadan gelir.
     ipcMain.handle("cut:load", () => cutLoad(store)); ipcMain.handle("cut:get", (_e, key) => cutGet(store, key));
-    ipcMain.handle("cut:model", async () => { const at = path.join(__dirname, "../dist"), wasm = (await readdir(path.join(at, "assets"))).find((f) => /^ort-wasm.*\.wasm$/.test(f))!; return { net: await readFile(path.join(at, "model/u2netp.onnx")), wasm: await readFile(path.join(at, "assets", wasm)) }; }); ipcMain.handle("cut:save", (_e, key, data) => cutSave(store, key, data));
+    const ortWasm = async () => { const at = path.join(__dirname, "../dist/assets"); return readFile(path.join(at, (await readdir(at)).find((f) => /^ort-wasm.*\.wasm$/.test(f))!)); }, quick = () => readFile(path.join(__dirname, "../dist/model/u2netp.onnx"));
+    ipcMain.handle("cut:model", async (_e, fine) => { if (fine !== true) return { net: await quick(), wasm: await ortWasm() }; const big = await fineModel(store, get); return big && { net: await quick(), fine: big, wasm: await ortWasm() }; });
+    ipcMain.handle("cut:save", (_e, key, data) => cutSave(store, key, data));
     ipcMain.handle("products:image", (_e, url: string, width: number) => loadImage(store, String(url), Number(width), get));
     const eqDir = path.join(process.env.ProgramFiles ?? "C:\\Program Files", "EqualizerAPO", "config");
     void clearOldEq(eqDir);

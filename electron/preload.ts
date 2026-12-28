@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld("uph", {
   onProducts: (fn: (list: unknown[]) => void) => { ipcRenderer.on("products:changed", (_e, list) => fn(list)); },
   cutLoad: () => ipcRenderer.invoke("cut:load"),
   cutGet: (key: string) => ipcRenderer.invoke("cut:get", key),
-  photoModel: () => ipcRenderer.invoke("cut:model"),
+  photoModel: (fine?: boolean) => ipcRenderer.invoke("cut:model", fine),
   cutSave: (key: string, data?: string) => ipcRenderer.invoke("cut:save", key, data),
   siteDownload: (key: string) => ipcRenderer.invoke("site:download", key),
   updateInfo: () => ipcRenderer.invoke("update:info"),

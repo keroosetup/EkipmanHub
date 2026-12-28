@@ -37,10 +37,23 @@ test("hazır görseller diskte saklanır, eski yöntemin klasörü silinir", asy
   const d = await mkdtemp(path.join(tmpdir(), "uph-")); await mkdir(path.join(d, "hazir")); await writeFile(path.join(d, "hazir", "x"), "eski");
   await cutSave(d, "360:a", "data:image/webp;base64,AA"); await cutSave(d, "1400:a", "data:image/webp;base64,BB"); await cutSave(d, "360:b", "http://kötü");
   expect([await cutGet(d, "360:a"), await cutGet(d, "360:b"), await cutGet(d, "yok"), await cutGet(d, 5)]).toEqual(["data:image/webp;base64,AA", null, null, null]); expect(await cutLoad(d)).toEqual({ "1400:a": "data:image/webp;base64,BB" });
-  await new Promise((r) => setTimeout(r, 100)); expect((await readdir(d))).toEqual(["hazir3"]);
+  await new Promise((r) => setTimeout(r, 100)); expect((await readdir(d))).toEqual(["hazir4"]);
 });
 test("model kararsızsa ölçü yükselir, emin olduğunda düşük kalır", async () => {
   const { unsure, UNSURE } = await import("../src/core/isolate"); const n = 320, make = (f: (x: number, y: number) => number) => Float32Array.from({ length: n * n }, (_, i) => f(i % n, (i / n) | 0));
   const inside = (x: number, y: number) => x > 60 && x < 260 && y > 100 && y < 220; expect(unsure(make((x, y) => (inside(x, y) ? 0.99 : 0.01)))).toBeLessThan(UNSURE);
   expect(unsure(make((x, y) => (inside(x, y) ? (x < 160 ? 1 : 0.55) : 0)))).toBeGreaterThan(UNSURE); expect(unsure(new Float32Array(n * n))).toBe(0);
+});
+test("kenar düzeltme: kırıntı gider, kenar yumuşar, içerisi değişmez", async () => {
+  const { smoothEdge } = await import("../src/core/isolate"); const w = 80, p = img(w, w, (x, y) => (inside(x, y, 20, 60, 20, 60) ? [200, 40, 40, 255] : x === 40 && y > 14 && y < 20 ? [255, 255, 255, 255] : [0, 0, 0, 0]));
+  smoothEdge(p, w, w); const at = (x: number, y: number) => [...p.slice((y * w + x) * 4, (y * w + x) * 4 + 4)]; expect(at(40, 16)[3]).toBe(0); expect(at(40, 40)).toEqual([200, 40, 40, 255]); expect(at(20, 40)[3]).toBeGreaterThan(100); expect(at(20, 40)[3]).toBeLessThan(256); expect(at(17, 40)[3]).toBe(0);
+});
+test("iki model: ayrıntılı olan eminse onun, değilse hızlı olanın sözü geçer; ikisi de kararsızsa fotoğraf gösterilmez", async () => {
+  const { settle } = await import("../src/core/isolate"); const a = Float32Array.from([1, 1, 0, 0]), b = Float32Array.from([0, 0, 1, 1]);
+  expect(settle({ a, doubt: 0.02 }, { a: b, doubt: 0.01 })).toBe(b); expect(settle({ a, doubt: 0.02 }, { a: b, doubt: 0.3 })).toBe(a); expect(settle({ a, doubt: 0.2 }, { a: b, doubt: 0.2 })).toBeNull(); expect(settle({ a, doubt: 0.2 }, null)).toBeNull(); expect(settle({ a, doubt: 0.06 }, { a: a.slice(), doubt: 0.06 })).not.toBeNull();
+});
+test("ayrıntılı model: özeti tutmayan dosya kullanılmaz, inen dosya saklanır", async () => {
+  const { fineModel, forget } = await import("../electron/photo-model"), { gzipSync } = await import("node:zlib"), { createHash } = await import("node:crypto"); const d = await mkdtemp(path.join(tmpdir(), "uph-")), gz = gzipSync(Buffer.from("model")), sha256 = createHash("sha256").update(gz).digest("hex"); let n = 0;
+  const get = async () => { n++; return new Response(gz); }, m = { url: "https://x", file: "m.gz", sha256 };
+  forget(); expect(await fineModel(d, get, { ...m, sha256: "0" })).toBeNull(); forget(); expect((await fineModel(d, get, m))!.toString()).toBe("model"); forget(); expect((await fineModel(d, get, m))!.toString()).toBe("model"); expect(n).toBe(2); forget();
 });

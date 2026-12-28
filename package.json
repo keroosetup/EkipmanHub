@@ -1,7 +1,7 @@
 {
   "name": "ekipmanhub",
   "productName": "EkipmanHub",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "license": "AGPL-3.0-or-later",
   "description": "Klavye, mouse, kulaklık ve mikrofon ayar merkezi",
   "author": "EkipmanHub",
@@ -30,6 +30,7 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "gifenc": "^1.0.3",
     "lucide-react": "^1.96.0",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",

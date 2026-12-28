@@ -6,7 +6,7 @@
   --color-legend: #f2f2f2; --color-dim: #a6a6a6; --color-teal: #f2f2f2; --color-tealdeep: #f2f2f2; --color-amber: #eab35c; --color-red: #ee8379;
 }
 /* Koyu: siyah ve gri. Açık: beyaz ve siyah. Renk yalnızca uyarı ve hatada kullanılır. */
-:root { color-scheme: dark; --cap-hover: #3a3a3a; --main-edge: #8c8c8c; --main-hover: #ffffff; --field: #0a0a0a; --pick: #f2f2f2; --pick-text: #0a0a0a; }
+:root { color-scheme: dark; --spring: cubic-bezier(.3, 1.6, .5, 1); --cap-hover: #3a3a3a; --main-edge: #8c8c8c; --main-hover: #ffffff; --field: #0a0a0a; --pick: #f2f2f2; --pick-text: #0a0a0a; }
 :root[data-theme="light"] { color-scheme: light;
   --color-desk: #ffffff; --color-tray: #f4f4f4; --color-cap: #e6e6e6; --color-capedge: #c9c9c9; --color-line: #d6d6d6;
   --color-legend: #0f0f0f; --color-dim: #5c5c5c; --color-teal: #0f0f0f; --color-tealdeep: #0f0f0f; --color-amber: #8a5600; --color-red: #b3261e;
@@ -17,7 +17,8 @@ body { background: var(--color-desk); color: var(--color-legend); font: 14px/1.5
 h1, h2 { font-stretch: 112%; }
 :focus-visible { outline: 2px solid var(--color-teal); outline-offset: 2px; }
 /* Tuş kapağı: programdaki her seçim aynı fiziksel dili kullanır */
-.cap { background: var(--color-cap); border-radius: 5px; box-shadow: 0 3px 0 var(--color-capedge); padding: 5px 12px; cursor: pointer; white-space: nowrap; }
+.cap { background: var(--color-cap); border-radius: 5px; box-shadow: 0 3px 0 var(--color-capedge); padding: 5px 12px; cursor: pointer; white-space: nowrap; transition: transform .16s var(--spring), box-shadow .16s var(--spring), background-color .15s, color .15s; }
+.cap:active:not(:disabled) { scale: .97; transition-duration: .05s; }
 .cap:hover:not(:disabled, [aria-pressed="true"], [aria-checked="true"]) { background: var(--cap-hover); }
 .cap:active:not(:disabled), .cap[aria-pressed="true"], .cap[aria-checked="true"] { transform: translateY(2px); box-shadow: 0 1px 0 var(--color-capedge); }
 .cap[aria-pressed="true"], .cap[aria-checked="true"] { background: var(--pick); color: var(--pick-text); }
@@ -28,16 +29,46 @@ h1, h2 { font-stretch: 112%; }
 select.field { appearance: auto; }
 input[type="range"] { accent-color: var(--color-teal); cursor: pointer; }
 input[type="color"] { width: 34px; height: 28px; padding: 2px; border: 1px solid var(--color-line); border-radius: 4px; background: var(--color-capedge); cursor: pointer; }
-.key { position: relative; height: 52px; border-radius: 6px; background: var(--color-cap); box-shadow: 0 3px 0 var(--color-capedge); display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 5px 7px 4px; line-height: 1.1; font-size: 13px; min-width: 0; overflow: hidden; cursor: pointer; touch-action: none; }
+.key { position: relative; height: 52px; border-radius: 6px; background: var(--color-cap); box-shadow: 0 3px 0 var(--color-capedge); display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 5px 7px 4px; line-height: 1.1; font-size: 13px; min-width: 0; overflow: hidden; cursor: pointer; touch-action: none; transition: transform .12s var(--spring), background-color .12s; }
 .key small { font-size: 11px; color: var(--color-dim); }
 .key[aria-pressed="true"] { background: var(--pick); color: var(--pick-text); transform: translateY(2px); box-shadow: 0 1px 0 var(--color-capedge); }
 .key[aria-pressed="true"] small { color: inherit; opacity: .75; }
 .key[aria-pressed="true"] small b { color: inherit; }
 .tabbar { scrollbar-width: none; }
 ::-webkit-scrollbar { width: 11px; height: 11px; } ::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 6px; border: 3px solid var(--color-desk); }
+/* Küçük hareketler: yalnızca basılan, açılan veya değişen şey kıpırdar. */
+@keyframes tab-in { from { opacity: 0; transform: translateY(5px); } }
+@keyframes page-in { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(.94); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes breathe { 50% { opacity: .25; } }
+@keyframes hues { to { filter: hue-rotate(360deg); } }
+@keyframes turn { to { transform: rotate(360deg); } }
+.tab-in { animation: tab-in .2s ease-out; }
+.page-in { animation: page-in .18s ease-out; }
+.pop-in { animation: pop-in .16s ease-out; }
+.menu-in { animation: pop-in .14s ease-out; transform-origin: top right; }
+.toast-in { animation: toast-in .22s ease-out; }
+.turning { animation: turn .8s linear infinite; }
+.tab { transition: color .15s; }
+.icon { transition: background-color .15s, color .15s; }
+.icon svg { transition: transform .22s var(--spring); }
+.icon:hover svg { transform: scale(1.12); }
+.icon:active svg { transform: scale(.9); }
+.icon[aria-expanded="true"] svg { transform: rotate(60deg); }
+.card { transition: transform .2s ease-out, border-color .2s; }
+.card:hover { transform: translateY(-3px); }
+.card img { transition: transform .3s ease-out; }
+.card:hover img { transform: scale(1.025); }
+.swatch { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--color-line); cursor: pointer; transition: transform .16s var(--spring); }
+.swatch:hover { transform: scale(1.18); }
+.swatch:active { transform: scale(.92); }
+.swatch[aria-pressed="true"] { outline: 2px solid var(--color-teal); outline-offset: 2px; }
+.glow-breathe { animation: breathe 2.4s ease-in-out infinite; }
+.glow-cycle { animation: hues 4s linear infinite; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 /* Yan yana seçim: seçili olan ters renkte */
 .segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 6px; background: var(--color-cap); }
-.segment button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 6px; border-radius: 4px; color: var(--color-dim); cursor: pointer; }
+.segment button { transition: background-color .18s, color .18s; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 6px; border-radius: 4px; color: var(--color-dim); cursor: pointer; }
 .segment button:hover { color: var(--color-legend); }
 .segment button[aria-pressed="true"] { background: var(--pick); color: var(--pick-text); }

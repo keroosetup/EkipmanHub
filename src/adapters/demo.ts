@@ -1,6 +1,6 @@
 import { dec, tx } from "../core/dil";
 import { ANSI_60, keyId } from "../core/keys";
-import type { KeyboardClient, KeyboardState, KeySetting, MouseClient, MouseState, Peripheral } from "../core/types";
+import type { DongleImage, KeyboardClient, KeyboardState, KeySetting, MouseClient, MouseState, Peripheral } from "../core/types";
 
 /** VirtualMockTransport: gerçek cihaz yokken ekranları gezmek için bellekte tutulan cihazlar. */
 const base = { manufacturer: "Demo", serial: "", transport: "virtual-mock" as const, interfaces: [], demo: true };
@@ -10,6 +10,7 @@ export const DEMO_KEYBOARD: Peripheral = { ...base, id: "demo:keyboard", vendorI
 const wait = (ms = 25) => new Promise<void>((r) => setTimeout(r, ms));
 
 export function createDemoMouse(): MouseClient {
+  let pictures: DongleImage[] = [];
   const s: MouseState = {
     name: tx("Beast X düzeni"), firmware: ["Mouse (demo)", tx("Alıcı (demo)")], online: true, connection: "Wireless", batteryPercent: 78, charging: false,
     dpi: 800, dpiStages: [400, 800, 1600, 3200, 6400, 26000], dpiStagesY: [400, 800, 1600, 3200, 6400, 26000],
@@ -20,8 +21,9 @@ export function createDemoMouse(): MouseClient {
     performanceMode: false, longRangeMode: false,
     buttons: { "Sol tuş": "Sol tık", "Sağ tuş": "Sağ tık", "Tekerlek": "Orta tık", "İleri": "İleri", "Geri": "Geri", "DPI tuşu": "DPI döngüsü" },
     buttonOptions: ["Sol tık", "Sağ tık", "Orta tık", "İleri", "Geri", "DPI döngüsü", "DPI artır", "DPI azalt", "Ses aç", "Ses kıs", "Sessiz", "Oynat/duraklat", "Sonraki parça", "Klavye: Ctrl", "Klavye: Shift", "Klavye: Space", "Klavye: R", "Makro 1", "Makro 2", "Makro 3", "Makro 4", "Devre dışı"],
-    dongleLight: { modes: ["Kapalı", "Sabit", "Nefes alma", "Renk döngüsü", "Pil durumu göstergesi"], mode: "Pil durumu göstergesi", color: "#5fb3a8", brightness: 60, speed: 3, speeds: [1, 2, 3, 4, 5] },
-    lighting: null,
+    dongleLight: { modes: ["Kapalı", "Sabit", "Nefes alma", "Renk döngüsü", "Pil durumu göstergesi"], mode: "Pil durumu göstergesi", color: "#5fb3a8", brightness: 60, speed: 3, speeds: [1, 2, 3, 4, 5], colorModes: ["Sabit", "Nefes alma"], speedModes: ["Nefes alma", "Renk döngüsü"] },
+    dongleScreen: { enabled: true, home: "mouse-stats", doubleTap: false, width: 320, height: 170, slots: 6, maxBytes: 13 * 1024 * 1024, fast: true },
+    lighting: { modes: ["Kapalı", "Sabit", "Nefes alma", "Renk döngüsü"], mode: "Sabit", color: "#8a3dff", brightness: 70, colorModes: ["Sabit", "Nefes alma"] },
   };
   return {
     close: async () => {}, readStatus: async () => { await wait(); return structuredClone(s); },
@@ -31,7 +33,8 @@ export function createDemoMouse(): MouseClient {
     setLod: async (v) => { await wait(); s.lod = v; }, setDebounce: async (v) => { await wait(); s.debounceMs = v; }, setSleep: async (v) => { await wait(); s.sleepSeconds = v; },
     setMotionSync: async (v) => { await wait(); s.motionSync = v; }, setAngleSnapping: async (v) => { await wait(); s.angleSnapping = v; }, setRippleControl: async (v) => { await wait(); s.rippleControl = v; },
     setPerformanceMode: async (v) => { await wait(); s.performanceMode = v; }, setLongRangeMode: async (v) => { await wait(); s.longRangeMode = v; },
-    setButton: async (b, a) => { await wait(); s.buttons![b] = a; }, setDongleLight: async (l) => { await wait(); s.dongleLight = structuredClone(l); }, saveMacro: async () => { await wait(); },
+    setButton: async (b, a) => { await wait(); s.buttons![b] = a; }, setDongleLight: async (l) => { await wait(); s.dongleLight = structuredClone(l); }, setLighting: async (l) => { await wait(); s.lighting = structuredClone(l); }, setDongleScreen: async (v) => { await wait(); s.dongleScreen = { ...v }; },
+    readDongleImages: async (on) => { on?.(1); return structuredClone(pictures); }, writeDongleImages: async (l, on) => { for (let i = 1; i <= 20; i++) { await wait(60); on?.(i / 20); } pictures = l; }, clearDongleImages: async () => { await wait(); pictures = []; }, saveMacro: async () => { await wait(); },
   };
 }
 

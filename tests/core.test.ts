@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "vitest";
 import { createDemoMouse, DEMO_KEYBOARD, DEMO_MOUSE } from "../src/adapters/demo";
 import { resolveDriver, type DriverModule } from "../src/adapters/registry";
-import { BRANDS, findBrand, padOnly } from "../src/core/catalog";
+import { BRANDS, findBrand } from "../src/core/catalog";
 import { audioDevices, groupDevices } from "../src/core/enumeration";
 import { linkState } from "../src/core/link-state";
 import { BounceDetector, pollingStats, suggestedDeadzone } from "../src/core/measure";
@@ -21,9 +21,10 @@ test("istenen her marka katalogda bir kez var", () => {
   for (const name of spec) expect(BRANDS.filter((b) => b.name === name), name).toHaveLength(1);
   expect(new Set(BRANDS.map((b) => b.id)).size).toBe(BRANDS.length);
 });
-test("mousepad markaları cihaz markalarından ayrı", () => {
-  expect(BRANDS.filter(padOnly).map((b) => b.name).sort()).toEqual(["AbyssGaming", "Aeperion", "AvusGear", "DYSPHORIA", "ESPTiger", "FreeFall", "Kanami", "MITSUKI", "Midori", "ODYSSEY", "PSYCHE GEAR", "Padsmith", "Uncle Panda", "X-Raypad", "Yuki Aim"].sort());
-  expect(BRANDS.filter((b) => !padOnly(b) && b.categories.includes("mousepad")).map((b) => b.name).sort()).toEqual(["ATK", "Lamzu", "MelGeek", "Pulsar", "Pwnage", "WALLHACK", "Wraith"]);
+test("yalnızca klavye, mouse, kulaklık ve mikrofon üreten markalar var", () => {
+  for (const b of BRANDS) { expect(b.categories.length, b.name).toBeGreaterThan(0); expect(b.categories.every((c) => ["keyboard", "mouse", "audio", "mic"].includes(c)), b.name).toBe(true); }
+  for (const name of ["AbyssGaming", "Gateron", "LeadJoy", "OBSBOT", "APNX", "SMSL", "Topping", "X-Raypad", "Wicked Cushions"]) expect(BRANDS.some((b) => b.name === name), name).toBe(false);
+  for (const c of ["keyboard", "mouse", "audio", "mic"] as const) expect(BRANDS.filter((b) => b.categories.includes(c)).length, c).toBeGreaterThan(15);
 });
 test("marka tanıma", () => {
   const f = (name: string, vendorId = 1, manufacturer = "") => findBrand({ name, vendorId, manufacturer })?.name;

@@ -36,6 +36,7 @@ export function KeyboardPage({ device, session }: { device: Peripheral; session:
           <span className="ml-2 text-dim">{picked.size ? tx("{0} tuş seçili", picked.size) : tx("Tuşa tıkla veya sürükleyerek seç")}</span>
         </div>
       </div>}
+      <div key={tab} className="tab-in">
       {tab === "keys" && <>
         <KeyEditor key={[...picked].join()} id={device.id} picked={[...picked]} session={session} s={s} />
         <Row label={S.deadZone.label} help={tx("Tuşun en üstünde ve en altında yok sayılan mesafe. Titreşimle istemsiz basmayı önler.")} {...row("deadZone")}>
@@ -54,6 +55,7 @@ export function KeyboardPage({ device, session }: { device: Peripheral; session:
         <Row label={tx("Yazılım sürümü")}><p>{s.firmware.join(", ") || tx("Okunamadı")}</p></Row>
       </>}
       {tab === "profiles" && <ProfilePanel device={device} session={session} />}
+      </div>
     </>
   );
 }

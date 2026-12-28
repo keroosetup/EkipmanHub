@@ -16,3 +16,5 @@ const h = (n: number) => n.toString(16).padStart(4, "0");
 export const headsetName = (vid: number, pid: number): string | null => T[h(vid)]?.[h(pid)] ?? null;
 export const headsetVendor = (vid: number): string | null => V[h(vid)] ?? null;
 export const headsetCount = Object.values(T).reduce((n, x) => n + Object.keys(x).length, 0);
+/** Listedeki bütün kulaklıklar (denetim için). */
+export const headsetList = (): [number, number, string][] => Object.entries(T).flatMap(([v, x]) => Object.entries(x).map(([p, n]): [number, number, string] => [parseInt(v, 16), parseInt(p, 16), n]));

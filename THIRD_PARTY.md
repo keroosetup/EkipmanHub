@@ -52,6 +52,14 @@ SOFTWARE.
 
 Model: U²-Net (küçük sürüm), Xuebin Qin ve arkadaşları, https://github.com/xuebinqin/U-2-Net. ONNX dosyası: https://github.com/danielgatis/rembg (MIT). U-2-Net lisansı Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
 
+## IS-Net / DIS (docs/model/isnet-1.onnx.gz)
+
+Model: IS-Net (Dichotomous Image Segmentation), Xuebin Qin ve arkadaşları, https://github.com/xuebinqin/DIS. ONNX dosyası: https://github.com/danielgatis/rembg (MIT). Değişiklik: ağırlıklar 8 bite çevrilip sıkıştırıldı. DIS lisansı Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+## gifenc
+
+MIT License, Copyright (c) 2017 Matt DesLauriers. https://github.com/mattdesl/gifenc/blob/master/LICENSE.md
+
 ## ONNX Runtime Web
 
 MIT License, Copyright (c) Microsoft Corporation. https://github.com/microsoft/onnxruntime/blob/main/LICENSE

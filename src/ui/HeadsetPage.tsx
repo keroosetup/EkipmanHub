@@ -24,6 +24,7 @@ export function HeadsetPage({ device }: { device: Peripheral }) {
   return (
     <>
       <Tabs tabs={TABS.filter(([t]) => t !== "mic" || !!micLabel)} tab={tab} onTab={(t) => setTab(t)} />
+      <div key={tab} className="tab-in">
       {tab === "mode" && <><Row label={tx("Ses modu")} help={tx("Seçtiğin mod bütün oyunlarda, filmlerde ve müzikte geçerli olur.")}>
         <Caps label={tx("Ses modu")} disabled={busy} options={MODES.map((x) => ({ value: x.id, label: x.name }))} value={mode} onPick={(id) => void apply([...MODES.find((x) => x.id === id)!.gains])} />
         <p className="mt-2 text-dim">{busy ? tx("Ses modu açılıyor…") : MODES.find((x) => x.id === mode)?.help ?? tx("Şu an kendi ekolayzer ayarın çalışıyor.")}</p>
@@ -39,6 +40,7 @@ export function HeadsetPage({ device }: { device: Peripheral }) {
         {!on && !busy && problem && <p role="status" className="mt-2 max-w-[62ch] text-amber">{tx(problem)}</p>}
       </Row>}
       {tab === "test" && <AudioTest eq={gains} device={device} />}
+    </div>
     </>
   );
 }

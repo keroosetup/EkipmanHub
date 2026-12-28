@@ -11,17 +11,18 @@ import type { UpdateState } from "./release";
 import { ensureAudio, rest, startEngine } from "./engine";
 import { keyId } from "./keys";
 import { parseProfile, profileFits, type Profile } from "./profiles";
-import { BRANDS } from "./catalog";
+import { ATK_FAMILY, BRANDS, brandIn } from "./catalog";
+import { liveName, settleBrand } from "./identity";
 import { sameBrand, shortTitle, type Product } from "./products";
 import { batteries, LowBattery, type Battery } from "./battery";
 import { KEYBOARD_SETTINGS, MOUSE_SETTINGS, same, type Setting } from "./settings";
 import type { Category, KeyboardClient, KeyboardState, KeySetting, LightingState, Macro, MouseClient, MouseState, Peripheral, RawHid, RapidTrigger } from "./types";
 
 declare global {
-  interface Window { uph?: { theme(t: string): void; basic(key?: BasicKey, value?: number): Promise<BasicState | null>; listHid(): Promise<{ devices: RawHid[]; error: string | null }>; onHidChanged(fn: (l: RawHid[]) => void): void; mic(name: string, change?: { volume?: number; muted?: boolean }): Promise<{ volume: number; muted: boolean } | null>; soundStart(headset: string): Promise<string | null>; soundStop(restore: boolean): Promise<void>; onSoundInfo(fn: (state: string) => void): void; onSoundEnd(fn: (silent: boolean) => void): void; watchFront(on: boolean): Promise<void>; onFront(fn: (app: string) => void): void; openApps(): Promise<{ app: string; title: string }[]>; battery(list: Battery[], low: Battery[]): void; gate(name: string | null): Promise<boolean>; cut(db: number): Promise<number | null>; login(on?: boolean): Promise<boolean>; saveFile(name: string, text: string): Promise<string | null>; openFile(): Promise<string | null>; products(): Promise<Product[]>; productImage(url: string, width: number): Promise<string | null>; updateInfo(): Promise<{ version: string; now: UpdateState; store: boolean }>; updateCheck(): Promise<UpdateState>; updateApply(): Promise<void>; onUpdate(fn: (s: UpdateState) => void): void; ready(): void; onProducts(fn: (l: Product[]) => void): void; cutLoad(): Promise<Record<string, string>>; cutSave(key: string, data?: string): Promise<void>; cutGet(key: string): Promise<string | null>; photoModel(): Promise<{ net: Uint8Array; wasm: Uint8Array }>; siteDownload(key: string): Promise<void>; siteOpen(key: string, d: { vendorId: number; productId: number }): Promise<boolean>; sitePlace(box: { x: number; y: number; width: number; height: number; shown: boolean }): void; siteReload(): void; language(l: string): void; reload(): void; siteClose(): void; onSite(fn: (s: { key: string; state: "loading" | "ready" | "error" | "no-device" }) => void): () => void } }
+  interface Window { uph?: { theme(t: string): void; basic(key?: BasicKey, value?: number): Promise<BasicState | null>; listHid(): Promise<{ devices: RawHid[]; error: string | null }>; onHidChanged(fn: (l: RawHid[]) => void): void; mic(name: string, change?: { volume?: number; muted?: boolean }): Promise<{ volume: number; muted: boolean } | null>; soundStart(headset: string): Promise<string | null>; soundStop(restore: boolean): Promise<void>; onSoundInfo(fn: (state: string) => void): void; onSoundEnd(fn: (silent: boolean) => void): void; watchFront(on: boolean): Promise<void>; onFront(fn: (app: string) => void): void; openApps(): Promise<{ app: string; title: string }[]>; battery(list: Battery[], low: Battery[]): void; gate(name: string | null): Promise<boolean>; cut(db: number): Promise<number | null>; login(on?: boolean): Promise<boolean>; saveFile(name: string, text: string): Promise<string | null>; openFile(): Promise<string | null>; products(): Promise<Product[]>; productImage(url: string, width: number): Promise<string | null>; updateInfo(): Promise<{ version: string; now: UpdateState; store: boolean }>; updateCheck(): Promise<UpdateState>; updateApply(): Promise<void>; onUpdate(fn: (s: UpdateState) => void): void; ready(): void; onProducts(fn: (l: Product[]) => void): void; cutLoad(): Promise<Record<string, string>>; cutSave(key: string, data?: string): Promise<void>; cutGet(key: string): Promise<string | null>; photoModel(fine?: boolean): Promise<{ net: Uint8Array; fine?: Uint8Array; wasm: Uint8Array } | null>; siteDownload(key: string): Promise<void>; siteOpen(key: string, d: { vendorId: number; productId: number }): Promise<boolean>; sitePlace(box: { x: number; y: number; width: number; height: number; shown: boolean }): void; siteReload(): void; language(l: string): void; reload(): void; siteClose(): void; onSite(fn: (s: { key: string; state: "loading" | "ready" | "error" | "no-device" }) => void): () => void } }
 }
 
-export type Outcome = { state: "busy" } | { state: "verified" } | { state: "mismatch"; got: string; note?: string } | { state: "error"; message: string };
+export type Outcome = { state: "busy" } | { state: "verified"; /** Cihaz geri bildirmiyor: yazıldı ama okunup karşılaştırılamadı. */ blind?: true } | { state: "mismatch"; got: string; note?: string } | { state: "error"; message: string };
 export interface LiveSession {
   kind: "mouse" | "keyboard" | "none";
   client: MouseClient | KeyboardClient | null;
@@ -78,7 +79,8 @@ export function allDevices(s: Pick<State, "raw" | "audio" | "showDemo" | "custom
     // Mouse alıcıları klavye arayüzü de bildirir; bağlanan sürücü türü kesin bilir.
     const x = s.sessions?.[d.id], fixed = s.kinds?.[`${d.vendorId}:${d.productId}`];
     if (x?.client && pointing(x.kind) && pointing(d.category) && !typed(d)) d.category = x.kind as "mouse" | "keyboard";
-    if (c) Object.assign(d, { name: c.name, brandId: c.brandId, category: c.category });
+    settleBrand(d, x?.client ? x.status?.name : null);
+    if (c) Object.assign(d, { name: c.name, brandId: c.brandId, category: c.category, maybe: undefined });
     if (fixed && pointing(d.category)) d.category = fixed;
   }
   return s.showDemo ? [...hid, DEMO_MOUSE, DEMO_KEYBOARD] : hid;
@@ -111,14 +113,18 @@ export function openDevice(id: string) {
 /** Cihazın üretici sayfası; kullanıcı modeli listeden seçtiyse onun markası geçerlidir. */
 export function deviceSite(d: Peripheral, pick: Product | undefined): Site | null {
   if (d.demo) return null;
-  const chosen = pick ? BRANDS.find((b) => sameBrand(pick, b.name))?.id ?? null : null;
-  return siteFor(sharedId(d) ? chosen ?? d.brandId : d.brandId ?? chosen, d.category, d.brandId === "fgg-madlions" ? madName(d.vendorId, d.productId) ?? "" : `${d.name} ${pick?.title ?? ""}`);
+  const chosen = pick ? BRANDS.find((b) => sameBrand(pick, b.name))?.id ?? null : null, id = d.brandId ?? chosen ?? d.maybe?.[0] ?? null;
+  const name = d.maybe && !chosen ? `${BRANDS.find((b) => b.id === id)?.name ?? ""} mouse` : d.name;
+  return siteFor(id, d.category, id === "fgg-madlions" ? madName(d.vendorId, d.productId) ?? "" : `${name} ${pick?.title ?? ""}`);
 }
-const ATK_FAMILY = ["atk", "vxe", "vgn", "velota"];
-/** Kimliğinden markası belli olan cihaza başka markanın modeli verilemez: RS7 takılıyken W65 seçilip Wraith sayfası açılmasın. */
+/** Kimliğinden markası belli olan cihaza başka markanın modeli verilemez: RS7 takılıyken W65, VXE R1 takılıyken ATK A9 seçili kalmasın. */
 export function pickFits(d: Pick<Peripheral, "brandId"> & Partial<Peripheral>, p: Product): boolean {
-  if (!d.brandId || sharedId(d)) return true;
-  return (ATK_FAMILY.includes(d.brandId) ? ATK_FAMILY : [d.brandId]).some((id) => { const b = BRANDS.find((x) => x.id === id); return !!b && sameBrand(p, b.name); });
+  if (!d.brandId) return sharedId(d) || !d.maybe || d.maybe.some((id) => { const b = BRANDS.find((x) => x.id === id); return !!b && sameBrand(p, b.name); });
+  const own = BRANDS.find((x) => x.id === d.brandId), said = brandIn(p.title);
+  if (!own) return true;
+  // ATK mağazası VXE ve VGN'i de satar ("ATK VXE MAD R"): başlıkta geçen marka esas alınır.
+  if (ATK_FAMILY.includes(own.id) && said && ATK_FAMILY.includes(said.id)) return own.match.test(p.title) || (said.id === "atk" && !ATK_FAMILY.some((id) => id !== "atk" && BRANDS.find((x) => x.id === id)!.match.test(p.title)) && own.id === "atk");
+  return sameBrand(p, own.name) || said?.id === own.id;
 }
 function dropWrongPicks(devices: readonly Peripheral[]) {
   const picks = { ...get().picks }, bad = devices.map((d) => [d, `${d.vendorId}:${d.productId}`] as const).filter(([d, k]) => picks[k] && !pickFits(d, picks[k]!));
@@ -181,6 +187,8 @@ async function link(id: string, device: Peripheral) {
     }
     if (await left()) return patch(id, { loading: false });
     patch(id, { kind: session.kind, client: session.client, status });
+    // Marka şimdi kesinleşti: önceden seçilmiş başka markanın modeli kartta kalmaz.
+    dropWrongPicks(allDevices(get()).filter((d) => d.id === id));
     if (session.kind === "keyboard") await loadKeys(id).catch((e) => outcome(id, "keys", { state: "error", message: tx("Tuş ayarları okunamadı: {0}", text(e)) }));
     patch(id, { loading: false, original: snapshot(id, tx("İlk hali")) });
   } catch (e) {
@@ -220,7 +228,7 @@ export function applySetting(id: string, key: string, value: unknown): Promise<b
       patch(id, { status });
       const got = s.read(status);
       const ok = s.equal && value && got ? s.equal(value, got) : same(key === "buttons" ? { ...(s.read(x.status) as object), ...(value as object) } : value, got);
-      outcome(id, key, ok ? { state: "verified" } : { state: "mismatch", got: typeof got === "object" ? tx("farklı") : String(got), note: (got != null && s.explain?.(value, got)) || undefined });
+      outcome(id, key, ok ? { state: "verified", ...((Array.isArray(got) ? got.some((g) => (g as { blind?: boolean })?.blind) : (got as { blind?: boolean } | null)?.blind) ? { blind: true as const } : {}) } : { state: "mismatch", got: typeof got === "object" ? tx("farklı") : String(got), note: (got != null && s.explain?.(value, got)) || undefined });
       return ok;
     } catch (e) {
       outcome(id, key, { state: "error", message: text(e) });
@@ -229,6 +237,9 @@ export function applySetting(id: string, key: string, value: unknown): Promise<b
     }
   });
 }
+
+/** Alıcının ekran resimleri: gönderirken araya başka komut girmesin diye cihazın kendi sırasında çalışır. */
+export const dongleImages = <T,>(id: string, job: (c: MouseClient) => Promise<T>): Promise<T> => serial(id, async () => { const c = get().sessions[id]?.client as MouseClient | null; if (!c) throw new Error(tx("Mouse'a ulaşılamıyor. Hareket ettirip yeniden dene.")); return job(c); });
 
 /** Renk veya parlaklık sürüklenirken klavyede anında gösterir. Aradaki adımlar atlanır, cihaz hep son değere yetişir. */
 const previews = new Map<string, { next: LightingState[]; busy: boolean }>();
@@ -365,7 +376,7 @@ const looksGaming = (d: Peripheral) => (d.category === "keyboard" || d.category 
 export function mainDevices(all: Peripheral[], s: Pick<State, "sessions" | "showUnknown" | "picks" | "custom">): Peripheral[] {
   // Dizüstünün kendi hoparlörü ve mikrofonu takılı ürün değildir. Girişe takılan kulaklığın modeli seçildiyse kart kalır.
   const devices = all.filter((d) => !d.internal || s.showUnknown || !!s.picks[`${d.vendorId}:${d.productId}`]);
-  const known = devices.filter((d) => ["keyboard", "mouse", "audio", "mic"].includes(d.category) && (d.demo || d.category === "audio" || d.category === "mic" || looksGaming(d) || s.showUnknown || !!d.brandId || !!s.sessions[d.id]?.client || !!s.picks[`${d.vendorId}:${d.productId}`] || s.custom.some((c) => c.vendorId === d.vendorId && c.productId === d.productId)));
+  const known = devices.filter((d) => ["keyboard", "mouse", "audio", "mic"].includes(d.category) && (d.demo || d.category === "audio" || d.category === "mic" || looksGaming(d) || s.showUnknown || !!d.brandId || !!d.maybe || !!s.sessions[d.id]?.client || !!s.picks[`${d.vendorId}:${d.productId}`] || s.custom.some((c) => c.vendorId === d.vendorId && c.productId === d.productId)));
   return devices.filter((d) => known.includes(d) || ((d.category === "keyboard" || d.category === "mouse") && !known.some((k) => !k.demo && k.category === d.category)));
 }
 export async function loadProducts() { if (!window.uph) return; let first = () => {}; const soon = new Promise<void>((done) => { first = done; }); window.uph.onProducts((products) => { set({ products }); first(); }); void window.uph.products().then((products) => { if (products.length) set({ products }); first(); }).catch(() => first()); await soon; }
@@ -379,14 +390,14 @@ function record() {
     return s.known.find((k) => k.key === `${d.vendorId}:${d.productId}`)?.name;
   };
   const s = get(), on = mainDevices(allDevices({ ...s, showDemo: false }), s).filter((d) => !s.hidden.includes(d.id));
-  const known = remember(s.known, on.map((device) => { const pick = s.picks[`${device.vendorId}:${device.productId}`]; return { device, pick, name: pick ? shortTitle(pick) : s.sessions[device.id]?.status?.name ?? asleep(device) ?? device.name }; }), Date.now());
+  const known = remember(s.known, on.map((device) => { const pick = s.picks[`${device.vendorId}:${device.productId}`]; return { device, pick, name: pick ? shortTitle(pick) : s.sessions[device.id]?.status ? liveName(device, s.sessions[device.id]!.status!.name) : asleep(device) ?? device.name }; }), Date.now());
   if (known !== s.known) { save("uph.known", known); set({ known }); }
 }
 
 /** Pil: simgede gösterilir, 10 dakikada bir yalnızca okunur. */
 const lowBattery = new LowBattery(); let shownBattery = "";
 function showBattery() {
-  const s = get(), list = batteries(allDevices({ ...s, showDemo: false }), s.sessions, (d) => { const p = s.picks[`${d.vendorId}:${d.productId}`]; return p ? shortTitle(p) : s.sessions[d.id]?.status?.name ?? d.name; }), sign = JSON.stringify(list);
+  const s = get(), list = batteries(allDevices({ ...s, showDemo: false }), s.sessions, (d) => { const p = s.picks[`${d.vendorId}:${d.productId}`]; return p ? shortTitle(p) : liveName(d, s.sessions[d.id]?.status?.name); }), sign = JSON.stringify(list);
   if (sign === shownBattery) return; shownBattery = sign; const low = lowBattery.feed(list); window.uph?.battery(list, s.batteryAlert ? low : []);
 }
 async function readBatteries() {

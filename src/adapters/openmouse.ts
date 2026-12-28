@@ -5,6 +5,7 @@ import { WLMOUSE_BUTTON_OPTIONS } from "@openmouse/protocol/wlmouse";
 import { keyId } from "../core/keys";
 import { modeLimit } from "../core/limits";
 import { arrange, effectNames, keyBridge, lightBridge, VIA_CHANNELS, viaLight, type KeyBridge, type LightBridge } from "./bridges";
+import { lightOf, receiver } from "./receiver";
 import type { DriverModule, Session } from "./registry";
 
 /* OpenMouse sürücüleri (AGPL-3.0) aynı adlı isteğe bağlı metotları paylaşır; burada bizim arayüzümüze çevrilir. */
@@ -13,7 +14,6 @@ import { ATK_KEYBOARDS } from "@openmouse/keyboard-protocol/atk";
 import LIGHTS from "./wlmouse-light.json";
 const has = (c: Any, m: string) => typeof c[m] === "function";
 const WL_BUTTONS: readonly string[] = WLMOUSE_BUTTON_OPTIONS;
-const DONGLE = ["Kapalı", "Polling hızı", "Pil durumu", "Yalnızca düşük pil"];
 
 export function mapMouse(st: MouseStatus, c: Any): MouseState {
   const ui = st.ui ?? {}, ready = ui.settingsReady !== false, on = <T,>(v: T, hide?: boolean) => (ready && !hide ? v : null);
@@ -37,8 +37,8 @@ export function mapMouse(st: MouseStatus, c: Any): MouseState {
     motionSync: on(st.motionSync, ui.hideProcessingCard || ui.hideMotionSync), angleSnapping: on(st.angleSnapping, ui.hideProcessingCard || ui.hideAngleSnapping), rippleControl: on(st.rippleControl, ui.hideProcessingCard || ui.hideRippleControl),
     performanceMode: on(st.performanceMode ?? st.hyperMode), turboMode: on(st.turboMode), longRangeMode: on(st.longRangeMode),
     ...(ready && st.buttonMappings && st.buttonOptions ? { buttons: st.buttonMappings, buttonOptions: st.buttonOptions } : {}),
-    dongleLight: ready && st.atkDongleLight != null && DONGLE[st.atkDongleLight] ? { modes: DONGLE, mode: DONGLE[st.atkDongleLight]!, color: null } : null,
-    lighting: ready && l && !l.writeOnly ? { modes: l.modes, mode: l.mode, color: l.color, brightness: l.brightness ?? null, speed: l.speed, ...(l.brightnessLevels ? { brightnessLevels: l.brightnessLevels } : {}), ...(l.speeds.length ? { speeds: l.speeds } : {}) } : null,
+    // MCHOSE MagDock mouse değil, ışıklı şarj tabanıdır: ayar ızgarası olmasa da ışığı değişir.
+    lighting: (ready || ui.family === "mchose-dock") && l ? lightOf(l) : null,
   };
 }
 
@@ -74,16 +74,15 @@ export function wlExtras(c: Any) {
 }
 
 export function wrapMouse(raw: unknown): MouseClient {
-  const c = raw as Any, wl = wlExtras(c); let last: MouseStatus | null = null;
+  const c = raw as Any, wl = wlExtras(c), rx = receiver(raw), writes = rx.writes(); let last: MouseStatus | null = null;
   const one = (m: string) => (has(c, m) ? (v: unknown) => c[m]!(v) : undefined);
   return {
     open: async () => { await c.open?.(); }, close: async () => { await c.close?.(); },
-    readStatus: async () => { last = (await c.readStatus!()) as MouseStatus; return { ...mapMouse(last, c), ...(await wl?.read(last)) }; },
+    readStatus: async () => { last = (await c.readStatus!()) as MouseStatus; const base = mapMouse(last, c), own = last.ui?.settingsReady !== false || last.ui.receiverOnly || last.ui.family === "mchose-dock" ? rx.read(last) : {}, more = await wl?.read(last); return { ...base, ...own, ...more, dongleLight: more?.dongleLight ?? own.dongleLight ?? null }; },
     setPollingRate: one("setPollingRate"), setActiveDpiStage: one("setActiveDpiStage"), setLod: one("setLiftOffDistance"), setDebounce: one("setDebounceTime"), setSleep: one("setSleepTimeout"),
     setMotionSync: one("setMotionSync"), setAngleSnapping: one("setAngleSnapping"), setRippleControl: one("setRippleControl"), setPerformanceMode: one("setPerformanceMode") ?? one("setHyperMode"), setTurboMode: one("setTurboMode"), setLongRangeMode: one("setLongRangeMode"),
     setButton: has(c, "setButtonMapping") ? (b, a) => c.setButtonMapping!(b, a) : undefined,
-    setDongleLight: wl?.setLight ?? (has(c, "setDongleLight") ? (l) => c.setDongleLight!(DONGLE.indexOf(l.mode ?? "")) : undefined),
-    setLighting: has(c, "setLighting") ? (l: LightingState) => c.setLighting!({ ...last!.lighting!, mode: l.mode, color: l.color, brightness: l.brightness, speed: l.speed }) : undefined,
+    ...writes, ...(wl?.setLight ? { setDongleLight: wl.setLight } : {}),
     setDpiStages: has(c, "setDpi") || has(c, "setDpiStageValue") ? async (next) => {
       const now = last?.dpiStages ?? [];
       if (!now.length || !has(c, "setDpiStageValue")) { await c.setDpi!(next[0]!.x, next[0]!.y); return; }
@@ -214,7 +213,7 @@ export function pick(real: readonly HIDDevice[], kind?: string): Session | null 
 export const openmouse: DriverModule = {
   id: "openmouse", level: "exact",
   brandIds: ["angry-miao", "arbiter-studio", "atk", "darmoshark", "fantech", "fgg-madlions", "finalmouse", "g-wolves", "hitscan", "ipi", "lamzu", "mchose", "ninjutso", "orbitalworks", "pulsar", "pwnage", "rawm", "scyrox", "teevolution", "valkyrie", "velota", "vgn", "vxe", "wallhack", "wlmouse", "wuque-studio", "zaopin", "razer", "logitech-g", "steelseries", "corsair", "hyperx", "asus-rog", "endgame-gear", "keychron", "glorious", "turtle-beach-roccat",
-    "redragon", "microsoft", "incott", "a4tech-bloody", "motospeed", "ajazz", "aula", "huawei", "rapoo", "cooler-master", "leobog", "dareu", "thermaltake", "xiaomi", "8bitdo", "delux", "edifier-hecate", "gravastar", "steelseries-apex",
+    "redragon", "microsoft", "incott", "a4tech-bloody", "motospeed", "ajazz", "aula", "huawei", "rapoo", "cooler-master", "leobog", "dareu", "thermaltake", "xiaomi", "8bitdo", "delux", "edifier-hecate", "gravastar", "vancer", "crdrako", "lunafury", "unius", "aqirys", "hator", "noir-gear", "k-snake", "vortexseries", "utechsmart", "cosmic-byte", "redgear", "sades", "amkette", "ryunix", "fater", "zaunkoenig", "lingbao", "xinmeng", "kochi",
     // Klavyeleri VIA konuşan markalar; kimlikleri via.json'da.
     "drop", "durgod", "feker", "geonworks", "kbdcraft", "kbdfans", "meletrix", "owlab", "skyloong"],
   open: async (d, hid) => (hid.length ? pick(hid, d.category) : null),

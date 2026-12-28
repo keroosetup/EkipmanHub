@@ -19,6 +19,10 @@ export interface Peripheral {
   internal?: boolean;
   transport: TransportKind;
   brandId: string | null;
+  /** Numarayı birden çok marka kullanıyorsa adaylar; marka bağlanınca belli olur. */
+  maybe?: readonly string[];
+  /** Markayı cihazın kendi adı söylüyor. */
+  selfNamed?: boolean;
   /** Türü yalnızca arayüz sırasından tahmin edildi. */
   unsure?: boolean;
   interfaces: { usagePage: number; usage: number; interface: number }[];
@@ -28,7 +32,14 @@ export interface Peripheral {
 }
 
 export type Lod = "Low" | "Medium" | "High";
-export interface LightingState { modes: readonly string[]; mode: string | null; color: string | null; brightness?: number | null; speed?: number | null; speeds?: readonly number[]; brightnessLevels?: readonly number[]; speedMax?: number; colorModes?: readonly string[]; speedModes?: readonly string[]; colorTolerance?: number; /** Cihaz yalnızca renk tonunu tutar; rengin koyuluğu parlaklıktan ayarlanır. */ hueOnly?: boolean }
+/** blind: cihaz ışığını geri bildirmez, ekrandaki değer son yazılandır. color2: iki renkli modların ikinci rengi. */
+export interface LightingState { modes: readonly string[]; mode: string | null; color: string | null; color2?: string | null; dualColorModes?: readonly string[]; brightnessModes?: readonly string[]; blind?: boolean; brightness?: number | null; speed?: number | null; speeds?: readonly number[]; brightnessLevels?: readonly number[]; speedMax?: number; colorModes?: readonly string[]; speedModes?: readonly string[]; colorTolerance?: number; /** Cihaz yalnızca renk tonunu tutar; rengin koyuluğu parlaklıktan ayarlanır. */ hueOnly?: boolean }
+
+/** Mouse'un ayrı ayrı ayarlanan ışık bölgesi (logo, tekerlek gibi). */
+export interface ZoneLight extends LightingState { zone: string }
+/** Alıcının üstündeki ekran. home: boştayken gösterdiği sayfa. */
+export interface DongleScreen { enabled: boolean; home: "mouse-stats" | "usb-monitor" | "media"; doubleTap: boolean; width: number; height: number; slots: number; maxBytes: number; fast: boolean }
+export interface DongleImage { width: number; height: number; format: "rgb565" | "png" | "jpeg" | "gif"; data: Uint8Array }
 
 export interface MouseState {
   name: string; firmware: string[]; online: boolean | null;
@@ -44,7 +55,8 @@ export interface MouseState {
   motionSync?: boolean | null; angleSnapping?: boolean | null; rippleControl?: boolean | null;
   performanceMode?: boolean | null; longRangeMode?: boolean | null; turboMode?: boolean | null;
   buttons?: Record<string, string>; buttonOptions?: string[];
-  dongleLight?: LightingState | null; lighting?: LightingState | null;
+  dongleLight?: LightingState | null; lighting?: LightingState | null; zones?: ZoneLight[];
+  dongleScreen?: DongleScreen | null; /** Üç küçük ışıklı alıcı: her ışığın gösterdiği bilgi. */ dongleLamps?: number[] | null;
 }
 
 export interface MouseClient {
@@ -66,6 +78,12 @@ export interface MouseClient {
   setButton?(button: string, action: string): Promise<unknown>;
   setDongleLight?(light: LightingState): Promise<unknown>;
   setLighting?(light: LightingState): Promise<unknown>;
+  setZone?(light: ZoneLight): Promise<unknown>;
+  setDongleLamps?(modes: number[]): Promise<unknown>;
+  setDongleScreen?(screen: DongleScreen): Promise<unknown>;
+  readDongleImages?(on?: (done: number) => void): Promise<DongleImage[]>;
+  writeDongleImages?(images: DongleImage[], on?: (done: number) => void): Promise<unknown>;
+  clearDongleImages?(): Promise<unknown>;
   saveMacro?(slot: number, macro: Macro): Promise<unknown>;
 }
 

@@ -103,7 +103,7 @@ test("Attack Shark R1: adsız alıcı ve kablo tanınır, model ve pil okunur, d
   const { groupDevices } = await import("../src/core/enumeration"), { deviceSite, mainDevices, pickFits } = await import("../src/core/store"), { siteFor } = await import("../src/core/sites"), { pick } = await import("../src/adapters/openmouse");
   const list = (productId: number, product = "2.4G Wireless Device") => groupDevices([[1, 6], [1, 2], [1, 0x80]].map(([usagePage, usage], i) => ({ vendorId: 0x1d57, productId, product, manufacturer: "Beken", usagePage, usage, interface: i })));
   for (const id of [0xfa55, 0xfa60, 0xfa61]) for (const n of ["2.4G Wireless Device", "USB Device", ""]) {
-    const [d] = list(id, n); expect(d).toMatchObject({ category: "mouse", brandId: "attack-shark", name: "Attack Shark mouse" }); expect(deviceSite(d!, undefined)?.key).toBe("shark-indir");
+    const [d] = list(id, n); expect(d).toMatchObject({ category: "mouse", brandId: null, maybe: ["attack-shark", "delux", "vortexseries"], name: "Attack Shark / Delux / VortexSeries mouse" }); expect(deviceSite(d!, undefined)?.key).toBe("shark-indir");
     expect(mainDevices([d!], { sessions: {}, showUnknown: false, picks: {}, custom: [] })).toHaveLength(1); }
   const p = (title: string, vendor: string) => ({ title, vendor, type: "Mouse", image: "x", handle: title }), d = list(0xfa60)[0]!;
   expect(pickFits(d, p("Delux M600 Pro", "Delux"))).toBe(true); expect(deviceSite(d, p("Delux M600 Pro Mouse", "Delux"))?.key).not.toBe("shark-indir"); expect(list(0xfa60, "Delux M600 Pro")[0]!.brandId).toBe("delux");
@@ -157,4 +157,14 @@ test("ortak Logitech alıcısı mouse sayılır, mouse zaten takılıysa klavye 
   const kinds = (...l: ReturnType<typeof r>[]) => allDevices({ ...b, raw: l.flat() }).map((d) => [d.vendorId, d.category]);
   expect(kinds(r(0x046d, 0xc547, "USB Receiver"))).toEqual([[0x046d, "mouse"]]); expect(new Map(kinds(r(0x046d, 0xc547, "USB Receiver"), r(0x373b, 0x1015, "ATK F1 PRO MAX")) as [number, string][]).get(0x046d)).toBe("keyboard");
   expect(kinds(r(0x0b05, 0x1a85, "ROG Azoth"))).toEqual([[0x0b05, "keyboard"]]);
+});
+
+test("mikrofonlar tanınır, kol ve paketler elenir; markaların mousepad, fan ve ses kartı görünmez", async () => {
+  const { isGear, matchProduct } = await import("../src/core/products"); const k = (t: string, y = "") => kindOf(t, y);
+  expect([k("FIFINE Ampligame AMX3 USB/XLR Dynamic Microphone", "Microphones"), k("FIFINE T669PRO1 USB Condenser Microphone Kit with Boom Arm Stand", "Microphones"), k("MAONO T1 Plus Wireless Lavalier Microphone【US Only】"), k("HyperX QuadCast 2 S", "Microphones")]).toEqual(Array(4).fill("Microphone"));
+  expect([k("FIFINE BM66PRO RGB Metal Mic Boom Arm Stand"), k("FIFINE AmpliGame SC9 Audio Interface for XLR Microphone", "Audio Mixers"), k("FIFINE Streaming & Gaming Pro Bundle Kit: AM8T Microphone + SC3 Audio Mixer", "Microphones"), k("HX3D Keycap - Capy Holidays", "3D Print")]).toEqual([null, null, null, null]); expect(k("fifine H9 USB/3.5mm Gaming Headset")).toBe("Headset");
+  const shop = SHOPS.find((s) => s.brand === "FIFINE")!, p = (title: string, type: string, vendor = "x"): Product => ({ title, type, vendor, image: "x", handle: title }), mics = clean([p("FIFINE Ampligame AMX3 USB/XLR Dynamic Microphone", "Microphones"), p("FIFINE K669C XLR Condenser Microphone", "Microphones")], shop);
+  expect(mics.map((x) => `${x.type}/${x.title}`)).toEqual(["Microphone/FIFINE Ampligame AMX3", "Microphone/FIFINE K669C"]); expect(matchProduct(mics, { name: "FIFINE K669C", brand: "FIFINE", category: "mic" })?.title).toBe("FIFINE K669C");
+  expect(["Pulsar ES2 Mousepad/Mousepad", "APNX FP1 Kasa Fanı/Kasa Fanı", "Arbiter Studio TENKO ARC 60 8K HE PCB (Manyetik Switch \\/ HE)/Keyboard", "AFUL Iceborne DAC-AMP Ses Kartı/Headphone", "ATK 8K Dongle/Mouse", "Wraith Grip Tape V2/Mouse"].map((x) => { const i = x.lastIndexOf("/"); return isGear(p(x.slice(0, i), x.slice(i + 1))); })).toEqual(Array(6).fill(false));
+  expect(["Wraith W65 Klavye (Manyetik Switch / HE)/Keyboard", "VXE Dragonfly R1 Wireless Mouse/Mouse", "7HZ Zero: 2 IEM Kulaklık/Headphone", "Fantech Helios II Pro/Mouse", "FURYCUBE G11 Kablosuz Mouse/Mouse", "Keychron K2 HE Switch Edition/Keyboard"].map((x) => { const i = x.lastIndexOf("/"); return isGear(p(x.slice(0, i), x.slice(i + 1))); })).toEqual(Array(6).fill(true));
 });

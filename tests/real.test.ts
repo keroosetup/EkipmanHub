@@ -59,7 +59,7 @@ test("mouse köprüsü yalnızca değişeni yazar, kapalı ayarı göstermez", a
   const raw = { readStatus: async () => st, setMotionSync: async () => {}, setPollingRate: async (v: number) => log.push(`hz ${v}`), setDpi: async () => {}, setDpiStageValue: async (i: number, ...v: number[]) => log.push(`${i}:${v}`), setDpiStageCount: async (n: number) => log.push(`n${n}`), setDpiStageColor: async (i: number, c: string) => log.push(`${i}${c}`) };
   const c = wrapMouse(raw), s = await c.readStatus(); expect(s).toMatchObject({ name: "VXE R1 Pro Max", motionSync: null, connection: "Wireless", batteryPercent: 80, dpiLimits: { max: 30000 } });
   await c.setDpiStages!([{ x: 400, y: 400, color: "#FF0000" }, { x: 1600, y: 1600, color: "#0000ff" }]); expect(log).toEqual(["1:1600", "1#0000ff"]); expect(c.setDebounce).toBeUndefined();
-  expect(mapMouse({ ...st, ui: { settingsReady: false } } as never, raw as never)).toMatchObject({ pollingRates: [], lod: null, dongleLight: null });
+  expect(mapMouse({ ...st, ui: { settingsReady: false } } as never, raw as never)).toMatchObject({ pollingRates: [], lod: null, lighting: null }); expect(s.dongleLight).toBeNull();
 });
 import { audioDevices, groupDevices, JACK_ID } from "../src/core/enumeration";
 import { mainDevices } from "../src/core/store";

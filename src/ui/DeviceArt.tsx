@@ -47,15 +47,10 @@ const HeadsetArt = () => (
   <svg viewBox="0 0 320 300" className="h-full w-full" aria-hidden="true"><path d="M58 176C48 74 100 28 160 28S272 74 262 176" fill="none" stroke="#606060" strokeWidth="20" strokeLinecap="round" /><path d="M78 164C74 88 112 54 160 54S246 88 242 164" fill="none" stroke="#262626" strokeWidth="12" />
     {[60, 260].map((x) => <g key={x}><rect x={x - 34} y="150" width="68" height="112" rx="32" fill="#4a4a4a" stroke="#0d0d0d" strokeWidth="4" /><circle cx={x} cy="206" r="17" fill="none" stroke="#e8e8e8" strokeWidth="6" /></g>)}</svg>
 );
-const PadArt = () => (
-  <svg viewBox="0 0 380 260" className="h-full w-full" aria-hidden="true"><path d="M104 44H276C330 44 352 118 356 178C359 226 318 238 292 202L268 170H112L88 202C62 238 21 226 24 178C28 118 50 44 104 44Z" fill="#4a4a4a" stroke="#0d0d0d" strokeWidth="4" />
-    {[[116, 96], [232, 142]].map(([x, y]) => <g key={x}><circle cx={x} cy={y} r="28" fill="#0d0d0d" /><circle cx={x} cy={y} r="19" fill="#606060" /></g>)}
-    <path d="M148 122v40M128 142h40" stroke="#0d0d0d" strokeWidth="14" strokeLinecap="round" />{[[270, 72], [292, 94], [248, 94], [270, 116]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="9" fill="#e8e8e8" />)}</svg>
-);
 const MicArt = () => (
   <svg viewBox="0 0 200 300" className="h-full w-full" aria-hidden="true"><rect x="60" y="16" width="80" height="150" rx="40" fill="#4a4a4a" stroke="#0d0d0d" strokeWidth="4" /><path d="M72 62h56M72 84h56M72 106h56" stroke="#0d0d0d" strokeWidth="5" strokeLinecap="round" /><path d="M38 118v12a62 62 0 0 0 124 0v-12M100 192v66M62 268h76" fill="none" stroke="#e8e8e8" strokeWidth="12" strokeLinecap="round" /></svg>
 );
 /** Programa özgü çizimler: üreticilerin ürün fotoğrafı veya logosu kullanılmaz. */
 export function DeviceArt({ device }: { device: Peripheral }) {
-  return device.category === "keyboard" ? <KeyboardArt name={device.name} /> : device.category === "mouse" ? <MouseArt /> : device.category === "gamepad" ? <PadArt /> : device.category === "mic" ? <MicArt /> : <HeadsetArt />;
+  return device.category === "keyboard" ? <KeyboardArt name={device.name} /> : device.category === "mouse" ? <MouseArt /> : device.category === "mic" ? <MicArt /> : <HeadsetArt />;
 }
