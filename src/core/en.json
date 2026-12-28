@@ -819,5 +819,14 @@
 "Verdiğim adı sil": "Remove my name",
 "Soldan markayı seç, sonra fotoğrafına bas. Listede yoksa markayı ve modeli yazıp kaydet.": "Choose the brand on the left, then click the photo. If it is not listed, type the brand and model and save.",
 "Listede yok, yine de yazıp kaydedebilirsin.": "Not in the list. You can still type it and save.",
-"Önce markayı seç.": "Choose the brand first."
+"Önce markayı seç.": "Choose the brand first.",
+"Bu klavye hangisi?": "Which keyboard is this?",
+"Bu mouse hangisi?": "Which mouse is this?",
+"Bu kulaklık hangisi?": "Which headset is this?",
+"Bu mikrofon hangisi?": "Which microphone is this?",
+"Klavye markaları": "Keyboard brands",
+"Mouse markaları": "Mouse brands",
+"Kulaklık markaları": "Headset brands",
+"Mikrofon markaları": "Microphone brands",
+"Bu marka bu türün listesinde yok. Eminsen modeli yazıp kaydedebilirsin.": "This brand is not in the list for this type. If you are sure, type the model and save."
 }
