@@ -21,7 +21,8 @@ export function verified(id: string, print: string, table: readonly Verified[] =
 /** Kullanıcının cevabı yalnızca aynı parmak izli cihaza uygulanır; eski kayıtlarda iz yoktur, numara yeter. */
 export const answers = (c: { vendorId: number; productId: number; print?: string }, d: Pick<Peripheral, "vendorId" | "productId" | "print">): boolean => c.vendorId === d.vendorId && c.productId === d.productId && (c.print === undefined || c.print === d.print);
 
-/** Kopyalanıp elle gönderilen raporlar. Son satır panelin okuduğu veridir; seri numarası ve Windows yolu yazılmaz. */
+export const FORM = "https://tally.so/r/J1LlO7";
+/** Kullanıcının gönderdiği raporlar. Son satır panelin okuduğu veridir; seri numarası ve Windows yolu yazılmaz. */
 const idOf = (d: Pick<Peripheral, "vendorId" | "productId">) => [d.vendorId, d.productId].map((n) => n.toString(16).padStart(4, "0")).join(":");
 export function wrongReport(d: Peripheral, right: string, shown: string, version: string, at = Date.now()): string {
   return [tx("EkipmanHub yanlış tanıma raporu"), `${tx("Doğrusu")}: ${right}`, `${tx("Uygulamanın yazdığı")}: ${shown}`, JSON.stringify({ ekipmanhub: "tani", at, v: version, id: idOf(d), print: d.print ?? "", maker: d.manufacturer, name: right, shown, category: d.category, link: d.transport })].join("\n");

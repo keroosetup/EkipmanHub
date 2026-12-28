@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld("uph", {
   listHid: () => ipcRenderer.invoke("hid:list"),
   onHidChanged: (fn: (list: unknown[]) => void) => { ipcRenderer.on("hid:changed", (_e, list) => fn(list)); },
   saveFile: (name: string, text: string) => ipcRenderer.invoke("file:save", name, text),
+  report: (text: string) => ipcRenderer.invoke("report:open", text),
   products: () => ipcRenderer.invoke("products:list"),
   productImage: (url: string, width: number) => ipcRenderer.invoke("products:image", url, width),
   onProducts: (fn: (list: unknown[]) => void) => { ipcRenderer.on("products:changed", (_e, list) => fn(list)); },

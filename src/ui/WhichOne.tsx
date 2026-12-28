@@ -35,7 +35,7 @@ export function WhichOne({ device, shown, brandId, close }: { device: Peripheral
         <div className="mb-4 flex items-center gap-4"><h2 className="flex-1 text-xl font-semibold">{report ? tx("Kaydedildi") : ASK[device.category] ?? tx("Bu hangisi?")}</h2><button type="button" className="cap" onClick={() => box.current?.close()}>{tx("Kapat")}</button></div>
         {report ? <div className="min-h-0 flex-1 overflow-y-auto">
           <p className="max-w-[70ch]">{tx("Bu cihaz bu bilgisayarda artık seçtiğin adla tanınacak.")}</p>
-          <p className="mt-2 max-w-[70ch] text-dim">{tx("Herkeste doğru tanınması için aşağıdaki raporu EkipmanHub'ı sana gönderen kişiye at. Rapor kendiliğinden hiçbir yere gitmez, seri numarası yazmaz.")}</p>
+          <p className="mt-2 max-w-[70ch] text-dim">{tx("Herkeste doğru tanınması için raporu gönder. Sen basmadan hiçbir yere gitmez, seri numarası yazmaz.")}</p>
           <pre className="mt-4 whitespace-pre-wrap break-all rounded-lg bg-tray p-4 text-[13px] select-text">{report}</pre>
           <CopyReport report={report} />
         </div> : <>

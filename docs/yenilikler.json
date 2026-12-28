@@ -1,4 +1,5 @@
 [
+ {"surum":"1.9.10","tarih":"2026-12-28","notlar":["'Sorun bildir' ve yanlış tanıma raporu artık tek tuşla gönderiliyor","Gizlilik sayfası raporları anlatacak şekilde yenilendi"]},
  {"surum":"1.9.9","tarih":"2026-12-28","notlar":["Program ayarlarına 'Sorun bildir' eklendi: ne olduğunu yaz, raporu kopyala, gönder","Son hatalar rapora kendiliğinden ekleniyor, seri numarası ve dosya yolları çıkarılıyor"]},
  {"surum":"1.9.8","tarih":"2026-12-28","notlar":["Yanlış tanıma ekranında klavyede yalnızca klavye, mouse'ta mouse, kulaklıkta kulaklık, mikrofonda mikrofon markaları çıkıyor","Marka listelerindeki yanlış türler düzeltildi"]},
  {"surum":"1.9.7","tarih":"2026-12-28","notlar":["'Yanlış mı tanındı?' ekranına kaydırılabilen marka listesi eklendi","Marka tek tuşla sıfırlanıyor, verdiğin ad da silinebiliyor"]},

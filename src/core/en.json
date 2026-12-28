@@ -802,7 +802,6 @@
 "Kaydedildi": "Saved",
 "Bu hangisi?": "Which one is this?",
 "Bu cihaz bu bilgisayarda artık seçtiğin adla tanınacak.": "This computer will now recognise the device by the name you chose.",
-"Herkeste doğru tanınması için aşağıdaki raporu EkipmanHub'ı sana gönderen kişiye at. Rapor kendiliğinden hiçbir yere gitmez, seri numarası yazmaz.": "To get it recognised correctly for everyone, send the report below to the person who gave you EkipmanHub. It is never sent automatically and contains no serial number.",
 "Raporu kopyala": "Copy report",
 "Dosya olarak kaydet": "Save as file",
 "cihaz raporu.txt": "device report.txt",
@@ -838,5 +837,8 @@
 "Sorun bildir": "Report a problem",
 "Sorunun türü": "Type of problem",
 "Ne yaptın, ne oldu? Kısaca yaz.": "What did you do, and what happened? Keep it short.",
-"Kopyalayıp EkipmanHub'ı sana gönderen kişiye at. Rapor kendiliğinden hiçbir yere gitmez. İçinde takılı cihazların adı ve son hatalar var, seri numarası yok.": "Copy it and send it to the person who gave you EkipmanHub. It is never sent automatically. It contains the names of connected devices and recent errors, and no serial numbers."
+"Gönder": "Send",
+"Gönderme sayfası açılmadı. Raporu kopyala.": "The sending page did not open. Copy the report.",
+"Gönder'e basınca rapor dolu halde açılır, son kez onaylarsın. Kendiliğinden hiçbir şey gitmez. İçinde takılı cihazların adı ve son hatalar var, seri numarası yok.": "Send opens the filled-in report for you to confirm. Nothing is sent automatically. It contains the names of connected devices and recent errors, and no serial numbers.",
+"Herkeste doğru tanınması için raporu gönder. Sen basmadan hiçbir yere gitmez, seri numarası yazmaz.": "Send the report so it is recognised correctly for everyone. Nothing is sent until you press the button, and it has no serial number."
 }

@@ -15,6 +15,7 @@ import { cutGet, cutLoad, cutSave, loadAll, loadImage } from "./products";
 import { createSite } from "./site";
 import { SITES } from "../src/core/sites";
 import { pct, tx, useLang } from "../src/core/dil";
+import { openReport } from "./bildir";
 
 const NAME = "EkipmanHub";
 /** baslat.ts'ten gelir: node-hid ve motor kurulu programdan, geri kalan her şey en yeni sürümden. */
@@ -161,6 +162,7 @@ else {
     ipcMain.on("reload", () => { site.close(); win?.webContents.reload(); });
     ipcMain.on("site:reload", () => site.reload());
     ipcMain.on("site:close", () => site.close());
+    ipcMain.handle("report:open", (_e, text) => openReport(win, text, tx("Sorun bildir")));
     ipcMain.handle("file:save", async (_e, name: string, text: string) => {
       if (!win) return null;
       const result = await dialog.showSaveDialog(win, { defaultPath: String(name), filters: [{ name: "JSON", extensions: ["json"] }] });
