@@ -107,6 +107,7 @@ export const SITES: readonly Site[] = [...new Map([...TABLE.map((t) => t[2]), VI
 export const siteFor = (brandId: string | null, category: Category, model = ""): Site | null => TABLE.find((t) => t[0] === brandId && t[1] === category && (!t[3] || t[3].test(model)))?.[2] ?? null;
 /** Madlions klavyesi sayfada çıkmazsa denenecek öbür sürümün sayfası. */
 export const otherVersion = (s: Site): Site | null => (s.key === "fgg" || s.key === "fgg-ilk" ? SITES.find((x) => x.key === (s.key === "fgg" ? "fgg-ilk" : "fgg")) ?? null : null);
+export const sitesFor = (brandId: string, category: Category): Site[] => TABLE.filter((t) => t[0] === brandId && t[1] === category).map((t) => t[2]);
 export const sitesOf = (brandId: string): Site[] => [...new Map(TABLE.filter((t) => t[0] === brandId).map((t) => [t[2].key, t[2]])).values()];
 /** Sayfa kendi alan adının içinde gezebilir (örneğin legacy.w1.software), dışarı çıkamaz. */
 export function onSite(site: Site, url: string): boolean {

@@ -1,4 +1,5 @@
 [
+ {"surum":"1.9.2","tarih":"2026-12-28","notlar":["Yalnızca kendi Windows programıyla ayarlanan marka ve modeller listeden çıktı"]},
  {"surum":"1.9.1","tarih":"2026-12-28","notlar":["MAD60 ve MAD68 ilk sürüm takılınca artık V2'nin fotoğrafı çıkmıyor, kendi fotoğrafı geliyor","Bütün markalarda V2 modeller ile ilk sürümlerin fotoğrafları ayrıldı"]},
  {"surum":"1.9.0","tarih":"2026-12-28","notlar":["Takılan cihaz doğru marka ve doğru adla tanınıyor: VXE ve VGN artık ATK, CRDRAKO ve Vancer artık Lamzu görünmüyor","Birden çok markanın kullandığı alıcılarda marka tahmin edilmiyor, mouse bağlanınca kendi adı yazılıyor","Listede yalnızca klavye, mouse, kulaklık ve mikrofon üreten markalar kaldı","Alıcı (dongle) için yeni sekme: renk, efekt, ekrana fotoğraf veya GIF ekleme","Ürün fotoğraflarının arka planı daha ayrıntılı siliniyor","Sekmelere ve butonlara küçük animasyonlar eklendi"]},
  {"surum":"1.8.1","tarih":"2026-12-27","notlar":["MAD68 ve MAD68 V2 artık ayrı sürücü sayfası açıyor","Madlions klavyelerin model adı doğru yazıyor"]},
