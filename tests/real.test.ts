@@ -17,7 +17,9 @@ test("takılı cihaz doğru ürünle eşleşir, emin değilse eşleşmez", () =>
   const m = (name: string, brand: string, category: "mouse" | "keyboard") => matchProduct(shop, { name, brand, category })?.title.replace(HE, "") ?? null;
   expect(m("ATK RS7 Air", "ATK", "keyboard")).toBe("ATK RS7 Air"); expect(m("ATK68 RX", "ATK", "keyboard")).toBe("ATK 68RX");
   expect(m("VXE R1 Pro Max", "VXE", "mouse")).toBe("VXE Dragonfly R1 Wireless Mouse"); expect(m("WLmouse Beast G Max", "WLMouse", "mouse")).toBe("WLMouse Beast G Max Wireless Mouse"); expect(m("WLmouse Beast G", "WLMouse", "mouse")).toMatch(/Beast G/);
-  expect(m("MADLIONS MAD68 HE", "FGG Madlions", "keyboard")).toBe("FGG Madlions MAD68 HE V2"); expect(m("Wraith W65", "Wraith", "keyboard")).toBe("Wraith W65"); expect(m("Wraith W1", "Wraith", "mouse")).toBe("Wraith W1 Wireless Mouse");
+  for (const n of ["MAD60 HE", "MAD60 HE RGB", "MAD60 HE Ultra", "MAD68 HE", "MAD68 HE RGB", "MAD68 HE Ultra"]) expect([n, m(`MADLIONS ${n}`, "FGG Madlions", "keyboard")]).toEqual([n, "FGG Madlions MAD60/68"]);
+  for (const n of ["MAD68 HE V2", "MAD68 HE V2 RGB", "MAD68 HE V2 Ultra"]) expect(m(`MADLIONS ${n}`, "FGG Madlions", "keyboard")).toBe("FGG Madlions MAD68 HE V2");
+  for (const n of ["MAD60 HE V2", "MAD68 Pro", "MAD68 Light", "MAD68 R"]) expect(m(`MADLIONS ${n}`, "FGG Madlions", "keyboard") ?? null).toBeNull(); expect(m("Wraith W65", "Wraith", "keyboard")).toBe("Wraith W65"); expect(m("Wraith W1", "Wraith", "mouse")).toBe("Wraith W1 Wireless Mouse");
   expect(m("VXE Mouse 1K Dongle", "VXE", "mouse")).toBeNull(); expect(m("ATK RS7 Turbo", "ATK", "keyboard")).toBeNull(); expect(m("Wraith W75", "Wraith", "keyboard")).toBeNull(); expect(m("ATK RS7 Air", "ATK", "mouse")).toBeNull();
   expect(shop.filter((p) => sameBrand(p, "FGG Madlions"))).toHaveLength(2);
 });

@@ -28,6 +28,11 @@ function modelName(p: Product): string | null {
 }
 export const shortTitle = (p: Product): string => modelName(p) ?? p.title.replace(/\s*\([^)]*\)/g, "").replace(/\s+(Wireless Mouse|Alüminyum Klavye|Mekanik Klavye|Klavye|Mouse|IEM Kulaklık|Kulaklık)$/i, "").trim();
 
+/** "MAD68 HE V2" → 2, "MAD68 HE" → 1. İki haneli olan (V75) sürüm değil modeldir. */
+export const versionOf = (name: string): number => Number(/(?<![a-z])v ?(\d)(?![\d.])/i.exec(name)?.[1] ?? 1);
+/** Tek ilanda iki boy: "MAD60/68" → "MAD60" ve "MAD68". */
+const sizes = (title: string): string[] => { const m = /(\d{2,3})\/(\d{2,3})(?!\d)/.exec(title); return m ? [m[1]!, m[2]!].map((n) => title.replace(m[0], n)) : [title]; };
+
 /**
  * Takılı modelin ürününü bulur. Yanlış model göstermektense hiç göstermez:
  * iki addan biri diğerini kapsamalı (R1 Pro Max ⊃ "Dragonfly R1" gibi) ve ilk model kelimesi aynı olmalı.
@@ -40,8 +45,13 @@ export function matchProduct(list: readonly Product[], device: { name: string; b
   let best: { p: Product; cost: number } | null = null;
   for (const p of list) {
     if (!p.image || /evo ?x/i.test(p.title) || !type.test(p.type) || !sameBrand(p, brand)) continue;
-    const t = coreTokens(p.title, brand);
+    // V2 ile ilk sürüm ayrı üründür: birinin fotoğrafı ötekinde gösterilmez.
+    if (versionOf(p.title) !== versionOf(device.name)) continue;
+    const both = sizes(p.title); for (const title of both) {
+    const t = coreTokens(title, brand);
     if (t[0] !== model[0]) continue;
+    // Ortak ilan yalnızca düz modeli anlatır; MAD68 Pro, Light ve R başka klavyelerdir.
+    if (both.length > 1 && model.some((x) => x !== "he" && !t.includes(x))) continue;
     const missing = model.filter((x) => !t.includes(x)).length, extra = t.filter((x) => !model.includes(x)).length;
     if (missing && extra) continue;
     // Yalnızca tek harf ortaksa ("R" gibi) yetmez: model numarası da tutmalı.
@@ -49,6 +59,7 @@ export function matchProduct(list: readonly Product[], device: { name: string; b
     const cost = missing * 3 + extra;
     // Cihaz kendini kısa adla tanıtınca ("Beast G") boylardan Max olanı öne alınır; kullanıcı kartta değiştirebilir.
     if (!best || cost < best.cost || (cost === best.cost && t.includes("max") && !model.includes("max") && !coreTokens(best.p.title, brand).includes("max"))) best = { p, cost };
+    }
   }
   return best?.p ?? null;
 }

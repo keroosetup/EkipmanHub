@@ -13,7 +13,7 @@ import { keyId } from "./keys";
 import { parseProfile, profileFits, type Profile } from "./profiles";
 import { ATK_FAMILY, BRANDS, brandIn } from "./catalog";
 import { liveName, settleBrand } from "./identity";
-import { sameBrand, shortTitle, type Product } from "./products";
+import { sameBrand, shortTitle, type Product, versionOf } from "./products";
 import { batteries, LowBattery, type Battery } from "./battery";
 import { KEYBOARD_SETTINGS, MOUSE_SETTINGS, same, type Setting } from "./settings";
 import type { Category, KeyboardClient, KeyboardState, KeySetting, LightingState, Macro, MouseClient, MouseState, Peripheral, RawHid, RapidTrigger } from "./types";
@@ -122,6 +122,8 @@ export function pickFits(d: Pick<Peripheral, "brandId"> & Partial<Peripheral>, p
   if (!d.brandId) return sharedId(d) || !d.maybe || d.maybe.some((id) => { const b = BRANDS.find((x) => x.id === id); return !!b && sameBrand(p, b.name); });
   const own = BRANDS.find((x) => x.id === d.brandId), said = brandIn(p.title);
   if (!own) return true;
+  // MAD68 ile MAD68 V2'nin numarası ayrıdır: önceden seçilmiş öteki sürüm geçerli sayılmaz.
+  if (own.id === "fgg-madlions") { const n = madName(d.vendorId ?? 0, d.productId ?? 0); if (n && versionOf(n) !== versionOf(p.title)) return false; }
   // ATK mağazası VXE ve VGN'i de satar ("ATK VXE MAD R"): başlıkta geçen marka esas alınır.
   if (ATK_FAMILY.includes(own.id) && said && ATK_FAMILY.includes(said.id)) return own.match.test(p.title) || (said.id === "atk" && !ATK_FAMILY.some((id) => id !== "atk" && BRANDS.find((x) => x.id === id)!.match.test(p.title)) && own.id === "atk");
   return sameBrand(p, own.name) || said?.id === own.id;
