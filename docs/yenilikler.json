@@ -1,4 +1,5 @@
 [
+ {"surum":"1.9.7","tarih":"2026-12-28","notlar":["'Yanlış mı tanındı?' ekranına kaydırılabilen marka listesi eklendi","Marka tek tuşla sıfırlanıyor, verdiğin ad da silinebiliyor"]},
  {"surum":"1.9.6","tarih":"2026-12-28","notlar":["Emin olunmayan cihazda uygulama tahmin etmez, 'Bu hangisi?' diye sorar ve cevabını hatırlar","Aynı çipi kullanan cihazlar yazılım sürümü ve parmak iziyle ayrılır","Kartlara 'Yanlış mı tanındı?' düğmesi eklendi: doğru modeli seç, istersen raporu gönder"]},
  {"surum":"1.9.5","tarih":"2026-12-28","notlar":["Logitech G HUB'ın sanal klavyesi artık takılı cihaz gibi görünmüyor","WLMouse Beast X Max, Beast G sanılmıyor","WLMouse Huan63, AJAZZ AK820 Pro sanılmıyor ve kendi ayar sayfası açılıyor; Ying63 ve Ying75 de eklendi","Aynı çipi kullanan farklı klavye ve mouse'lar birbirine karışmıyor"]},
  {"surum":"1.9.4","tarih":"2026-12-28","notlar":["Yeni logo: klavye tuşlarından E harfi"]},

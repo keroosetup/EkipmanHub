@@ -808,13 +808,16 @@
 "cihaz raporu.txt": "device report.txt",
 "Kutusunda yazan model": "Model on the box",
 "Bu adla kaydet": "Save this name",
-"Aşağıdan fotoğrafına bas. Listede yoksa markayı ve modeli yazıp kaydet.": "Click its photo below. If it is not listed, type the brand and model and save.",
-"Önce markayı yaz.": "Type the brand first.",
 "Markasını bildirmiyor": "Does not report its brand",
 "Başka": "Other",
 "Seç": "Choose",
 "Bu {0} mi?": "Is this a {0}?",
 "Evet": "Yes",
 "Değil": "No",
-"Yanlış mı tanındı?": "Wrong device?"
+"Yanlış mı tanındı?": "Wrong device?",
+"Markayı sıfırla": "Clear brand",
+"Verdiğim adı sil": "Remove my name",
+"Soldan markayı seç, sonra fotoğrafına bas. Listede yoksa markayı ve modeli yazıp kaydet.": "Choose the brand on the left, then click the photo. If it is not listed, type the brand and model and save.",
+"Listede yok, yine de yazıp kaydedebilirsin.": "Not in the list. You can still type it and save.",
+"Önce markayı seç.": "Choose the brand first."
 }
