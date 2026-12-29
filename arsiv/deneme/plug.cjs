@@ -1,0 +1,10 @@
+const { app, BrowserWindow } = require("electron"); const fs = require("fs"); require("/home/claude/uph/dist-electron/main.cjs");
+const wait = (n) => new Promise(r => setTimeout(r, n));
+app.whenReady().then(async () => { await wait(4000); const w = BrowserWindow.getAllWindows()[0], js = (c) => w.webContents.executeJavaScript(c);
+  const a = { vendorId: 0x373b, productId: 0x1220, product: "ATK RS7 Air", manufacturer: "ATK", path: "x" };
+  w.webContents.send("hid:changed", [{ ...a, usagePage: 1, usage: 6, interface: 0 }, { ...a, usagePage: 0xff60, usage: 0x61, interface: 1 }, { vendorId: 0x3554, productId: 0xf58a, product: "VXE Mouse 1K Dongle", usagePage: 1, usage: 2, interface: 0, path: "y" }]);
+  await wait(400); fs.writeFileSync("/home/claude/shots/p1.png", (await w.webContents.capturePage()).toPNG());
+  await js(`[...document.querySelectorAll('nav button')].find(b=>b.textContent.includes('RS7')).click()`); await wait(500);
+  fs.writeFileSync("/home/claude/shots/p2.png", (await w.webContents.capturePage()).toPNG());
+  w.webContents.send("hid:changed", []); await wait(300); console.log("CIKTI:", await js(`document.querySelector('main').innerText`));
+  w.webContents.send("hid:changed", [{ ...a, usagePage: 1, usage: 6, interface: 0 }]); await wait(500); console.log("GERI:", (await js(`document.querySelector('main').innerText`)).slice(0, 90)); app.exit(0); });

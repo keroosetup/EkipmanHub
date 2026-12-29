@@ -1,0 +1,17 @@
+// Gercek ana surec + sahte Windows yardimcisi + sahte ses kaynagi: yol 1 sessiz -> yol 2; ikisi de sessiz -> geri al
+const { app, BrowserWindow } = require("electron"); const M=require("module"),cp=require("child_process"),net=require("net"),os=require("os"),path=require("path"),E=require("events"); require("fs").rmSync("/tmp/uy",{recursive:true,force:true}); app.setPath("userData","/tmp/uy");
+const log=[],b=s=>Buffer.from(s).toString("base64");let session;
+const o=M._load; M._load=(r,...a)=>r==="node-hid"?{devicesAsync:async()=>[]}:o(r,...a);
+cp.spawn=(exe,args)=>{const pipe=args.at(-1);const c=net.connect(path.join(os.tmpdir(),pipe.replace(/.*\\/,"")),()=>c.write("ready\n"));let q="";c.on("data",d=>{q+=d;let i;while((i=q.indexOf("\n"))>=0){const l=q.slice(0,i);q=q.slice(i+1);if(!/^sync/.test(l))log.push(l.split("|")[0]);c.write((l.startsWith("list")?`ok|${b("h")};${b("Hoparlor (Realtek)")};0|${b("k")};${b("Kulaklik (BLITZ)")};1`:l.startsWith("route")?"ok;30;0":l==="sync"?"ok;0.4;0.2":"ok")+"\n")}});return Object.assign(new E(),{})};
+process.chdir("/tmp/gez");
+cp.spawn=(exe,args)=>{const c=net.connect(args.at(-1).startsWith("kokpit")?"\\\\.\\pipe\\"+args.at(-1):args.at(-1),()=>c.write("ready\n"));let q="";c.on("data",d=>{q+=d;let i;while((i=q.indexOf("\n"))>=0){const l=q.slice(0,i);q=q.slice(i+1);if(!/^sync/.test(l))log.push(l.split("|")[0]);c.write((l.startsWith("list")?`ok|${b("h")};${b("Hoparlor (Realtek)")};0|${b("k")};${b("Kulaklik (BLITZ)")};1`:l.startsWith("route")?"ok;30;0":l==="sync"?"ok;0.4;0.2":"ok")+"\n")}});return new E()};
+require("/home/claude/uph/dist-electron/baslat.cjs"); const wait=n=>new Promise(r=>setTimeout(r,n));
+app.whenReady().then(async()=>{await wait(3500);Object.defineProperty(process,"platform",{value:"win32"});const w=BrowserWindow.getAllWindows()[0],js=c=>w.webContents.executeJavaScript(c,true);w.setContentSize(1266,780);await js(`localStorage.setItem("uph.lang",'"tr"')`);
+for(const [ad,plan] of [["yol1 calisiyor",[.3]],["yol1 sessiz, yol2 calisiyor",[0,.3]],["ikisi de sessiz",[0,0]],["yol1 acilmiyor",[-1,.3]]]){
+ await js(`localStorage.removeItem("uph.eq")`);w.webContents.reload();await wait(2500);log.length=0;
+ await js(`(()=>{window.N=0;const plan=${JSON.stringify(plan)};AudioContext.prototype.setSinkId=async()=>{};navigator.mediaDevices.getDisplayMedia=async()=>{const g=plan[window.N++];if(g<0)throw new Error("yok");const c=new AudioContext(),o=c.createOscillator(),k=c.createGain(),d=c.createMediaStreamDestination();k.gain.value=g;o.connect(k);k.connect(d);o.start();await c.resume();return d.stream};
+ navigator.mediaDevices.enumerateDevices=async()=>[{kind:"audiooutput",label:"Kulaklik (BLITZ) (1234:5678)",deviceId:"k",groupId:"g"},{kind:"audiooutput",label:"Hoparlor (Realtek)",deviceId:"h",groupId:"h"}];navigator.mediaDevices.dispatchEvent(new Event("devicechange"));return 0})()`);await wait(900);
+ await js(`[...document.querySelectorAll("main li>button:first-child")].find(b=>/BLITZ/.test(b.textContent)).click()`);await wait(600);
+ await js(`[...document.querySelectorAll("main button")].find(b=>b.textContent==="Oyun").click()`);await wait(12000);
+ console.log("YOL",ad,"| deneme",await js("window.N"),"| mod",await js(`document.querySelector('main [aria-pressed=true]').textContent`),"|",await js(`[...document.querySelectorAll("main [role=status]")].map(e=>e.textContent).join(" / ")`),"|",log.join(" "))}
+app.exit(0)}).catch(e=>{console.log("HATA",e);app.exit(1)});

@@ -1,0 +1,12 @@
+const { app, BrowserWindow, clipboard } = require("electron"),fs=require("fs"),M=require("module"); fs.rmSync("/tmp/udh",{recursive:true,force:true}); app.setPath("userData","/tmp/udh");
+const mk=(v,p,name,us=[2,6],rel=0x100)=>us.map((usage,i)=>({vendorId:v,productId:p,product:name,manufacturer:"",release:rel,serialNumber:"SERI9",usagePage:1,usage,interface:i,path:`\\\\?\\hid#vid_${v.toString(16)}&pid_${p.toString(16)}#7&${i}`}));
+let raw=[...mk(0x0c45,0x8009,"Gaming Keyboard",[6]),...mk(0x25a7,0xfa7c,"2.4G Receiver",[2,6]),...mk(0x1915,0x0747,"2.4G Receiver",[2,6]),...mk(0x3554,0xf58a,"2.4G Wireless Receiver",[2,6])];
+const o=M._load; M._load=(r,...a)=>r==="node-hid"?{devicesAsync:async()=>raw}:o(r,...a); require("/home/claude/uph/dist-electron/baslat.cjs"); const wait=n=>new Promise(r=>setTimeout(r,n));
+app.whenReady().then(async()=>{await wait(3000);const w=BrowserWindow.getAllWindows()[0],js=c=>w.webContents.executeJavaScript(c,true);w.setContentSize(1280,900);
+await js(`localStorage.setItem("uph.lang",'"tr"')`);
+w.webContents.on("dom-ready",()=>js(`navigator.mediaDevices.enumerateDevices=async()=>[{kind:"audiooutput",deviceId:"a",label:"Kulaklık (HyperX Cloud II) (0951:16a4)"},{kind:"audioinput",deviceId:"m",label:"Mikrofon (Blue Yeti) (b58e:9e84)"}]`));
+w.webContents.reload();await wait(6000);await js(`navigator.mediaDevices.dispatchEvent(new Event("devicechange"))`);await wait(2500);
+const n=await js(`document.querySelectorAll("main ul>li.card").length`);for(let i=0;i<n;i++){await js(`(()=>{const c=document.querySelectorAll("main ul>li.card")[${i}];[...c.querySelectorAll("button")].find(b=>/^(Yanlış mı|Başka|Değil|Seç)/.test(b.innerText)).click()})()`);await wait(500);
+console.log(await js(`(()=>{const d=document.querySelector("dialog");return d.querySelector("h2").innerText+" | "+d.querySelector("h3").innerText+" | "+[...d.querySelectorAll("ul[aria-label] button")].map(b=>b.innerText).join(", ")})()`),"\n");if(i===n-1||i===0)fs.writeFileSync("/tmp/m"+i+".png",(await w.webContents.capturePage()).toPNG());
+await js(`[...document.querySelectorAll("dialog button")].find(b=>b.innerText==="Kapat").click()`);await wait(300)}
+app.exit(0)}).catch(e=>{console.log("HATA",e);app.exit(1)});

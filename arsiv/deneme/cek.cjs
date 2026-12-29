@@ -1,0 +1,11 @@
+const { app, BrowserWindow } = require("electron"); app.commandLine.appendSwitch("force-device-scale-factor","2"); const fs=require("fs"),M=require("module"); fs.rmSync("/tmp/udc",{recursive:true,force:true}); app.setPath("userData","/tmp/udc");
+const o=M._load; M._load=(r,...a)=>r==="node-hid"?{devicesAsync:async()=>[]}:o(r,...a);
+require("/home/claude/uph/dist-electron/baslat.cjs"); const wait=n=>new Promise(r=>setTimeout(r,n));
+app.whenReady().then(async()=>{await wait(4000);const w=BrowserWindow.getAllWindows()[0],js=c=>w.webContents.executeJavaScript(c);
+ const clean=`(()=>{const it=document.createTreeWalker(document.body,4);const kill=[];while(it.nextNode()){const n=it.currentNode;if(n.data==="Demo")kill.push(n.parentElement);if(/^Bu sanal bir cihaz/.test(n.data))kill.push(n.parentElement);if(/^Sanal cihaz/.test(n.data))n.data="Bağlı, ayarlanmaya hazır";if(/^Mouse veya klavyeni taktığında/.test(n.data))kill.push(n.parentElement);if(n.data==="Bir cihaz tak")n.data="Hangi cihazı ayarlamak istiyorsun?";if(n.data==="Beast X düzeni")n.data="Kablosuz mouse";if(n.data==="60HE manyetik klavye")n.data="Manyetik klavye"}kill.forEach(e=>e.style.display="none")})()`;
+ const shot=async n=>{await wait(500);await js(clean);await wait(150);const i=await w.webContents.capturePage();fs.writeFileSync(`/home/claude/film/ui/${n}.png`,i.toPNG());console.log(n,JSON.stringify(i.getSize()))};
+ const btn=t=>js(`(()=>{const b=[...document.querySelectorAll("button,[role=tab]")].find(b=>b.textContent.trim()===${JSON.stringify(t)}||b.ariaLabel===${JSON.stringify(t)});b?.click();return !!b})()`);
+ for(const T of ["dark","light"]){await js(`localStorage.setItem("uph.lang",'"tr"');localStorage.setItem("uph.tema",'"${T}"')`);w.webContents.reload();await wait(3500);await shot("ana-"+T);
+  await js(`document.querySelectorAll("main li button")[0].click()`);await wait(1200);await btn("WASD");await shot("klavye-"+T);await btn("Aydınlatma");await shot("isik-"+T);
+  await btn("EkipmanHub");await wait(300);await js(`[...document.querySelectorAll("main li>button")].at(-1).click()`);await wait(1200);await btn("DPI");await shot("dpi-"+T);}
+ app.exit(0)}).catch(e=>{console.log("HATA",e);app.exit(1)});

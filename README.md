@@ -1,4 +1,6 @@
-# EkipmanHub 0.9.0
+# EkipmanHub
+
+Klavye, mouse, kulaklık ve mikrofonu tek yerden ayarlayan Windows uygulaması. İndirme: https://keroosetup.github.io/EkipmanHub/
 
 Windows masaüstü programı (Electron + React + TypeScript). Tauri yerine Electron: derleme ortamında Rust'ın Windows hedefi indirilemedi, Electron ise HID erişimini kendisi sağlıyor.
 
@@ -7,17 +9,19 @@ Windows masaüstü programı (Electron + React + TypeScript). Tauri yerine Elect
 - `src/adapters/`  marka sürücüleri (`DriverModule`); `openmouse.ts` OpenMouse paketlerini bağlar
 - `src/ui/`        ekranlar
 - `tests/`         `npm test`
+- `scripts/`       kimlik tabloları ve sürüm yayınlama
+- `build/`         simge, mini kurulum ve Microsoft Store paketi (`build/store`)
+- `docs/`          indirme sitesi, gizlilik sayfası ve güncellemeler
+- `arsiv/`         logo, video, sorun paneli, defter ve deneme betikleri
 
 Derleme: `npm install`, `npm run dist` (çıktı `release/`).
-
-Eksikler: gerçek klavyede SOCD; DKS, Mod-Tap ve Toggle; kulaklık EQ; makroyu cihaza yazma; açılışta otomatik başlama.
 
 ## Lisans
 AGPL-3.0-or-later (bkz. `LICENSE`). `vendor/` içindeki paketler OpenMouse projesinden, değiştirilmeden derlendi:
 - https://github.com/OpenMouse-Project/mouse-protocol  a83006e23eaefc21c0abdbcbaaff031ecf49bd90
 - https://github.com/OpenMouse-Project/keyboard-protocol  93160d97c15a0169440eac005f116e72a60f5742
 
-Ürün fotoğrafları programla dağıtılmaz; çalışırken wraithesports.com ürün listesinden alınır ve telif hakları sahiplerine aittir.
+Ürün fotoğrafları programla dağıtılmaz; çalışırken markaların kendi mağaza sayfalarından alınır ve telif hakları sahiplerine aittir.
 
 Ek kaynaklar: Rampage SMX-R47 ferdioz61/smx-r47-studio ve Rampage Blink Livicianaa/rampage-blink-driver (ikisi de MIT, metinleri THIRD_PARTY.md dosyasında), VIA klavye kimlikleri the-via/keyboards (GPL-3.0), WLMouse ışık paketleri Creationsss/wl-mouse (AGPL-3.0), ATK ışık modları SunnybeeXD/OpenATK (MIT, © 2026 Sunnybee), kulaklık kimlikleri Sapd/HeadsetControl (GPL-3.0). EQ, kullanıcının kendi kurduğu Equalizer APO üzerinden çalışır.
 

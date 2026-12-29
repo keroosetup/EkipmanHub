@@ -1,0 +1,5 @@
+const {app,BrowserWindow}=require("electron"),fs=require("fs");fs.rmSync("/tmp/udb",{recursive:true,force:true});app.setPath("userData","/tmp/udb");require("/home/claude/uph/dist-electron/baslat.cjs");const wait=n=>new Promise(r=>setTimeout(r,n));
+app.whenReady().then(async()=>{let w;while(!(w=BrowserWindow.getAllWindows()[0]))await wait(50);await wait(7000);const js=c=>w.webContents.executeJavaScript(c);
+w.webContents.send("hid:changed",[{vendorId:0x9999,productId:1,product:"Gaming Keyboard",usagePage:1,usage:6,interface:0,path:"a"},{vendorId:0x9999,productId:2,product:"Blueforce Runner",usagePage:1,usage:6,interface:0,path:"b"}]);await wait(1500);
+const text=()=>js("document.querySelector('dialog[open]')?.innerText||document.body.innerText").then(t=>t.replace(/\n+/g," | ").slice(0,700));console.log("ANA",await text());
+await js(`document.querySelectorAll("header button")[3]?.click()`);await wait(1000);await js(`[...document.querySelectorAll("button")].find(b=>/^Blueforce/.test(b.textContent))?.click()`);await wait(900);console.log("MARKA",await text());app.exit(0)});

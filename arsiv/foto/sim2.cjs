@@ -1,0 +1,14 @@
+const { app, BrowserWindow, ipcMain } = require("electron"), fs=require("fs"), M=require("module"); fs.rmSync("/tmp/udr",{recursive:true,force:true}); app.setPath("userData","/tmp/udr");
+const o=M._load; M._load=(r,...a)=>r==="node-hid"?{devicesAsync:async()=>[]}:o(r,...a);
+require("/home/claude/uph/dist-electron/baslat.cjs"); const wait=n=>new Promise(r=>setTimeout(r,n));
+app.on("web-contents-created",(_e,wc)=>wc.on("console-message",e=>{if(!/ERR_|Failed to load/.test(e.message))console.log("KONSOL",e.message.slice(0,300))}));
+const files=fs.readdirSync("/home/claude/bg/zor").filter(f=>/png$/.test(f)).sort(), T="Mouse Keyboard".split(" "), kb=[1,1,0,1,1,0,1,1,0,0,1,1,1,1,1,1,1];
+const list=files.map((f,i)=>({title:"Rampage Dene "+(i+1),vendor:"Rampage",type:"Mouse",image:"x"+i,handle:"h"+i,more:i===99?["x8"]:[]}));
+app.whenReady().then(async()=>{await wait(1500);
+ for(const c of ["products:list","products:image"])ipcMain.removeHandler(c);ipcMain.handle("products:list",()=>list);ipcMain.handle("products:image",(_e,u)=>"data:image/png;base64,"+fs.readFileSync("/home/claude/bg/zor/"+files[+u.slice(1)]).toString("base64"));
+ const w=BrowserWindow.getAllWindows()[0],js=c=>w.webContents.executeJavaScript(c);w.setSize(1500,4600);await js(`localStorage.setItem("uph.lang",'"tr"')`);w.webContents.reload();await wait(3500);
+ const click=t=>js(`(()=>{const b=[...document.querySelectorAll("button")].find(b=>b.ariaLabel===${JSON.stringify(t)}||b.textContent.trim().startsWith(${JSON.stringify(t)}));b?.click();return !!b})()`);
+ console.log(await click("Markalar"));await wait(600);await js(`(()=>{const i=document.querySelector("main input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(i,"Rampage");i.dispatchEvent(new Event("input",{bubbles:true}))})()`);await wait(400);console.log(await click("Rampage"));
+ await click("Daha fazla göster");await wait(200);await click("Daha fazla göster");const t=Date.now();for(let i=0;i<240;i++){await wait(1000);const n=await js(`document.querySelectorAll("main img").length`);if(n>=50||i>150)break;}console.log("sure",Date.now()-t,await js(`document.querySelectorAll("main img").length`));await wait(500);
+ fs.writeFileSync("/tmp/foto.png",(await w.webContents.capturePage()).toPNG());console.log(fs.readdirSync("/tmp/udr/urunler/hazir2").length);
+ const t2=Date.now();w.webContents.reload();await wait(2500);await click("Markalar");await wait(300);await js(`(()=>{const i=document.querySelector("main input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(i,"Rampage");i.dispatchEvent(new Event("input",{bubbles:true}))})()`);await wait(300);await click("Rampage");await wait(700);console.log("ikinci acilis",await js(`document.querySelectorAll("main img").length`));app.exit(0)});

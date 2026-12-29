@@ -1,0 +1,2 @@
+import sys,os; os.environ["YUZDE"]="100"; exec(open("film.py").read().split('if __name__')[0])
+build("s3"); s=C.scene; s.cycles.samples=96; s.render.use_motion_blur=False; s.cycles.denoising_input_passes='RGB_ALBEDO_NORMAL'; s.cycles.denoising_quality='HIGH'; s.cycles.denoising_prefilter='ACCURATE'; s.frame_set(76); s.render.image_settings.file_format='PNG'; s.render.image_settings.color_mode='RGB'; s.render.filepath=D+"store-afis.png"; bpy.ops.render.render(write_still=True)

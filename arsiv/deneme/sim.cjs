@@ -1,0 +1,31 @@
+const { app, BrowserWindow, ipcMain, session } = require("electron"); const fs=require("fs"), M=require("module"); fs.rmSync("/tmp/udsim",{recursive:true,force:true}); app.setPath("userData","/tmp/udsim");
+const rows=JSON.parse(fs.readFileSync("/home/claude/uph/tests/cihazlar.json","utf8")), LANG=process.env.DIL||"tr";
+const o=M._load; M._load=(r,...a)=>r==="node-hid"?{devicesAsync:async()=>[]}:o(r,...a);
+require("/home/claude/uph/dist-electron/baslat.cjs"); const wait=n=>new Promise(r=>setTimeout(r,n)); const errs=[];
+app.on("web-contents-created",(_e,wc)=>wc.on("console-message",(e)=>{const m=e.message??"";if((e.level==="error"||e.level===3)&&!/ERR_|Failed to load|net::/.test(m))errs.push(m.slice(0,200))}));
+app.whenReady().then(async()=>{await wait(4000);const w=BrowserWindow.getAllWindows()[0],js=c=>w.webContents.executeJavaScript(c);
+ await js(`localStorage.setItem("uph.lang",'"${LANG}"')`);w.webContents.reload();await wait(3000);
+ const tr=/[ğışçİŞĞÇ]|\b(ve|için|bir|ile|cihaz|klavye)\b/; const left=new Map(); const scan=async(p)=>{const t=await js(`document.body.innerText+"\\n"+[...document.querySelectorAll("[aria-label],[title],[placeholder]")].map(e=>[e.ariaLabel,e.title,e.placeholder].filter(Boolean).join("\\n")).join("\\n")`);if(LANG==="en")for(const l of t.split("\n"))if(tr.test(l))left.set(l.trim().slice(0,110),p);return t};
+ let ok=0,bad=[],cards={};const N=process.env.HEPSI?rows:rows.filter((_,i)=>i%7===0);
+ for(const [vendorId,productId,product,kind,own] of N){const list=[{vendorId,productId,product,usagePage:1,usage:kind==="k"?6:2,interface:0,path:"x"},...own.map(([usagePage,usage],i)=>({vendorId,productId,product,usagePage,usage:usage??1,interface:i+1,path:"y"+i}))];
+  w.webContents.send("hid:changed",list);await wait(12);let r=await js(`(async()=>{const b=[...document.querySelectorAll("main li button")][0];const t=document.querySelector("main")?.innerText??"";if(!b)return{t,c:null};const c=b.innerText.split("\\n")[0];b.click();await new Promise(r=>setTimeout(r,20));const p=document.querySelector("main")?.innerText??"";document.querySelector("header button").click();await new Promise(r=>setTimeout(r,10));return{c,p}})()`);
+  const id=vendorId.toString(16)+":"+productId.toString(16)+" "+product;if(!r.c)bad.push(id+" KART YOK");else if((r.p||"").length<15)bad.push(id+" SAYFA BOS "+JSON.stringify(r.p));else ok++;}
+ console.log(LANG,"denenen",N.length,"tamam",ok,"sorun",bad.length,bad.slice(0,15));
+ w.webContents.send("hid:changed",[]);await wait(300);
+ const click=t=>js(`(()=>{const b=[...document.querySelectorAll("button,[role=tab]")].find(b=>b.textContent.trim().startsWith(${JSON.stringify(t)})||b.ariaLabel===${JSON.stringify(t)});b?.click();return !!b})()`);
+ const shot=async n=>fs.writeFileSync(`/tmp/sim-${LANG}-${n}.png`,(await w.webContents.capturePage()).toPNG());
+ await scan("home");await shot("ana");const L=LANG==="en"?["Tests","Macros","Brands"]:["Testler","Makrolar","Markalar"];
+ for(const p of L){console.log(p,await click(p));await wait(400);await scan(p);await js(`[...document.querySelectorAll("[role=tab]")].length`).then(async n=>{for(let i=0;i<n;i++){await js(`document.querySelectorAll("[role=tab]")[${i}]?.click()`);await wait(150);await scan(p+i)}});}
+ await js(`document.querySelector("header button").click()`);await wait(200);
+ for(let k=0;k<2;k++){await js(`document.querySelectorAll("main li button")[${k}]?.click()`);await wait(1200);const n=await js(`document.querySelectorAll("[role=tab]").length`);for(let i=0;i<n;i++){await js(`document.querySelectorAll("[role=tab]")[${i}]?.click()`);await wait(200);await scan("demo"+k+"-"+i);if(i===0)await shot("demo"+k)}await js(`document.querySelector("header button").click()`);await wait(200)}
+ // sahte kulaklık + otomatik mod
+ ipcMain.removeHandler("sound:start");ipcMain.handle("sound:start",async()=>{session.defaultSession.setDisplayMediaRequestHandler((r,d)=>d({video:r.frame,audio:r.frame}));return (await w.webContents.executeJavaScript("window.kokpitSes()",true))?null:"olmadi"});ipcMain.removeHandler("sound:stop");ipcMain.handle("sound:stop",()=>{});ipcMain.removeHandler("front:watch");ipcMain.handle("front:watch",(_e,on)=>{console.log("izle",on)});ipcMain.removeHandler("front:apps");ipcMain.handle("front:apps",()=>[{app:"cs2",title:"Counter-Strike 2"},{app:"oyunum",title:"Benim Oyunum"}]);
+ await js(`navigator.mediaDevices.enumerateDevices().then(l=>{const id=l.find(d=>d.kind==="audiooutput"&&d.deviceId!=="default").deviceId;navigator.mediaDevices.enumerateDevices=async()=>[{kind:"audiooutput",label:"Kulaklik (fifine H13) (3142:0a13)",deviceId:id}];navigator.mediaDevices.dispatchEvent(new Event("devicechange"));0})`);await wait(1200);
+ console.log("kulaklik karti",await js(`(()=>{const b=[...document.querySelectorAll("main li button")].find(b=>/Headset settings|Kulaklık ayarları/.test(b.textContent));b?.click();return !!b})()`));await wait(800);
+ const mode=()=>js(`[...document.querySelectorAll('[role=group]')][0]?.querySelector('[aria-pressed=true]')?.textContent+" | "+(document.querySelector('p[role=status]')?.textContent??"")`);
+ console.log("once",await mode());await js(`(()=>{const g=[...document.querySelectorAll('[role=group]')].find(g=>/Programa göre|Change with/.test(g.ariaLabel));g.querySelector("button").click()})()`);await wait(300);
+ for(let i=0;i<4;i++){w.webContents.send("front","cs2");await wait(900)}await wait(1500);console.log("cs2",await mode());await shot("oto");await scan("oto");
+ await click(LANG==="en"?"Add an app":"Program ekle");await wait(300);await scan("oto2");await js(`[...document.querySelectorAll("main li button")].find(b=>/Benim/.test(b.textContent))?.click()`);await wait(300);console.log("kural",await js("localStorage.getItem('uph.auto')"));
+ for(let i=0;i<15;i++){w.webContents.send("front","explorer");await wait(900)}await wait(500);console.log("cikinca",await mode());
+ for(let i=0;i<4;i++){w.webContents.send("front","oyunum");await wait(900)}await wait(1500);console.log("kendi kuralim",await mode());await shot("oto2");
+ console.log("TR KALAN",[...left].slice(0,60));console.log("KONSOL",[...new Set(errs)].slice(0,10));app.exit(0)}).catch(e=>{console.log("HATA",e);app.exit(1)});
