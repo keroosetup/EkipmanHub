@@ -1,1 +1,22 @@
-{"compilerOptions":{"resolveJsonModule":true,"target":"ES2022","module":"ESNext","moduleResolution":"bundler","lib":["ES2023","DOM","DOM.Iterable"],"jsx":"react-jsx","strict":true,"skipLibCheck":true,"noEmit":true,"isolatedModules":true,"types":["node","vite/client","w3c-web-hid"]},"include":["src","electron"]}
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node", "vite/client", "w3c-web-hid"]
+  },
+  "include": ["src", "electron", "tests"]
+}

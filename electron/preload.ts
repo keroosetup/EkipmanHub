@@ -1,42 +1,18 @@
-import { contextBridge, ipcRenderer } from "electron";
-contextBridge.exposeInMainWorld("uph", {
-  listHid: () => ipcRenderer.invoke("hid:list"),
-  onHidChanged: (fn: (list: unknown[]) => void) => { ipcRenderer.on("hid:changed", (_e, list) => fn(list)); },
-  saveFile: (name: string, text: string) => ipcRenderer.invoke("file:save", name, text),
-  report: (text: string) => ipcRenderer.invoke("report:open", text),
-  products: () => ipcRenderer.invoke("products:list"),
-  productImage: (url: string, width: number) => ipcRenderer.invoke("products:image", url, width),
-  onProducts: (fn: (list: unknown[]) => void) => { ipcRenderer.on("products:changed", (_e, list) => fn(list)); },
-  cutLoad: () => ipcRenderer.invoke("cut:load"),
-  cutGet: (key: string) => ipcRenderer.invoke("cut:get", key),
-  photoModel: (fine?: boolean) => ipcRenderer.invoke("cut:model", fine),
-  cutSave: (key: string, data?: string) => ipcRenderer.invoke("cut:save", key, data),
-  siteDownload: (key: string) => ipcRenderer.invoke("site:download", key),
-  updateInfo: () => ipcRenderer.invoke("update:info"),
-  updateCheck: () => ipcRenderer.invoke("update:check"),
-  updateApply: () => ipcRenderer.invoke("update:apply"),
-  onUpdate: (fn: (s: unknown) => void) => { ipcRenderer.on("update:state", (_e, s) => fn(s)); },
-  ready: () => ipcRenderer.send("ui:ready"),
-  theme: (t: string) => ipcRenderer.send("theme", t),
-  basic: (key?: string, value?: number) => ipcRenderer.invoke("basic", key, value),
-  mic: (name: string, change?: unknown) => ipcRenderer.invoke("mic", name, change),
-  soundStart: (headset: string) => ipcRenderer.invoke("sound:start", headset),
-  soundStop: (restore: boolean) => ipcRenderer.invoke("sound:stop", restore),
-  onSoundInfo: (fn: (state: string) => void) => { ipcRenderer.on("sound:info", (_e, state: string) => fn(state)); },
-  onSoundEnd: (fn: (silent: boolean) => void) => { ipcRenderer.on("sound:end", (_e, silent: boolean) => fn(silent)); },
-  watchFront: (on: boolean) => ipcRenderer.invoke("front:watch", on),
-  onFront: (fn: (app: string) => void) => { ipcRenderer.on("front", (_e, app) => fn(app)); },
-  openApps: () => ipcRenderer.invoke("front:apps"),
-  battery: (list: unknown[], low: unknown[]) => ipcRenderer.send("battery", list, low),
-  gate: (name: string | null) => ipcRenderer.invoke("gate", name),
-  cut: (db: number) => ipcRenderer.invoke("gate:cut", db),
-  login: (on?: boolean) => ipcRenderer.invoke("login", on),
-  siteOpen: (key: string, device: { vendorId: number; productId: number }) => ipcRenderer.invoke("site:open", key, device),
-  sitePlace: (box: unknown) => ipcRenderer.send("site:place", box),
-  language: (l: string) => ipcRenderer.send("lang", l),
-  reload: () => ipcRenderer.send("reload"),
-  siteReload: () => ipcRenderer.send("site:reload"),
-  siteClose: () => ipcRenderer.send("site:close"),
-  onSite: (fn: (state: unknown) => void) => { const on = (_e: unknown, s: unknown) => fn(s); ipcRenderer.on("site:state", on); return () => { ipcRenderer.removeListener("site:state", on); }; },
-  openFile: () => ipcRenderer.invoke("file:open"),
-});
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
+import { CALL_NAMES, EVENT_NAMES, SEND_NAMES, type Bridge, type Reply } from "../src/shared/api";
+
+const isIn = (list: readonly string[], name: string): boolean => list.includes(name);
+/** Ekranın dışarıyla tek bağlantısı: yalnızca api.ts'te adı geçen kanallar kullanılabilir. */
+const bridge: Bridge = {
+  invoke: (channel, args) => (isIn(CALL_NAMES, channel) ? (ipcRenderer.invoke(channel, args) as Promise<Reply<unknown>>) : Promise.resolve({ ok: false, message: channel })),
+  send: (channel, args) => {
+    if (isIn(SEND_NAMES, channel)) ipcRenderer.send(channel, args);
+  },
+  on: (channel, listener) => {
+    if (!isIn(EVENT_NAMES, channel)) return () => undefined;
+    const heard = (_event: IpcRendererEvent, payload: unknown): void => listener(payload);
+    ipcRenderer.on(channel, heard);
+    return () => ipcRenderer.removeListener(channel, heard);
+  },
+};
+contextBridge.exposeInMainWorld("uph", bridge);

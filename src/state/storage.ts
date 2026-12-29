@@ -1,0 +1,131 @@
+import { asFlag, asNumber, asText, isDict, listOf, mapOf, oneOf, parseJson, type Parser } from "../shared/parse";
+import { asProduct, type Product } from "../shared/products";
+import type { Trouble } from "../shared/reports";
+import type { Category, Macro, MacroEvent } from "../shared/types";
+import { COLOR } from "../shared/colors";
+import { asKnown } from "./known";
+import { asProfile } from "./profiles";
+
+/**
+ * Bu bilgisayarda saklanan her şey. Her kayıt okunurken denetlenir: bozuk veya eski biçimli bir kayıt
+ * ekranı düşürmez, yalnızca o kayıt boş sayılır. Anahtar adları eski sürümlerle aynıdır.
+ */
+export interface Slot<T> {
+  readonly key: string;
+  get(): T;
+  /** Yer kalmadıysa veya depolama kapalıysa false. */
+  set(value: T): boolean;
+}
+function slot<T>(key: string, empty: T, parse: Parser<T>): Slot<T> {
+  return {
+    key,
+    get() {
+      if (typeof localStorage === "undefined") return empty;
+      try {
+        return parse(parseJson(localStorage.getItem(key))) ?? empty;
+      } catch {
+        return empty;
+      }
+    },
+    set(value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
+const asCategory: Parser<Category> = oneOf("mouse", "keyboard", "audio", "mic", "gamepad", "accessory", "display", "mousepad");
+/** Kullanıcının "bu aslında şu ürün" cevabı. */
+export interface CustomDevice {
+  vendorId: number;
+  productId: number;
+  name: string;
+  brandId: string | null;
+  category: Category;
+  /** Cevabın verildiği cihazın parmak izi: aynı numaralı başka ürüne uygulanmaz. */
+  print?: string;
+  photo?: Product;
+}
+const asCustom: Parser<CustomDevice> = (x) => {
+  if (!isDict(x)) return undefined;
+  const vendorId = asNumber(x.vendorId);
+  const productId = asNumber(x.productId);
+  const name = asText(x.name);
+  const category = asCategory(x.category);
+  const print = asText(x.print);
+  const photo = asProduct(x.photo);
+  if (vendorId === undefined || productId === undefined || !name || !category) return undefined;
+  return { vendorId, productId, name, brandId: asText(x.brandId) ?? null, category, ...(print === undefined ? {} : { print }), ...(photo ? { photo } : {}) };
+};
+const asMacroEvent: Parser<MacroEvent> = (x) => {
+  if (!isDict(x)) return undefined;
+  const type = oneOf("down", "up")(x.type);
+  const key = asText(x.key);
+  return type && key !== undefined ? { type, key, delayMs: Math.max(0, asNumber(x.delayMs) ?? 0) } : undefined;
+};
+const asMacro: Parser<Macro> = (x) => {
+  if (!isDict(x)) return undefined;
+  const id = asText(x.id);
+  const events = listOf(asMacroEvent)(x.events);
+  return id && events ? { id, name: asText(x.name) ?? "", events } : undefined;
+};
+const asTrouble: Parser<Trouble> = (x) => {
+  if (!isDict(x)) return undefined;
+  const text = asText(x.text);
+  return text === undefined ? undefined : { at: asNumber(x.at) ?? 0, text, n: asNumber(x.n) ?? 1 };
+};
+const asGains: Parser<{ gains: number[] }> = (x) => {
+  const gains = isDict(x) ? listOf(asNumber)(x.gains) : undefined;
+  return gains ? { gains } : undefined;
+};
+export type AutoMode = "off" | "game" | "film" | "music";
+export interface AutoRule {
+  app: string;
+  name: string;
+  mode: AutoMode;
+}
+export interface AutoSettings {
+  on: boolean;
+  rules: AutoRule[];
+}
+const asRule: Parser<AutoRule> = (x) => {
+  if (!isDict(x)) return undefined;
+  const app = asText(x.app);
+  const name = asText(x.name);
+  const mode = oneOf("off", "game", "film", "music")(x.mode);
+  return app !== undefined && name !== undefined && mode ? { app, name, mode } : undefined;
+};
+const asColorList: Parser<string[]> = (x) => listOf((c) => (typeof c === "string" && COLOR.test(c) ? c.toLowerCase() : undefined))(x)?.slice(0, 5);
+
+export type Theme = "light" | "dark" | "system";
+export const saved = {
+  demo: slot("uph.demo", true, asFlag),
+  custom: slot<CustomDevice[]>("uph.custom", [], listOf(asCustom)),
+  /** Kullanıcının "bu aslında mouse" düzeltmesi. */
+  kinds: slot<Record<string, "mouse" | "keyboard">>("uph.kinds", {}, mapOf(oneOf("mouse", "keyboard"))),
+  picks: slot<Record<string, Product>>("uph.picks", {}, mapOf(asProduct)),
+  colors: slot<Record<string, string>>("uph.colors", {}, mapOf(asText)),
+  hidden: slot<string[]>("uph.hidden", [], listOf(asText)),
+  showUnknown: slot("uph.unknown", false, asFlag),
+  known: slot("uph.known", [], listOf(asKnown)),
+  batteryAlert: slot("uph.pil", true, asFlag),
+  photos: slot<Record<string, string>>("uph.photos", {}, mapOf(asText)),
+  profiles: slot("uph.profiles", [], listOf(asProfile)),
+  macros: slot<Macro[]>("uph.macros", [], listOf(asMacro)),
+  version: slot("uph.version", "", asText),
+  theme: slot<Theme>("uph.tema", "dark", oneOf("light", "dark", "system")),
+  eq: slot<Record<string, { gains: number[] }>>("uph.eq", {}, mapOf(asGains)),
+  /** Konuşmadığında kısılacak mikrofonun Windows'taki adı. */
+  gate: slot<string | null>("uph.gate", null, asText),
+  auto: slot<AutoSettings>("uph.auto", { on: false, rules: [] }, (x) => (isDict(x) ? { on: x.on === true, rules: listOf(asRule)(x.rules) ?? [] } : undefined)),
+  /** Klavyenin gerçekte kaç ışık modu olduğu: "üretici:ürün" → en büyük mod. */
+  modeLimits: slot<Record<string, number>>("uph.modlar", {}, mapOf(asNumber)),
+  troubles: slot<Trouble[]>("uph.hatalar", [], listOf(asTrouble)),
+  /** Hiçbir fotoğrafı temiz çıkmayan ürünler ve ne zaman denendikleri. */
+  hopeless: slot<Record<string, number>>("uph.fotosuz", {}, mapOf(asNumber)),
+  lastColors: slot<string[]>("uph.lastcolors", [], asColorList),
+};

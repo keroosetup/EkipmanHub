@@ -1,17 +1,37 @@
 import { createRoot } from "react-dom/client";
-import { start } from "./core/store";
+import { warmPhotos } from "./photo/photos";
+import { pause } from "./shared/errors";
+import { lang } from "./shared/i18n";
+import { tell } from "./state/desktop";
+import { trouble, watchErrors } from "./state/log";
+import { start } from "./state/start";
+import { startTheme } from "./state/theme";
 import { App } from "./ui/App";
-import { Guard } from "./ui/Guard";
-import { warmImages } from "./ui/ShopImage";
-import "./styles.css";
-import { startTheme } from "./core/theme";
-import { watch } from "./core/log";
-watch();
+import { Guard } from "./ui/parts/Guard";
+import "./ui/styles.css";
+
+const FIRST_DATA = 1500;
+const FIRST_IMAGES = 900;
+const PAINT = 60;
+const SETTLE = 40;
+
+watchErrors();
 startTheme();
+document.documentElement.lang = lang();
 // Görseller, ürün listesi ve takılı cihazlar diskten okunur, sonra ilk kare çizilir: kartlar boş görünüp sonradan dolmaz.
-await Promise.race([Promise.all([warmImages(), start()]), new Promise((done) => setTimeout(done, 1500))]);
-createRoot(document.getElementById("root")!).render(<Guard><App /></Guard>);
+const ready = Promise.all([warmPhotos(), start()]).catch((e: unknown) => trouble("Açılış", e));
+await Promise.race([ready, pause(FIRST_DATA)]);
+const root = document.getElementById("root");
+if (root) {
+  createRoot(root).render(
+    <Guard>
+      <App />
+    </Guard>,
+  );
+}
 // Pencere, kartlardaki görseller çözüldükten sonra gösterilir (en geç ana süreçteki süre dolunca).
-await new Promise((done) => setTimeout(done, 60));
-await Promise.race([Promise.all([...document.images].map((i) => i.decode().catch(() => undefined))), new Promise((done) => setTimeout(done, 900))]);
-setTimeout(() => window.uph?.ready(), 40);
+await pause(PAINT);
+const images = [...document.images].map((image) => image.decode().catch(() => undefined));
+await Promise.race([Promise.all(images), pause(FIRST_IMAGES)]);
+await pause(SETTLE);
+tell("ui:ready");

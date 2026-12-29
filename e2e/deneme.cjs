@@ -1,0 +1,44 @@
+// Deneme paketi asıl uygulamanın ayarlarını kopyalar, ona dokunmaz. Kullanıcı klasörü: XDG_CONFIG_HOME (içinde "Universal Peripheral Hub").
+const fs = require("original-fs");
+const path = require("node:path");
+const { createHash } = require("node:crypto");
+const { app } = require("electron");
+const { start, hid } = require("./ortam.cjs");
+const again = process.env.ASAMA === "2";
+const appData = process.env.XDG_CONFIG_HOME;
+const real = path.join(appData, "Universal Peripheral Hub");
+const print = () => {
+  const files = fs.readdirSync(real, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.join(f.parentPath, f.name)).sort();
+  return files.map((f) => `${path.relative(real, f)} ${createHash("sha1").update(fs.readFileSync(f)).digest("hex")} ${fs.statSync(f).mtimeMs}`).join("\n");
+};
+const before = print();
+const ids = [];
+app.setAppUserModelId = (id) => ids.push(id);
+const written = [];
+app.setLoginItemSettings = (s) => written.push(s);
+app.getLoginItemSettings = () => ({ openAtLogin: false, launchItems: [{ name: "EkipmanHub", enabled: true }, { name: "EkipmanHub Deneme", enabled: false }] });
+start({ name: "deneme", raw: [...hid(0x0c45, 0x8009, "Gaming Keyboard", { usages: [6] })], keep: true, data: null, entry: "deneme.cjs" }).then(async (t) => {
+  const problems = [];
+  const check = (name, ok, extra = "") => { console.log(ok ? "tamam " : "HATA  ", name, ok ? "" : extra); if (!ok) problems.push(name); };
+  await t.wait(1500);
+  const text = await t.js(`document.querySelector("main").innerText`);
+  check("kendi klasöründe çalışıyor", app.getPath("userData") === path.join(appData, "EkipmanHub Deneme Verisi"), app.getPath("userData"));
+  check("pencere adı ayrı", t.w.getTitle() === "EkipmanHub Deneme", t.w.getTitle());
+  check("kullanıcının verdiği ad kopyalandı", text.includes("WLMouse Huan63"), text);
+  check("tema", (await t.js(`document.documentElement.dataset.theme`)) === (again ? "dark" : "light"));
+  app.setAppUserModelId("com.kokpit.app");
+  check("Windows kimliği ayrı", ids.at(-1) === "com.kokpit.app.deneme", ids.join());
+  app.setLoginItemSettings({ name: "EkipmanHub", openAtLogin: true });
+  check("başlangıç kaydı ayrı adla", written.at(-1).name === "EkipmanHub Deneme");
+  const items = app.getLoginItemSettings().launchItems;
+  check("asıl uygulamanın başlangıç kaydı kendisininki sanılmıyor", items.find((i) => i.name === "EkipmanHub").enabled === false, JSON.stringify(items));
+  if (!again) await t.js(`localStorage.setItem("uph.tema", JSON.stringify("dark"))`);
+  await t.wait(500);
+  check("konsolda hata yok", !t.messages.length, t.messages.join(" | "));
+  check("asıl uygulamanın klasörü bir bayt bile değişmedi", print() === before);
+  console.log(problems.length ? `BAŞARISIZ: ${problems.join("; ")}` : "HEPSİ TAMAM");
+  await t.js(`0`);
+  require("electron").session.defaultSession.flushStorageData();
+  await t.wait(800);
+  t.app.exit(problems.length ? 1 : 0);
+}).catch((e) => { console.error(e); process.exit(1); });

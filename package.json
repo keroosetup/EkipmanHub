@@ -1,7 +1,7 @@
 {
   "name": "ekipmanhub",
   "productName": "EkipmanHub",
-  "version": "1.9.10",
+  "version": "2.0.0",
   "license": "AGPL-3.0-or-later",
   "description": "Klavye, mouse, kulaklık ve mikrofon ayar merkezi",
   "author": "EkipmanHub",
@@ -9,7 +9,8 @@
   "type": "module",
   "main": "dist-electron/baslat.cjs",
   "scripts": {
-    "build": "tsc --noEmit && vite build && esbuild electron/baslat.ts electron/main.ts electron/preload.ts --bundle --platform=node --format=cjs --external:electron --external:original-fs --external:node-hid --external:node-hid/package.json --outdir=dist-electron --out-extension:.js=.cjs",
+    "check": "tsc --noEmit && oxlint --deny-warnings && node scripts/texts.mjs",
+    "build": "npm run check && vite build && node scripts/build-main.mjs",
     "test": "vitest run",
     "start": "electron .",
     "dist": "npm run build && electron-builder --win nsis --x64 --publish never"
@@ -33,6 +34,8 @@
     "gifenc": "^1.0.3",
     "lucide-react": "^1.96.0",
     "onnxruntime-web": "^1.31.1",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
