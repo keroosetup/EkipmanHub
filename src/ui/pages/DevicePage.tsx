@@ -1,36 +1,41 @@
 import { RefreshCw } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { JACK_ID } from "../../shared/audio-devices";
 import { sharkReceiver } from "../../shared/enumerate";
 import { tx } from "../../shared/i18n";
 import { otherVersion, VIA_SITE, type Site } from "../../shared/sites";
 import { isPointing, type Device } from "../../shared/types";
-import { tryCall } from "../../state/desktop";
 import { deviceSite, pickOf } from "../../state/devices";
 import { useHub, type LiveSession } from "../../state/hub";
 import { linkState, LINK_TEXT } from "../../state/link";
 import { shownName } from "../../state/names";
 import { connect } from "../../state/sessions";
 import { Demo } from "../parts/basic";
+import { Tabs } from "../parts/Tabs";
 import { BasicPanel } from "./BasicPanel";
 import { GenericPage, KindButton } from "./GenericPage";
 import { HeadsetPage } from "./HeadsetPage";
 import { KeyboardPage } from "./KeyboardPage";
 import { MicPanel } from "./MicPanel";
 import { MousePage } from "./MousePage";
-import { SitePage, SiteReload } from "./SitePage";
+import { ProgramPage } from "./ProgramPage";
+import { SitePage, SiteTools } from "./SitePage";
 
 /** VIA / Vial klavyeleri bu arayüzü bildirir. */
 const VIA_PAGE = 0xff60;
 const VIA_USAGE = 0x61;
 const speaksVia = (d: Device): boolean => d.category === "keyboard" && !d.demo && d.interfaces.some((i) => i.usagePage === VIA_PAGE && i.usage === VIA_USAGE);
-/** Bu cihazın üretici sayfası. Store sürümünden program indirme sayfası açılmaz. */
+/** Bu cihazın üretici arayüzü: ayar sayfası veya programı. */
 function useSite(device: Device): Site | null {
   const own = useHub((s) => deviceSite(device, pickOf(s, device)));
-  const fromStore = useHub((s) => s.fromStore);
-  const site = speaksVia(device) && (!own || own.download) ? VIA_SITE : own;
-  return fromStore && site?.download ? null : site;
+  return speaksVia(device) && (!own || own.download) ? VIA_SITE : own;
 }
+
+type DeviceTab = "own" | "maker";
+const DEVICE_TABS = [
+  ["own", tx("EkipmanHub Ayarları")],
+  ["maker", tx("Üretici Ayarı")],
+] as const;
 
 export function DevicePage({ device }: { device: Device }) {
   const session = useHub((s) => s.sessions[device.id]);
@@ -48,27 +53,28 @@ export function DevicePage({ device }: { device: Device }) {
     setAsked(true);
     setWeb(true);
   }
-  const page = other ?? (web && site && !site.download ? site : null);
+  const page = other ?? (web ? site : null);
   const { id } = device;
   // Oturumu kapanmış bir cihazın sayfası "okunuyor" yazısında kalmasın.
   useEffect(() => {
     if (!session && !page) void connect(id);
   }, [id, session, page]);
 
+  // Sekmeler yalnızca üreticinin de bir arayüzü varsa görünür.
+  const tabs = site && !other && (
+    <div className={page ? "mb-3" : "mb-6"}>
+      <Tabs<DeviceTab> tabs={DEVICE_TABS} tab={web ? "maker" : "own"} onTab={(t) => setWeb(t === "maker")} />
+    </div>
+  );
   if (page) {
     const twin = other ? null : otherVersion(page);
     return (
       <>
-        <header className="mb-3 flex items-center gap-3">
-          <h1 className="flex-1 truncate text-xl font-semibold">{name}</h1>
+        <header className="mb-3 flex flex-wrap items-center gap-3">
+          <h1 className="min-w-0 flex-1 truncate text-xl font-semibold">{name}</h1>
           {other && (
             <button type="button" className="cap" onClick={() => setOther(null)}>
               {tx("Geri dön")}
-            </button>
-          )}
-          {!other && !page.first && (
-            <button type="button" className="cap" onClick={() => setWeb(false)}>
-              {tx("Uygulamanın kendi sayfası")}
             </button>
           )}
           {twin && (
@@ -76,21 +82,19 @@ export function DevicePage({ device }: { device: Device }) {
               {twin.key === "fgg" ? tx("Klavyen çıkmıyorsa: V2 sayfası") : tx("Klavyen çıkmıyorsa: ilk sürüm sayfası")}
             </button>
           )}
-          <SiteReload />
+          {!page.download && <SiteTools site={page} />}
         </header>
-        <SitePage site={page} device={device} />
+        {tabs}
+        {page.download ? <ProgramPage key={page.key} site={page} device={device} /> : <SitePage site={page} device={device} />}
       </>
     );
   }
-  const siteButton = site && <SiteButton site={site} onOpen={() => setWeb(true)} />;
   if (device.category === "audio") {
     return (
       <>
-        <div className="flex items-start gap-4">
-          <h1 className="flex-1 text-2xl font-semibold">{name}</h1>
-          {siteButton}
-        </div>
+        <h1 className="text-2xl font-semibold">{name}</h1>
         <p className="mt-1 mb-5 text-dim">{device.id === JACK_ID ? tx("3,5 mm girişte") : tx("USB ile takılı")}</p>
+        {tabs}
         <HeadsetPage device={device} />
       </>
     );
@@ -106,25 +110,17 @@ export function DevicePage({ device }: { device: Device }) {
   }
   return (
     <>
-      <Header device={device} session={session} name={name}>
-        {siteButton}
-      </Header>
+      <Header device={device} session={session} name={name} />
+      {tabs}
       <Body device={device} session={session} onCommon={setOther} />
     </>
-  );
-}
-function SiteButton({ site, onOpen }: { site: Site; onOpen(): void }) {
-  return (
-    <button type="button" className="cap" onClick={() => (site.download ? void tryCall("site:download", undefined, site.key) : onOpen())}>
-      {site.download ? tx("{0} indirme sayfası", site.name) : tx("{0} sayfasını aç", site.name)}
-    </button>
   );
 }
 interface PageProps {
   device: Device;
   session: LiveSession | undefined;
 }
-function Header({ device, session, name, children }: PageProps & { name: string; children: ReactNode }) {
+function Header({ device, session, name }: PageProps & { name: string }) {
   const status = session?.status;
   const link = linkState({ present: true, transport: device.transport, online: status?.online ?? null, connection: status?.connection ?? null });
   return (
@@ -139,7 +135,6 @@ function Header({ device, session, name, children }: PageProps & { name: string;
           {status?.batteryPercent != null && `, ${tx("pil %{0}", status.batteryPercent)}`}
         </p>
       </div>
-      {children}
       {device.unsure && !!session?.client && <KindButton device={device} />}
       {!device.demo && (
         <button type="button" className="cap flex items-center gap-2" onClick={() => void connect(device.id, true)}>

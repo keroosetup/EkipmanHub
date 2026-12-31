@@ -16,6 +16,7 @@ import { allowOwnScreen } from "./permissions";
 import { getCut, loadCuts, saveCut } from "./products/cut-store";
 import { loadImage } from "./products/images";
 import { photoModels } from "./products/photo-model";
+import { MakerProgram } from "./program";
 import { loadAll, type Fetch } from "./products/shop-list";
 import { openReport } from "./report";
 import { refreshShortcuts } from "./shortcuts";
@@ -218,6 +219,16 @@ function connectScreen(): void {
     const page = SITES.find((s) => s.key === key && s.download);
     if (page && !FROM_STORE) void shell.openExternal(page.url);
   });
+  handle("site:browser", (key) => {
+    const page = SITES.find((s) => s.key === key && !s.download);
+    if (page) void shell.openExternal(page.url);
+  });
+  const programs = new MakerProgram(
+    [process.env.ProgramData ?? "", app.getPath("appData")].filter(Boolean).map((dir) => path.join(dir, "Microsoft", "Windows", "Start Menu", "Programs")),
+    { read: (link) => shell.readShortcutLink(link), exists: existsSync, open: (file) => shell.openPath(file) },
+  );
+  handle("maker:find", (key) => programs.find(key));
+  handle("maker:start", (key) => programs.start(key));
   receive("site:place", (box) => site.place(box));
   receive("site:reload", () => site.reload());
   receive("site:close", () => site.close());

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { tx } from "../../shared/i18n";
 import { isCommon, type Site } from "../../shared/sites";
 import type { Device } from "../../shared/types";
-import { call, listen, tell } from "../../state/desktop";
+import { call, listen, tell, tryCall } from "../../state/desktop";
 import { useHub } from "../../state/hub";
 import { setSite } from "../../state/sessions";
 
@@ -89,16 +89,19 @@ function SiteFrame({ site, device, ready }: Props & { ready(): Promise<void> }) 
         {state === "error" && (
           <div className="text-center">
             <p>{tx("{0} sayfası açılamadı. İnternet bağlantını kontrol et.", site.name)}</p>
-            <button
-              type="button"
-              className="cap mt-4"
-              onClick={() => {
-                setState("loading");
-                tell("site:reload");
-              }}
-            >
-              {tx("Yeniden dene")}
-            </button>
+            <div className="mt-4 flex justify-center gap-3">
+              <button
+                type="button"
+                className="cap"
+                onClick={() => {
+                  setState("loading");
+                  tell("site:reload");
+                }}
+              >
+                {tx("Yeniden dene")}
+              </button>
+              <OpenInBrowser site={site} />
+            </div>
           </div>
         )}
         {state === "loading" && <p className="text-dim">{tx("{0} ayar sayfası açılıyor…", site.name)}</p>}
@@ -106,7 +109,18 @@ function SiteFrame({ site, device, ready }: Props & { ready(): Promise<void> }) 
     </div>
   );
 }
-export const SiteReload = () => (
+const OpenInBrowser = ({ site }: { site: Site }) => (
+  <button type="button" className="cap" onClick={() => void tryCall("site:browser", undefined, site.key)}>
+    {tx("Tarayıcıda aç")}
+  </button>
+);
+export const SiteTools = ({ site }: { site: Site }) => (
+  <>
+    <OpenInBrowser site={site} />
+    <SiteReload />
+  </>
+);
+const SiteReload = () => (
   <button type="button" className="cap flex items-center gap-2" onClick={() => tell("site:reload")}>
     <RefreshCw size={15} />
     {tx("Sayfayı yenile")}

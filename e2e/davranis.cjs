@@ -9,7 +9,7 @@ const garbage = Object.fromEntries(["custom", "kinds", "picks", "colors", "hidde
 start({ name: "davranis", raw: [...VXE, ...KEYBOARD], audio: [{ kind: "audiooutput", deviceId: "a", label: "Kulaklık (HyperX Cloud II) (0951:16a4)" }], storage: process.env.BOZUK ? garbage : {} }).then(async (t) => {
   const problems = [];
   const check = (name, ok, extra = "") => { console.log(ok ? "tamam " : "HATA  ", name, ok ? "" : extra); if (!ok) problems.push(name); };
-  electron.session.fromPartition("persist:ayar-sayfasi").protocol.handle("https", () => new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } }));
+  electron.session.fromPartition("persist:ayar-atk").protocol.handle("https", () => new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } }));
   const text = () => t.js(`document.body.innerText`);
   const has = (s, ms) => t.until(`document.body.innerText.includes(${JSON.stringify(s)})`, ms);
   const press = (s) => t.js(`(() => { const b = [...(document.querySelector("dialog[open]") ?? document).querySelectorAll("button")].find((x) => x.innerText.trim() === ${JSON.stringify(s)} || x.getAttribute("aria-label") === ${JSON.stringify(s)}); b?.click(); return !!b; })()`);
@@ -54,7 +54,7 @@ start({ name: "davranis", raw: [...VXE, ...KEYBOARD], audio: [{ kind: "audiooutp
     await t.wait(300);
     check("pencere kapanınca sayfa geri geliyor", covers());
     check("haber sayfanın altında kalmıyor", await t.js(`(() => { const n = [...document.querySelectorAll("[role=status]")].find((x) => /kopyala/i.test(x.innerText)); if (!n) return false; const r = n.getBoundingClientRect(); return r.top < 140; })()`));
-    await press("Uygulamanın kendi sayfası");
+    await press("EkipmanHub Ayarları");
     await t.wait(800);
     check("kendi sayfasına dönülüyor", !(await text()).includes("Sayfayı yenile"));
 

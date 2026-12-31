@@ -24,6 +24,7 @@ export function brandStatus(b: Brand): Status {
   if (b.wired) return { text: tx("3,5 mm kulaklık, ses modları uygulamada çalışır"), tone: "text-teal" };
   if (soundOnly) return { text: has("audio") ? tx("Ses ayarları uygulamanın içinde") : tx("Mikrofon ayarları uygulamanın içinde"), tone: "text-teal" };
   if (b.id === "zowie") return { text: tx("Program istemez, ayarı mouse'un üstündeki düğmelerden yapılır"), tone: "text-dim" };
+  if (sitesOf(b.id).length > 0) return { text: tx("Kendi programı var, cihazın sayfasından açılır"), tone: "text-dim" };
   if (has("audio")) return { text: tx("Kulaklığı ayarlanır, mouse ve klavyesinde Windows ayarları çalışır"), tone: "text-teal" };
   return { text: tx("Windows ayarları ve ortak ayar sayfaları çalışır"), tone: "text-dim" };
 }
@@ -77,7 +78,7 @@ function BrandTable({ query, gear, onQuery, onGear, onOpen }: TableProps) {
   return (
     <>
       <h1 className="text-2xl font-semibold">{tx("Markalar")}</h1>
-      <p className="mt-1 max-w-[75ch] text-dim">{tx("Bu uygulamadan ayarlanabilen klavye, mouse, kulaklık ve mikrofon markaları.")}</p>
+      <p className="mt-1 max-w-[75ch] text-dim">{tx("Uygulamanın tanıdığı klavye, mouse, kulaklık ve mikrofon markaları.")}</p>
       <div className="my-5 flex flex-wrap items-center gap-4">
         <input className="field w-60" placeholder={tx("Marka ara")} aria-label={tx("Marka ara")} value={query} onChange={(e) => onQuery(e.target.value)} />
         <Caps<Filter> label={tx("Tür")} options={filters(GEARS)} value={gear} onPick={onGear} />
@@ -216,5 +217,5 @@ function ModelNote({ brand, product, site }: { brand: Brand; product: Product; s
   const inside = brandHasDriver(brand.id) || (!!site && !site.download);
   if (gear === "audio") return <p className="text-[13px] text-teal">{tx("Ses modları uygulamada")}</p>;
   if (gear === "mic") return <p className="text-[13px] text-teal">{tx("Mikrofon ayarı uygulamada")}</p>;
-  return <p className={`text-[13px] ${inside ? "text-teal" : "text-dim"}`}>{inside ? tx("Uygulamada ayarlanır") : tx("Windows ayarları çalışır")}</p>;
+  return <p className={`text-[13px] ${inside ? "text-teal" : "text-dim"}`}>{inside ? tx("Uygulamada ayarlanır") : site ? tx("Kendi programıyla ayarlanır") : tx("Windows ayarları çalışır")}</p>;
 }

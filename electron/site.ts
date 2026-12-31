@@ -1,5 +1,8 @@
-import { session, shell, WebContentsView, type BrowserWindow, type Session, type WebContents } from "electron";
+import { app, session, shell, WebContentsView, type BrowserWindow, type Session, type WebContents } from "electron";
+import { cpSync, existsSync } from "node:fs";
+import path from "node:path";
 import type { SiteBox, SiteState } from "../src/shared/api";
+import { errorText } from "../src/shared/errors";
 import { pairKey, type UsbId } from "../src/shared/hex";
 import { isCommon, onSite, SITES, zoomFor, type Site } from "../src/shared/sites";
 
@@ -13,6 +16,22 @@ const outside = (url: string): void => {
   if (/^(https:|mailto:)/.test(url)) void shell.openExternal(url);
 };
 const whole = (n: unknown): number => Math.max(0, Math.round(Number(n) || 0));
+
+const SHARED = "ayar-sayfasi";
+/** Eski sürümde bütün sayfalar tek bölümdeydi: girişler ve sayfada saklanan profiller kaybolmasın diye bir kez kopyalanır. */
+function inherit(name: string): boolean {
+  const root = path.join(app.getPath("userData"), "Partitions");
+  if (existsSync(path.join(root, name)) || !existsSync(path.join(root, SHARED))) return false;
+  for (const part of ["Local Storage", "IndexedDB", path.join("Network", "Cookies"), path.join("Network", "Cookies-journal")]) {
+    try {
+      const from = path.join(root, SHARED, part);
+      if (existsSync(from)) cpSync(from, path.join(root, name, part), { recursive: true, filter: (f) => path.basename(f) !== "LOCK" });
+    } catch (e) {
+      console.error("Ayar sayfası kayıtları", errorText(e));
+    }
+  }
+  return true;
+}
 
 interface Open {
   site: Site;
@@ -28,7 +47,8 @@ interface Open {
 export class SiteView {
   private open: Open | null = null;
   private size = { width: 0, height: 0 };
-  private session: Session | null = null;
+  /** Her üreticinin çerezleri ve kayıtları ayrı durur. */
+  private readonly sessions = new Map<string, { session: Session; ready: Promise<unknown> }>();
   private readonly granted = new Set<string>();
   constructor(
     private readonly window: () => BrowserWindow | null,
@@ -38,10 +58,16 @@ export class SiteView {
   ) {}
 
   private readonly allowed = (url: string | undefined): boolean => !!this.open && !!url && onSite(this.open.site, url);
-  private prepare(): Session {
-    if (this.session) return this.session;
-    const s = session.fromPartition("persist:ayar-sayfasi");
-    this.session = s;
+  private prepare(site: Site): { session: Session; ready: Promise<unknown> } {
+    const old = this.sessions.get(site.key);
+    if (old) return old;
+    const name = `ayar-${site.key}`;
+    const moved = inherit(name);
+    const s = session.fromPartition(`persist:${name}`);
+    // Ortak bölümden gelen kopyada yalnızca bu sayfanın kayıtları kalır.
+    const ready = moved ? s.clearData({ excludeOrigins: [new URL(site.url).origin] }).catch(() => undefined) : Promise.resolve();
+    const made = { session: s, ready };
+    this.sessions.set(site.key, made);
     s.setUserAgent(s.getUserAgent().replace(APP_NAMES, ""));
     s.setPermissionCheckHandler((_contents, permission, origin) => permission === "hid" && this.allowed(origin));
     s.setPermissionRequestHandler((_contents, permission, done, details) => done((permission as string) === "hid" && this.allowed(details.requestingUrl)));
@@ -65,7 +91,7 @@ export class SiteView {
         if (PROGRAM.test(item.getFilename())) event.preventDefault();
       });
     }
-    return s;
+    return made;
   }
 
   show(key: string, device: UsbId): boolean {
@@ -73,14 +99,17 @@ export class SiteView {
     const window = this.window();
     if (!site || !window) return false;
     this.close();
-    const view = new WebContentsView({ webPreferences: { session: this.prepare(), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+    const { session: own, ready } = this.prepare(site);
+    const view = new WebContentsView({ webPreferences: { session: own, contextIsolation: true, nodeIntegration: false, sandbox: true } });
     const now: Open = { site, view, device: { vendorId: Number(device.vendorId), productId: Number(device.productId) }, failed: false };
     this.open = now;
     view.setBackgroundColor(BACKGROUND);
     view.setVisible(false);
     window.contentView.addChildView(view);
     this.watch(now, view.webContents);
-    void view.webContents.loadURL(site.url).catch(() => undefined);
+    void ready.then(() => {
+      if (this.open === now) void view.webContents.loadURL(site.url).catch(() => undefined);
+    });
     return true;
   }
   private watch(now: Open, contents: WebContents): void {

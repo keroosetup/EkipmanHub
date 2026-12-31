@@ -59,6 +59,11 @@ export interface Calls {
   "photo:models": (fine: boolean) => PhotoModels | null;
   "site:open": (key: string, device: { vendorId: number; productId: number }) => boolean;
   "site:download": (key: string) => void;
+  /** Ayar sayfasını tarayıcıda açar. */
+  "site:browser": (key: string) => void;
+  /** Üreticinin kurulu programının adı; yoksa null. */
+  "maker:find": (key: string) => string | null;
+  "maker:start": (key: string) => boolean;
   "update:info": () => { version: string; now: UpdateState; store: boolean };
   "update:check": () => UpdateState;
   "update:apply": () => void;
@@ -102,7 +107,7 @@ const names =
   <const L extends readonly T[]>(list: L & ([T] extends [L[number]] ? unknown : { eksik: Exclude<T, L[number]> })): readonly T[] =>
     list;
 export const CALL_NAMES = names<keyof Calls>()([
-  "hid:list", "file:save", "file:open", "report:open", "products:list", "products:image", "cut:load", "cut:get", "cut:save", "photo:models", "site:open", "site:download", "update:info",
+  "hid:list", "file:save", "file:open", "report:open", "products:list", "products:image", "cut:load", "cut:get", "cut:save", "photo:models", "site:open", "site:download", "site:browser", "maker:find", "maker:start", "update:info",
   "update:check", "update:apply", "basic", "mic", "sound:start", "sound:stop", "front:watch", "front:apps", "gate", "gate:cut", "login",
 ]);
 export const SEND_NAMES = names<keyof Sends>()(["ui:ready", "theme", "battery", "site:place", "site:reload", "site:close", "lang", "reload"]);

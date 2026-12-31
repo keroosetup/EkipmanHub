@@ -155,27 +155,15 @@ test("kulaklık ve mikrofonlarda da ad ile marka birbirini tutar", () => {
   expect(a("Kulaklık (USB Audio) (0d8c:0012)")).toEqual([null, "USB Audio"]);
   expect(micDevices([{ kind: "audioinput", label: "Mikrofon (Yeti Stereo Microphone) (046d:0ab7)", deviceId: "m" }], [])[0]).toMatchObject({ brandId: "blue" });
 });
-test("yalnızca kendi Windows programıyla ayarlanan marka ve modeller listede yok ama takılınca tanınır", async () => {
+test("kendi Windows programı olan marka ve modeller de listede durur ve takılınca tanınır", async () => {
   const ids = new Set(OFFERED.map((b) => b.id)),
     p = (title: string, type: string) => ({ title, vendor: "x", type, image: "x", handle: title });
-  for (const id of ["cherry", "coolkiller", "wobkey", "das-keyboard", "hhkb", "realforce", "newmen"]) expect([id, ids.has(id)]).toEqual([id, false]);
+  for (const id of ["cherry", "coolkiller", "wobkey", "das-keyboard", "hhkb", "realforce", "newmen"]) expect([id, ids.has(id)]).toEqual([id, true]);
   for (const id of ["wraith", "atk", "vxe", "vgn", "wlmouse", "fgg-madlions", "rampage", "hawk", "xrades", "attack-shark", "aula"]) expect([id, ids.has(id)]).toEqual([id, true]);
-  expect(OFFERED.find((b) => b.id === "cougar")?.categories).toEqual(["audio"]);
+  expect(OFFERED.find((b) => b.id === "cougar")?.categories).toEqual(BRANDS.find((b) => b.id === "cougar")?.categories);
   expect(plug(0x9999, 1, "Cherry MX Board 3.0", "k")).toMatchObject({ brandId: "cherry" });
-  expect(offers("attack-shark", p("Attack Shark R1", "Mouse"))).toBe(false);
+  expect(offers("attack-shark", p("Attack Shark R1", "Mouse"))).toBe(true);
   expect(offers("attack-shark", p("Attack Shark X11 Ultra", "Mouse"))).toBe(true);
   expect(offers("furycube", p("FURYCUBE G9 Pro", "Mouse"))).toBe(true);
   expect(offers("msi", p("MSI Immerse GH50", "Headset"))).toBe(true);
-  if (process.env.YAZ)
-    (await import("node:fs")).writeFileSync(
-      process.env.YAZ,
-      `KALAN ${OFFERED.length}\nGIDEN ` +
-        BRANDS.filter((b) => !ids.has(b.id))
-          .map((b) => b.name)
-          .join(", ") +
-        "\nDARALAN " +
-        OFFERED.filter((b) => b.categories.length < BRANDS.find((x) => x.id === b.id)!.categories.length)
-          .map((b) => `${b.name}(${b.categories})`)
-          .join(", "),
-    );
 });

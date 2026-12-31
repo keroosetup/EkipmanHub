@@ -10,6 +10,8 @@ export interface Site {
   first?: boolean;
   /** Ayar sayfası değil, üreticinin indirme sayfası; tarayıcıda açılır. */
   download?: boolean;
+  /** Kurulu programın Başlat menüsündeki adı; verilmezse markanın adı aranır. */
+  program?: string;
   /** Sayfanın düzgün çalışmak için istediği en küçük alan; pencere darsa sayfa küçültülür. */
   need?: readonly [width: number, height: number];
 }
@@ -36,6 +38,7 @@ function toSite(r: Omit<RawRow, "brand" | "category">): Site {
     url: r.url,
     ...(r.first ? { first: true } : {}),
     ...(r.download ? { download: true } : {}),
+    ...(r.program ? { program: r.program } : {}),
     ...(width && height ? { need: [width, height] as const } : {}),
   };
 }
