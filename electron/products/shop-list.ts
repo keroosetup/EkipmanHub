@@ -4,7 +4,7 @@ import DATA from "../../src/shared/data/shops.json";
 import { errorText, pause } from "../../src/shared/errors";
 import { isDict, parseJson, type Dict } from "../../src/shared/parse";
 import { isGear, type Product, type ProductColor } from "../../src/shared/products";
-import { cleanShop, SHOPS, unique } from "../../src/shared/shops";
+import { cleanShop, SHOPS, unique, type Shop } from "../../src/shared/shops";
 import { isImage } from "./images-from";
 
 export type Fetch = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>;
@@ -48,6 +48,17 @@ export function parsePage(json: unknown): Product[] {
   return dicts(json.products).flatMap(toProduct);
 }
 
+const CARD = /<span\b[^>]*\bdata-light-src="([^"]+)"[^>]*\baria-label="([^"]+)"/g;
+const plain = (s: string): string => s.replace(/&#x([\da-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n))).replace(/&amp;/g, "&");
+/** Kategori sayfasındaki ürün kartları: ad ve açık zeminli fotoğraf. */
+export function parseCards(html: string, base: string, vendor: string, type: string): Product[] {
+  return [...html.matchAll(CARD)].flatMap(([, src, label]) => {
+    const image = new URL(plain(src!), base).href;
+    const title = plain(label!).trim();
+    return isImage(image) ? [{ title, vendor, type, image, handle: title }] : [];
+  });
+}
+
 /* ---- Hangi mağazadan ne alınır ---- */
 const NOT_OWN = /keycap|kulakl[ıi]k ped|\bped[iı]\b|\bstand(?!l)|holder|bungee|switch puller/i;
 /** Üretici mağazasındaki ürünün türü adından bulunur; stant, ped, tuş takımı ve mousepad gibi aksesuarlar alınmaz. */
@@ -70,6 +81,8 @@ interface Source {
   clean: Clean;
   /** Büyük mağazalar bağlanınca süzülüp saklanır; küçük mağazaların listesi olduğu gibi saklanır, okunurken süzülür. */
   early: boolean;
+  brand?: string;
+  pages?: Shop["pages"];
 }
 interface ExtraShop {
   url: string;
@@ -80,7 +93,7 @@ const cleanExtra = ({ maker }: ExtraShop): Clean => (maker ? (list) => list.flat
 export const SOURCES: readonly Source[] = [
   { ...DATA.main, clean: (list) => list, early: false },
   ...(DATA.extra as ExtraShop[]).map((s): Source => ({ url: s.url, file: s.file, clean: cleanExtra(s), early: false })),
-  ...SHOPS.map((s): Source => ({ url: s.url, file: `1-${s.file}`, clean: (list) => cleanShop(list, s), early: true })),
+  ...SHOPS.map((s): Source => ({ url: s.url, file: `1-${s.file}`, clean: (list) => cleanShop(list, s), early: true, brand: s.brand, pages: s.pages })),
 ];
 /** Mağazası liste vermeyen markaların elle yazılmış modelleri. */
 const FIXED: readonly Product[] = DATA.fixed;
@@ -97,6 +110,17 @@ interface Saved {
 async function readSaved(file: string): Promise<Saved | null> {
   const old = parseJson(await readFile(file, "utf8").catch(() => null));
   return isDict(old) && Array.isArray(old.list) ? { at: Number(old.at) || 0, list: old.list as Product[] } : null;
+}
+async function downloadPages(source: Source, get: Fetch, wait: number): Promise<Product[]> {
+  const list: Product[] = [];
+  for (const [page, type] of Object.entries(source.pages ?? {})) {
+    const r = await get(`${source.url}/Kategori/${encodeURIComponent(page)}`, { signal: AbortSignal.timeout(PAGE_LIMIT) });
+    if (!r.ok) throw new Error(`Mağaza ${r.status} döndürdü`);
+    list.push(...parseCards(await r.text(), source.url, source.brand ?? "", type));
+    await pause(wait);
+  }
+  if (!list.length) throw new Error("Liste boş");
+  return unique(source.clean(list));
 }
 async function download(url: string, get: Fetch, clean: Clean, wait: number): Promise<Product[]> {
   const list: Product[] = [];
@@ -128,7 +152,7 @@ export async function loadShop(dir: string, get: Fetch, source: Source, { now = 
   if (old && now - old.at < WEEK) return { list: old.list, missed: false };
   let list: Product[];
   try {
-    list = await download(source.url, get, source.early ? source.clean : (l) => l, wait);
+    list = source.pages ? await downloadPages(source, get, wait) : await download(source.url, get, source.early ? source.clean : (l) => l, wait);
   } catch (e) {
     console.error("Mağaza", source.url, errorText(e));
     return { list: old?.list ?? [], missed: true };

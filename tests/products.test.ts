@@ -91,6 +91,7 @@ test("internet sonradan gelirse yalnızca eksik mağazalar yeniden denenir", asy
     const { hostname, searchParams } = new URL(u);
     asked.push(hostname);
     if (!open(hostname)) throw new Error("internet yok");
+    if (hostname === "incatech.net") return new Response(`<span data-light-src="/assets/images/products/a.png" aria-label="IMG-349 Gaming Mouse">`);
     const products = searchParams.get("page") === "1" ? [{ title: `Wraith W1 ${hostname}`, vendor: "Wraith Esports", product_type: "Mouse", handle: "a", images: [{ src: "https://cdn.shopify.com/a.png" }] }] : [];
     return new Response(JSON.stringify({ products }));
   };

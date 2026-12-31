@@ -113,7 +113,7 @@
   {"id":"quantum-gaming","name":"Quantum Gaming","categories":["mouse","keyboard","audio"],"match":"(?<!jbl )\\bquantum\\b(?! ?(\\d|one|duo|stream|tws|air))|\\bqg-"},
   {"id":"ulugames","name":"Ulugames","categories":["mouse","keyboard","audio"],"match":"\\bulu ?games?\\b|\\bhowl ?75\\b|\\breload (pro|se)\\b"},
   {"id":"everest","name":"Everest","categories":["mouse","keyboard","audio"],"match":"\\beverest\\b(?! ?(max|core|60)\\b)"},
-  {"id":"havit","name":"Havit","categories":["mouse","keyboard","audio"],"match":"\\bhavit\\b|gamenote|\\bgamenote\\b|\\bgk[ -]?50\\b|\\bgk[ -]?60 ?pro\\b"},
+  {"id":"havit","name":"Havit","categories":["mouse","keyboard","audio","mic"],"match":"\\bhavit\\b|gamenote|\\bgamenote\\b|\\bgk[ -]?50\\b|\\bgk[ -]?60 ?pro\\b"},
   {"id":"james-donkey","name":"James Donkey","categories":["mouse","keyboard","audio"],"match":"\\bJames[ -]?Donkey\\b"},
   {"id":"monster","name":"Monster","categories":["mouse","keyboard","audio"],"match":"^monster\\b|monster ?(pusat|notebook)|\\bpusat\\b"},
   {"id":"dark","name":"Dark","categories":["mouse","keyboard","audio"],"match":"\\bdark\\b(?! ?(project|core|matter|knight|shark))"},

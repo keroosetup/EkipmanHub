@@ -45,6 +45,8 @@
     {"url":"https://hyperx.com","file":"m-hyperx.json","brand":"HyperX"},
     {"url":"https://fifinemicrophone.com","file":"m-fifine.json","brand":"FIFINE"},
     {"url":"https://fantechworld.com","file":"m-fantech.json","brand":"Fantech"},
+    {"url":"https://havitsmart.com","file":"m-havit.json","brand":"Havit","code":true},
+    {"url":"https://incatech.net","file":"m-inca.json","brand":"Inca","pages":{"gamingklavye":"Keyboard","klavye":"Keyboard","gamingmouse":"Mouse","mouse":"Mouse","gamingkulaklık":"Headset","kulaklık":"Headset"}},
     {"url":"https://computerlounge.co.nz/collections/peripherals","file":"s-computerlounge.json"},
     {"url":"https://mechkeys.com","file":"s-mechkeys.json"},
     {"url":"https://whatgeek.com","file":"s-whatgeek.json"},

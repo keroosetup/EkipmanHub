@@ -158,6 +158,8 @@
     {"brand":"havit","category":"mouse","key":"havit","name":"Havit Houyi","url":"https://houyi.bykc.com.cn/","only":"houyi|\\bM ?[45] ?pro"},
     {"brand":"havit","category":"keyboard","key":"havit-indir","name":"Havit","url":"https://havitsmart.com/pages/driver-download","download":true},
     {"brand":"havit","category":"mouse","key":"havit-indir","name":"Havit","url":"https://havitsmart.com/pages/driver-download","download":true},
+    {"brand":"inca","category":"keyboard","key":"inca-indir","name":"Inca","url":"https://incatech.net/Yazilim","download":true},
+    {"brand":"inca","category":"mouse","key":"inca-indir","name":"Inca","url":"https://incatech.net/Yazilim","download":true},
     {"brand":"onikuma","category":"keyboard","key":"onikuma","name":"Onikuma klavye","url":"https://www.onikuma.rdmctmzt.com/","only":"MT ?(707|603)"},
     {"brand":"onikuma","category":"keyboard","key":"onikuma-g","name":"Onikuma G67 ve G69","url":"https://onikua.driveall.cn/","only":"\\bG ?6[79]\\b"},
     {"brand":"onikuma","category":"mouse","key":"onikuma-dm10","name":"Onikuma DM10","url":"https://dm10.yjx2012.com/","only":"DM ?10"},

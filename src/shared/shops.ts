@@ -11,9 +11,13 @@ export interface Shop {
   usual?: "Mouse" | "Keyboard";
   /** Aynı mağazada satılan kardeş markalar. */
   also?: string[];
+  /** Başlıkta tanıtım sözleri de var: model adı seri adından veya ürün kodundan bulunur. */
+  code?: boolean;
+  /** Listesini Shopify biçiminde vermeyen mağaza: kategori sayfası → tür. */
+  pages?: Record<string, ShopType>;
 }
-export const SHOPS = DATA.makers as readonly Shop[];
 export type ShopType = "Keyboard" | "Mouse" | "Headset" | "Microphone";
+export const SHOPS = DATA.makers as unknown as readonly Shop[];
 
 const PART = /key ?caps?\b|\bcaps?\b set|switch(es)?( set| pack)?\s*$|mouse ?pads?\b|desk ?(mat|pad)|\b(mouse )?mats?\b|deskmat|skates?\b|\bfeet\b|\bgrips?\b|dongle|receiver|\bcables?\b|\bcase\b|wrist|palm rest|bundle|combo|\bstand\b|holder|bungee|puller|\blube|\bpcb\b|\bplate\b|\bfoam\b|sticker|\bbag\b|gift|mystery|test product|warranty|purchase|reimburs|deposit|replacement|\bspare|top shell|batter(y|ies)$|charger|charging dock|ear ?pads?|headband|t-shirt|hoodie|\bhat\b|numpad|macro ?pad|speaker|controller|gamepad|microphone|mikrofon|kulakl[ıi]k (standı|askısı)|bileklik|special offers|event\b|accessor|\badd[- ]?ons?\b|\bknob\b|\bcover\b|protector|\bhub\b|adapter|service|custom_product|parts?$|earmuffs?|dust|freight|dollor|backpack|sleeve|update to|white to|opener|collectible|\btest\b|sample|foams|hard shell|stream deck|\bskins?\b|refurbished|calculator|arcade stick|spacemouse|\bdac\b/i;
 const MIC_EXTRA = /bundle|\+|merch|interface|mixer|headset|headphone|earbud|\barm\b|\bstand\b|filter|mount|cable|\bcase\b|windscreen|cover|adapter|receiver|sleeve|camera|speaker|karaoke system|skin|parts?\b|replacement/i;
@@ -65,6 +69,18 @@ export function modelOf(title: string, brand: RegExp): string | null {
   return /[\p{L}\p{N}]{2}/u.test(name) || /^[\p{L}]\d$/u.test(name) ? name : null;
 }
 
+const SERIES = /\b(houyi? ?- ?m\d\w*( (plus|pro x|pro|max))?|fuxi-h\d\w*( (ultra|plus))?|huaxu-x\d|starblaze-\d|astralforce-\d|supernova-\d|m5 pro|freego( pro| \d)?|modern buds)(?![\w-])/i;
+const CODE = /\b(?:hv-)?((kb|ms|gk|tw|ows|h|e|i)\d{2,4}[a-z]*(\+[a-z])?(-tur)?( (he-tur|pro-tur|pro|ultra|lite|se|v\d))?)(?![\w-])/i;
+/** Klavye mouse takımları ve başka ülkeye özel tuş dizilimleri alınmaz. */
+const NOT_ONE = /combo|keyboard (and )?mouse|for russia|-ru\b/i;
+/** "RGB Tri-Mode Gaming Mouse MS969WB x VKS" → "MS969WB". */
+function codeOf(title: string): string | null {
+  const series = SERIES.exec(title)?.[1];
+  if (series) return series.replace(/ ?- ?/g, "-").replace(/^houyi?-/i, "Houyi-").replace(/^m5 pro$/i, "Houyi-M5 Pro").replace(/^(fuxi|huaxu)/i, (w) => w[0]!.toUpperCase() + w.slice(1).toLowerCase());
+  return CODE.exec(title)?.[1]?.toUpperCase().replace(/( PRO)\b/, " Pro") ?? null;
+}
+const WITH = /\bwith (rgb )?(charging dock|fabric earmuffs?)\b/i;
+
 const letters = (s: string): string => s.toLocaleLowerCase("en").replace(/[^\p{L}\p{N}]/gu, "");
 function vendorBrand(p: Product, shop: Shop): Brand | undefined {
   if (shop.brand) return BRANDS.find((b) => b.name === shop.brand);
@@ -79,8 +95,8 @@ export function cleanShop(list: readonly Product[], shop: Shop): Product[] {
     if (!main) return [];
     const rest = p.title.replace(main.match, "").trim().slice(0, 12);
     const brand = BRANDS.find((b) => shop.also?.includes(b.name) && b.match.test(rest)) ?? main;
-    const type = kindOf(p.title, p.type, shop.usual);
-    const model = type && modelOf(p.title, brand.match);
+    const type = kindOf(shop.code ? p.title.replace(WITH, " ") : p.title, p.type, shop.usual);
+    const model = type && (shop.code ? (NOT_ONE.test(p.title) ? null : (codeOf(p.title) ?? modelOf(p.title, brand.match))) : modelOf(p.title, brand.match));
     return type && model ? [{ ...p, vendor: brand.name, type, title: `${shortBrand(brand)} ${model}` }] : [];
   });
 }

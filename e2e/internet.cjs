@@ -12,7 +12,8 @@ const serve = (request) => {
   asked[u.hostname] = (asked[u.hostname] ?? 0) + 1;
   if (!online) return Promise.reject(new Error("net::ERR_INTERNET_DISCONNECTED"));
   if (u.pathname.endsWith("/products.json")) return Response.json({ products: u.searchParams.get("page") === "1" ? shopPage(u.hostname) : [] });
-  if (u.hostname === "cdn.shopify.com") return new Response(fs.readFileSync(photo(u.href)), { headers: { "content-type": "image/jpeg" } });
+  if (u.hostname === "incatech.net" && u.pathname.startsWith("/Kategori/")) return new Response(`<span data-light-src="/assets/images/products/1.jpg" aria-label="${/klavye/.test(u.pathname) ? "IKG-455 Gaming Klavye" : /mouse/.test(u.pathname) ? "IMG-349 Gaming Mouse" : "IGK-X10 Gaming Kulakl&#x131;k"}">`);
+  if (u.hostname === "cdn.shopify.com" || u.hostname === "incatech.net") return new Response(fs.readFileSync(photo(u.href)), { headers: { "content-type": "image/jpeg" } });
   if (u.pathname.endsWith("isnet-1.onnx.gz")) return new Response(fs.readFileSync(MODEL));
   return new Response("", { status: 404 });
 };

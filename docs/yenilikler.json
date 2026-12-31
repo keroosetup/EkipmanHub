@@ -1,4 +1,5 @@
 [
+ {"surum":"2.1.5","tarih":"2026-12-31","notlar":["Havit ürünleri eklendi: klavye, mouse, kulaklık ve mikrofonlar üreticinin kendi sitesinden geliyor","Inca ürünleri eklendi: klavye, mouse ve kulaklıklar, resmî sürücü sayfasıyla birlikte"]},
  {"surum":"2.1.4","tarih":"2026-12-31","notlar":["Ayarı üreticinin sayfasından değişen modellerde artık başka sayfalar önerilmiyor, doğrudan üreticinin ayarına götürüyor"]},
  {"surum":"2.1.3","tarih":"2026-12-31","notlar":["Weikav EG75'in ayar sayfası yeniden açılıyor (üretici adresini değiştirmiş)","Ayar yazma ve ses modları sanal cihazlarla denendi"]},
  {"surum":"2.1.2","tarih":"2026-12-31","notlar":["VGN Dragonfly F1 alıcıları artık ATK diye görünmüyor, kendi markasıyla tanınıyor","Uygulamanın tanıdığı 2020 ürün kaydı tek tek denendi"]},
