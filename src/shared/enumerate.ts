@@ -7,7 +7,7 @@ import { deviceSerial, groupInterfaces, keyUsb } from "./fingerprint";
 import { headsetName } from "./headsets";
 import { usbKey, type UsbId } from "./hex";
 import { tx } from "./i18n";
-import { candidateNames, candidates, chipVendor, otherProduct, vague, type Listed } from "./identify";
+import { candidateNames, candidates, chipVendor, otherProduct, trueName, vague, type Listed } from "./identify";
 import { madName } from "./madlions";
 import { printOf, verified } from "./prints";
 import type { Category, Device, HidPart, RawHid, Transport } from "./types";
@@ -113,10 +113,12 @@ const firstText = (parts: readonly RawHid[], field: "manufacturer" | "product"):
 function toDevice(id: string, parts: readonly RawHid[], head: RawHid): Device {
   const { vendorId, productId } = head;
   const manufacturer = firstText(parts, "manufacturer");
-  const product = firstText(parts, "product");
+  const told = firstText(parts, "product");
+  // ATK'nın ürettiği VGN ve VXE mouse'ları USB'de de "ATK Dragonfly F1" diyebilir.
+  const product = trueName(told);
   const key = usbKey(head);
   const said = brandIn(product);
-  const print = printOf(parts, product);
+  const print = printOf(parts, told);
   const interfaces: HidPart[] = parts.map((d) => ({ usagePage: d.usagePage ?? 0, usage: d.usage ?? 0, interface: d.interface ?? -1 }));
   const base = { id, vendorId, productId, manufacturer, serial: parts.map(deviceSerial).find(Boolean) ?? "", print, interfaces, transport: detectTransport(parts.map((d) => d.path ?? ""), product) };
 
