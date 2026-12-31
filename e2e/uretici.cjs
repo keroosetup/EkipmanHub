@@ -44,6 +44,9 @@ start({ name: "uretici", raw: [...VXE, ...CHERRY], storage: { "uph.demo": false 
   await t.shot?.("/tmp/ekipman-e2e/uretici-program.png");
   await press("EkipmanHub Ayarları");
   check("kendi ayarlarına dönülüyor", await has("Yeniden oku"), await text());
+  check("sürücüsü yoksa üreticinin arayüzüne yönlendiriyor", (await has("üreticinin kendi arayüzünden değişir: CHERRY UTILITY")) && !(await text()).includes("ile dene"), await text());
+  await press("Üretici ayarını aç");
+  check("düğme Üretici Ayarı sekmesini açıyor", await has("CHERRY UTILITY programını aç"), await text());
 
   await press("EkipmanHub");
   await t.wait(300);

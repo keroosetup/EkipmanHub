@@ -34,10 +34,13 @@ interface Props {
   device: Device;
   /** Sürücünün neden bağlanamadığı. */
   reason?: string;
+  /** Üreticinin bilinen ayar sayfası veya programı: varsa ortak sayfalar önerilmez. */
+  maker: Site | null;
+  onMaker(): void;
   onCommon(site: Site): void;
 }
 /** Sürücüsü olmayan cihaz: her zaman çalışan Windows ayarları, ortak üretici sayfaları ve rapor. */
-export function GenericPage({ device, reason, onCommon }: Props) {
+export function GenericPage({ device, reason, maker, onMaker, onCommon }: Props) {
   const [busy, setBusy] = useState(false);
   const kind = isPointing(device.category) ? device.category : null;
   const save = async (): Promise<void> => {
@@ -58,17 +61,28 @@ export function GenericPage({ device, reason, onCommon }: Props) {
           <BasicPanel kind={kind} />
           <section>
             <h2 className="text-lg font-semibold">{kind === "mouse" ? tx("DPI, Hz ve sensör") : tx("Işık modları ve tuş hassasiyeti")}</h2>
-            <p className="mt-1 max-w-[70ch] text-dim">
-              {tx("Bu ayarlar cihazın içinde durur ve bu modelin sürücüsü henüz yok. Birçok marka aşağıdaki ortak ayar sayfalarını kullanır. Sırayla dene: sayfadaki bağlanma düğmesine bas, cihazını tanıyan sayfa ayarları açar.")}
-            </p>
-            <div className="mt-4 flex flex-wrap gap-3">
-              {COMMON[kind].map((site) => (
-                <button key={site.key} type="button" className="cap" onClick={() => onCommon(site)}>
-                  {tx("{0} ile dene", site.name)}
+            {maker ? (
+              <>
+                <p className="mt-1 max-w-[70ch] text-dim">{tx("Bu modelin cihaz ayarları üreticinin kendi arayüzünden değişir: {0}.", maker.name)}</p>
+                <button type="button" className="cap mt-4" onClick={onMaker}>
+                  {tx("Üretici ayarını aç")}
                 </button>
-              ))}
-            </div>
-            <p className="mt-3 max-w-[70ch] text-amber">{tx("Sayfa cihazını başka bir model adıyla gösterirse ayar değiştirme, sıradakini dene.")}</p>
+              </>
+            ) : (
+              <>
+                <p className="mt-1 max-w-[70ch] text-dim">
+                  {tx("Bu ayarlar cihazın içinde durur ve bu modelin sürücüsü henüz yok. Birçok marka aşağıdaki ortak ayar sayfalarını kullanır. Sırayla dene: sayfadaki bağlanma düğmesine bas, cihazını tanıyan sayfa ayarları açar.")}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  {COMMON[kind].map((site) => (
+                    <button key={site.key} type="button" className="cap" onClick={() => onCommon(site)}>
+                      {tx("{0} ile dene", site.name)}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-3 max-w-[70ch] text-amber">{tx("Sayfa cihazını başka bir model adıyla gösterirse ayar değiştirme, sıradakini dene.")}</p>
+              </>
+            )}
           </section>
         </>
       )}

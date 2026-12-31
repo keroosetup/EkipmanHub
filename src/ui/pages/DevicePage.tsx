@@ -1,5 +1,5 @@
 import { RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { JACK_ID } from "../../shared/audio-devices";
 import { sharkReceiver } from "../../shared/enumerate";
 import { tx } from "../../shared/i18n";
@@ -112,7 +112,7 @@ export function DevicePage({ device }: { device: Device }) {
     <>
       <Header device={device} session={session} name={name} />
       {tabs}
-      <Body device={device} session={session} onCommon={setOther} />
+      <Body device={device} session={session} maker={site} onMaker={() => setWeb(true)} onCommon={setOther} />
     </>
   );
 }
@@ -145,18 +145,18 @@ function Header({ device, session, name }: PageProps & { name: string }) {
     </header>
   );
 }
-function Body({ device, session, onCommon }: PageProps & { onCommon(site: Site): void }) {
+function Body({ device, session, ...links }: PageProps & Pick<ComponentProps<typeof GenericPage>, "maker" | "onMaker" | "onCommon">) {
   if (!session || session.loading) return <p className="text-dim">{tx("Cihaz okunuyor…")}</p>;
   if (session.error) {
     return (
       <div>
         <p className="text-red">{session.error}</p>
         <p className="mt-1 mb-5 text-dim">{tx('Mouse kablosuzsa hareket ettirip uyandır. Üreticinin programı veya web sayfası açıksa kapat, sonra "Yeniden oku"ya bas.')}</p>
-        <GenericPage device={device} reason={session.error} onCommon={onCommon} />
+        <GenericPage device={device} reason={session.error} {...links} />
       </div>
     );
   }
-  if (session.kind === "none") return <GenericPage device={device} onCommon={onCommon} />;
+  if (session.kind === "none") return <GenericPage device={device} {...links} />;
   // Ortak alıcıdaki bazı mouse'lar yalnızca modelini ve pilini okutur.
   const locked = sharkReceiver(device) && session.kind === "mouse" && !session.status.dpiLimits;
   return (

@@ -832,5 +832,7 @@
  "Program açılamadı. Başlat menüsünden kendin açmayı dene.": "The app could not be opened. Try opening it from the Start menu.",
  "Kendi programı var, cihazın sayfasından açılır": "Has its own app, opened from the device's page",
  "Uygulamanın tanıdığı klavye, mouse, kulaklık ve mikrofon markaları.": "Keyboard, mouse, headset and microphone brands the app recognizes.",
- "Kendi programıyla ayarlanır": "Set with its own app"
+ "Kendi programıyla ayarlanır": "Set with its own app",
+ "Bu modelin cihaz ayarları üreticinin kendi arayüzünden değişir: {0}.": "This model's device settings are changed in the maker's own interface: {0}.",
+ "Üretici ayarını aç": "Open maker's settings"
 }
