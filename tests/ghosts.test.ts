@@ -21,8 +21,8 @@ const G203 = r(0x046d, 0xc092, "G203 LIGHTSYNC Gaming Mouse", 2, "8", "2058"),
   XR = r(0x9999, 1, "XR68 ULTRA", 6, "7");
 test("G HUB'ın sanal klavyesi ve mouse'u takılı cihaz gibi görünmez", () => {
   for (const name of ["", "Logitech G HUB Virtual Keyboard", "HID Keyboard Device"])
-    for (const at of ["2", "8"]) expect(shown(G203, XR, r(0x046d, 0xc232, name, 6, at), r(0x046d, 0xc231, name, 2, at)).sort()).toEqual(["G203 LIGHTSYNC Gaming Mouse", "XR68 ULTRA"]);
-  expect(shown(G203, r(0x1532, 0x9999, "", 6, "1"))).toEqual(["G203 LIGHTSYNC Gaming Mouse"]);
+    for (const at of ["2", "8"]) expect(shown(G203, XR, r(0x046d, 0xc232, name, 6, at), r(0x046d, 0xc231, name, 2, at)).sort()).toEqual(["Logitech G203 LIGHTSYNC Gaming Mouse", "XR68 ULTRA"]);
+  expect(shown(G203, r(0x1532, 0x9999, "", 6, "1"))).toEqual(["Logitech G203 LIGHTSYNC Gaming Mouse"]);
   expect(ghostKey(`${0x046d}:${0xc232}`)).toBe(true);
   expect(ghostKey(`${0x046d}:${0xc092}`)).toBe(false);
   expect(ghostKey("jack:x")).toBe(false);

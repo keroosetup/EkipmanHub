@@ -62,9 +62,9 @@ test("marka tanıma", () => {
 test("bir cihazın arayüzleri tek kayıt olur, iki eş cihaz ayrı kalır", () => {
   const a = { vendorId: 0x3554, productId: 0xf58a, product: "VXE Mouse 1K Dongle" };
   const l = groupDevices([
-    { ...a, usagePage: 1, usage: 2, interface: 0, serialNumber: "1" },
-    { ...a, usagePage: 0xff02, usage: 2, interface: 1, serialNumber: "1" },
-    { ...a, usagePage: 1, usage: 2, interface: 0, serialNumber: "2" },
+    { ...a, usagePage: 1, usage: 2, interface: 0, serialNumber: "AB01" },
+    { ...a, usagePage: 0xff02, usage: 2, interface: 1, serialNumber: "AB01" },
+    { ...a, usagePage: 1, usage: 2, interface: 0, serialNumber: "AB02" },
   ]);
   expect(l).toHaveLength(2);
   expect(l[0]).toMatchObject({ category: "mouse", transport: "dongle-24ghz", brandId: "vxe" });

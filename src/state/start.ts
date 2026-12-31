@@ -1,14 +1,14 @@
+import { adopt, type Records } from "./adopt";
 import { ensureAudio, restSound, startEngine } from "../sound/engine";
 import { audioDevices, micDevices } from "../shared/audio-devices";
 import { batteries, LowBattery } from "../shared/battery";
 import { errorText } from "../shared/errors";
 import { lang, saveLang, tx, type Lang } from "../shared/i18n";
-import { pairKey } from "../shared/hex";
 import { shortTitle } from "../shared/products";
 import { isPointing, type Device, type RawHid } from "../shared/types";
 import { call, hasDesktop, listen, tell, tryCall } from "./desktop";
 import { allDevices, deviceSite, mainDevices, pickOf, realDevices } from "./devices";
-import { getHub, notify, setHub, useHub } from "./hub";
+import { getHub, notify, saveRecords, setHub, useHub, type HubState } from "./hub";
 import { remember, type Plugged } from "./known";
 import { trouble } from "./log";
 import { photoOf, shownName } from "./names";
@@ -19,10 +19,19 @@ const BATTERY_EVERY = 600_000;
 const RETRY_EVERY = 15_000;
 const PRODUCTS_EVERY = 1_800_000;
 
+/** Eski sürümün numarayla tuttuğu kayıtlar cihazın kimliğine geçer. */
+function moveRecords(): void {
+  const next = adopt(getHub(), realDevices(getHub()));
+  if (!next) return;
+  const { picks, colors, photos, kinds, hidden, known, custom } = next as Pick<HubState, keyof Records>;
+  saveRecords({ picks, colors, photos, kinds, hidden, known, custom });
+  setHub({ picks, colors, photos, kinds, hidden, known, custom });
+}
 /** Takma-çıkarma: listeden düşen cihazın oturumu kapanır, tekrar takılınca baştan okunur. */
 function onDeviceList(raw: readonly RawHid[]): void {
   const before = new Set(allDevices(getHub()).map((d) => d.id));
   setHub({ raw, scanned: true, scanError: null });
+  moveRecords();
   dropWrongPicks(allDevices(getHub()));
   const now = allDevices(getHub());
   const present = new Set(now.map((d) => d.id));
@@ -41,7 +50,7 @@ function record(): void {
     const x = s.sessions[d.id];
     const waiting = !x || x.loading || !!x.error;
     if (!waiting || !isPointing(d.category) || d.chosen || deviceSite(d, undefined)?.first) return undefined;
-    return s.known.find((k) => k.key === pairKey(d))?.name;
+    return s.known.find((k) => k.key === d.id)?.name;
   };
   const nameOf = (d: Device): string => {
     const pick = pickOf(s, d);
@@ -74,6 +83,7 @@ async function readAudio(): Promise<void> {
     const list = await navigator.mediaDevices.enumerateDevices();
     const headsets = audioDevices(list);
     setHub({ audio: [...headsets, ...micDevices(list, headsets)] });
+    moveRecords();
     if (hasDesktop()) void ensureAudio(headsets, list).catch((e: unknown) => trouble("Ses", errorText(e)));
   } catch (e) {
     trouble("Ses listesi", errorText(e));

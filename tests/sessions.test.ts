@@ -54,7 +54,7 @@ const desktop = fakeDesktop();
 const { applySetting, connect, setSite, retryFailed } = await import("../src/state/sessions");
 const { useHub } = await import("../src/state/hub");
 const { start } = await import("../src/state/start");
-const ID = "36a7:a887:";
+const ID = "36a7:a887:~~mouse";
 const RAW: RawHid[] = [{ vendorId: 0x36a7, productId: 0xa887, product: "Mouse", usagePage: 1, usage: 2, interface: 0, path: "p" }];
 const plug = (): void => desktop.emit("hid:changed", [...RAW]);
 const unplug = (): void => desktop.emit("hid:changed", []);
@@ -107,7 +107,7 @@ test("üretici sayfası açılırken yarım kalan bağlantı kapanır, sayfa kap
   expect(box.open).toBe(1);
 });
 test("uyuyan cihazın bilinen adı alıcının genel adıyla ezilmez", async () => {
-  const name = (): string | undefined => useHub.getState().known.find((k) => k.key === `${0x36a7}:${0xa887}`)?.name;
+  const name = (): string | undefined => useHub.getState().known.find((k) => k.key === ID)?.name;
   plug();
   await wait(20);
   expect(name()).toBe("WLMouse Beast X 4K");

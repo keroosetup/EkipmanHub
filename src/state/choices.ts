@@ -1,5 +1,4 @@
 import { answers } from "../shared/prints";
-import { pairKey } from "../shared/hex";
 import type { Product } from "../shared/products";
 import { isPointing, type Device, type Macro } from "../shared/types";
 import { allDevices } from "./devices";
@@ -45,12 +44,12 @@ export function setPick(key: string, product: Product | null): void {
   if (!product) return;
   // Marka seçilince sürücüsü bulunabilen cihaz yeniden denenir (adını söylemeyen Rampage mouse'ları gibi).
   for (const d of allDevices(getHub())) {
-    if (pairKey(d) === key && isPointing(d.category) && (!getHub().sessions[d.id]?.client || d.vendorId === INSTANT)) void connect(d.id, true);
+    if (d.id === key && isPointing(d.category) && (!getHub().sessions[d.id]?.client || d.vendorId === INSTANT)) void connect(d.id, true);
   }
 }
 /** Kullanıcının "bu aslında mouse" düzeltmesi. */
 export function setKind(d: Device, kind: "mouse" | "keyboard"): void {
-  const kinds = { ...getHub().kinds, [pairKey(d)]: kind };
+  const kinds = { ...getHub().kinds, [d.id]: kind };
   saved.kinds.set(kinds);
   setHub({ kinds });
   void connect(d.id, true);
@@ -64,10 +63,10 @@ const reconnect = (d: Device): void => {
 };
 /** "Bu hangisi?" cevabı: cihaz bu bilgisayarda artık bu adla tanınır ve gerekirse doğru sürücüyle yeniden bağlanır. */
 export function answer(device: Device, name: string, brandId: string | null, photo?: Product): void {
-  const key = pairKey(device);
+  const key = device.id;
   if (getHub().picks[key]) setPick(key, null);
-  const { vendorId, productId, category, print } = device;
-  const next: CustomDevice = { vendorId, productId, name, brandId, category, ...(print ? { print } : {}), ...(photo ? { photo } : {}) };
+  const { vendorId, productId, category, print, manufacturer: maker } = device;
+  const next: CustomDevice = { vendorId, productId, name, brandId, category, ...(print ? { print, maker } : {}), ...(photo ? { photo } : {}) };
   saveCustom([...getHub().custom.filter((c) => !answers(c, next)), next]);
   reconnect(device);
 }

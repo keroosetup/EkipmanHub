@@ -2,7 +2,6 @@ import { X } from "lucide-react";
 import { useState } from "react";
 import { JACK_ID } from "../../shared/audio-devices";
 import { brandById, BRANDS, findBrand } from "../../shared/brands";
-import { pairKey } from "../../shared/hex";
 import { lang, tx } from "../../shared/i18n";
 import { isListed } from "../../shared/offered";
 import { isType, matchProduct, shortTitle, type Product } from "../../shared/products";
@@ -21,7 +20,7 @@ const lower = (text: string): string => text.toLocaleLowerCase("tr");
 /** Takılı cihazlar, "bu bilgisayara takılanlar" listesinin anahtarıyla. */
 function pluggedDevices(): ReadonlyMap<string, Device> {
   const s = getHub();
-  return new Map(realDevices(s).map((d) => [d.id === JACK_ID ? `jack:${pickOf(s, d)?.handle ?? ""}` : pairKey(d), d]));
+  return new Map(realDevices(s).map((d) => [d.id === JACK_ID ? `jack:${pickOf(s, d)?.handle ?? ""}` : d.id, d]));
 }
 
 interface Props {

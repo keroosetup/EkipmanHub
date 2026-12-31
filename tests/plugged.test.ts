@@ -30,7 +30,7 @@ test("sanal aygıt, dokunmatik yüzey, dizüstünün hoparlörü ve mikrofonu g�
 test("gerçek kulaklık ve mikrofon görünmeye devam eder", () => {
   expect(show([...pad, ...gear], [...speakers, out("Hoparlör (BLITZ) (1234:5678)")])).toEqual(["audio", "keyboard", "mouse"]);
   expect(show([...pad, ...gear], [out("Kulaklık (Realtek(R) Audio)")])).toEqual(["audio", "keyboard", "mouse"]);
-  expect(show([...pad, ...gear], speakers, { picks: { "0:1": {} } })).toEqual(["audio", "keyboard", "mouse"]);
+  expect(show([...pad, ...gear], speakers, { picks: { "audio:jack": {} } })).toEqual(["audio", "keyboard", "mouse"]);
   expect(show(gear, speakers)).toEqual(["audio", "keyboard", "mouse"]); // masaüstünde giriş yalnızca bir şey takılıyken görünür
 });
 test("Bluetooth mouse ve dokunmatikli klavye elenmez", () => {

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { pairKey } from "../shared/hex";
 import { tx } from "../shared/i18n";
 import { useHub, type View } from "../state/hub";
 import { notPlugged } from "../state/known";
@@ -47,18 +46,9 @@ function Page({ view }: { view: Exclude<View, { page: "home" }> }): ReactNode {
   if (view.page === "macros") return <MacroPage />;
   return <DeviceView id={view.id} />;
 }
-/** "audio:0951:16a4" → "2385:5796": çıkarılmış cihazın kayıttaki anahtarı. */
-function knownKey(id: string): string {
-  const [vendorId, productId] = id
-    .replace(/^(audio|mic):/, "")
-    .split(":")
-    .slice(0, 2)
-    .map((h) => parseInt(h, 16));
-  return pairKey({ vendorId: vendorId ?? 0, productId: productId ?? 0 });
-}
 function DeviceView({ id }: { id: string }) {
   const device = useDevices().find((d) => d.id === id);
-  const gone = useHub((s) => s.known.find((k) => k.key === knownKey(id))?.category);
+  const gone = useHub((s) => s.known.find((k) => k.key === id)?.category);
   if (device) return <DevicePage device={device} />;
   return (
     <div className="rounded-lg bg-tray p-8">

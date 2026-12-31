@@ -1,7 +1,6 @@
 import { DEMO_KEYBOARD, DEMO_MOUSE } from "../drivers/demo";
 import { brandById, brandIn, BRANDS, inAtkFamily } from "../shared/brands";
 import { groupDevices, isLaptop, sharkReceiver, typed } from "../shared/enumerate";
-import { pairKey } from "../shared/hex";
 import { settleBrand } from "../shared/identify";
 import { madName } from "../shared/madlions";
 import { answers } from "../shared/prints";
@@ -27,7 +26,8 @@ function withAudio(hid: readonly Device[], audio: readonly Device[], laptop: boo
     const twin = list[at];
     if (twin && a.category !== "mic") {
       const named = a.brandId && !twin.brandId ? { name: a.name, brandId: a.brandId, transport: a.transport } : {};
-      list[at] = { ...twin, category: "audio", ...(a.audioMatch === undefined ? {} : { audioMatch: a.audioMatch }), ...named };
+      // Aynı kulaklık hangi listeden gelirse gelsin tek kimlik taşır.
+      list[at] = { ...twin, id: a.id, category: "audio", ...(a.audioMatch === undefined ? {} : { audioMatch: a.audioMatch }), ...named };
       continue;
     }
     if (twin) list.splice(at, 1);
@@ -52,7 +52,7 @@ function withAnswer(d: Device, answer: CustomDevice, was: string | null): Device
 function refine(device: Device, s: DeviceInputs): Device {
   const session = s.sessions?.[device.id];
   const answer = s.custom.find((c) => answers(c, device));
-  const fixed = s.kinds?.[pairKey(device)];
+  const fixed = s.kinds?.[device.id];
   let d = device;
   // Mouse alıcıları klavye arayüzü de bildirir; bağlanan sürücü türü kesin bilir.
   if (session?.client && isPointing(d.category) && !typed(d)) d = { ...d, category: session.kind };
@@ -82,7 +82,7 @@ export function allDevices(s: DeviceInputs): readonly Device[] {
 }
 export const realDevices = (s: DeviceInputs): readonly Device[] => allDevices({ ...s, showDemo: false });
 export const deviceById = (s: DeviceInputs, id: string): Device | undefined => allDevices(s).find((d) => d.id === id);
-export const pickOf = (s: Pick<HubState, "picks">, d: Pick<Device, "vendorId" | "productId">): Product | undefined => s.picks[pairKey(d)];
+export const pickOf = (s: Pick<HubState, "picks">, d: Pick<Device, "id">): Product | undefined => s.picks[d.id];
 
 /** Ürünün markası: mağaza satıcı adı ya da başlığın başı. */
 const productBrand = (p: Product): string | null => BRANDS.find((b) => sameBrand(p, b.name))?.id ?? null;

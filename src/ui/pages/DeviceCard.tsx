@@ -2,7 +2,6 @@ import { EyeOff, RotateCcw, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { JACK_ID } from "../../shared/audio-devices";
 import { brandById, brandIn, BRANDS, shownBrand, type Brand } from "../../shared/brands";
-import { pairKey } from "../../shared/hex";
 import { tx } from "../../shared/i18n";
 import { answerName } from "../../shared/identify";
 import { inColor, matchProduct, sameBrand, swatch, type Product } from "../../shared/products";
@@ -63,7 +62,7 @@ interface Props {
   compact: boolean;
 }
 export function DeviceCard({ device, wide, compact }: Props) {
-  const key = pairKey(device);
+  const key = device.id;
   const brand = brandById(device.brandId);
   const session = useHub((s) => s.sessions[device.id]);
   const pick = useHub((s) => pickOf(s, device));
@@ -135,14 +134,14 @@ function CardTools({ device, pick, overPhoto }: { device: Device; pick: Product 
   const choose = (p: Product): void => {
     setChoosing(false);
     if (device.id === JACK_ID) {
-      setPick(pairKey(device), p);
+      setPick(device.id, p);
       return;
     }
     const id = brandIn(p.title)?.id ?? BRANDS.find((b) => sameBrand(p, b.name))?.id ?? null;
     answer(device, answerName(p, id), id, p);
   };
   const reset = (): void => {
-    if (pick) setPick(pairKey(device), null);
+    if (pick) setPick(device.id, null);
     if (device.chosen) forgetAnswer(device);
   };
   return (

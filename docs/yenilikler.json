@@ -1,4 +1,5 @@
 [
+ {"surum":"2.0.1","tarih":"2026-12-31","notlar":["Aynı çipi kullanan farklı marka cihazlar artık birbirine karışmıyor","Aynı cihaz listede tek kez ve hep aynı adla görünüyor, başka yuvaya takılsa da tanınıyor","Model adının başına markası da yazılıyor"]},
  {"surum":"2.0.0","tarih":"2026-12-29","notlar":["Uygulama baştan yazıldı: aynı görünüm, daha sağlam altyapı","Ses modu yarıda kesilirse bilgisayar artık sessiz kalmıyor, kulaklık yeniden takılınca mod kendiliğinden sürüyor","Pencereler artık üretici sayfasının altında kalmıyor","İnternet sonradan gelince ürünler ve fotoğraflar kendiliğinden tamamlanıyor","Bilgisayarla birlikte aç ayarı artık doğru görünüyor"]},
  {"surum":"1.9.10","tarih":"2026-12-28","notlar":["'Sorun bildir' ve yanlış tanıma raporu artık tek tuşla gönderiliyor","Gizlilik sayfası raporları anlatacak şekilde yenilendi"]},
  {"surum":"1.9.9","tarih":"2026-12-28","notlar":["Program ayarlarına 'Sorun bildir' eklendi: ne olduğunu yaz, raporu kopyala, gönder","Son hatalar rapora kendiliğinden ekleniyor, seri numarası ve dosya yolları çıkarılıyor"]},

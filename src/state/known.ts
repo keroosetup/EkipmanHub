@@ -1,5 +1,4 @@
 import { JACK_ID } from "../shared/audio-devices";
-import { pairKey } from "../shared/hex";
 import { tx } from "../shared/i18n";
 import { asNumber, asText, isDict, oneOf, type Parser } from "../shared/parse";
 import { asProduct, type Product } from "../shared/products";
@@ -42,7 +41,7 @@ export function remember(list: readonly KnownDevice[], plugged: readonly Plugged
     if (d.demo || !isGearCategory(d.category)) continue;
     // 3,5 mm giriş kimlik bildirmez: ancak kullanıcı modelini seçtiyse kaydedilir ve her model ayrı durur.
     if (d.id === JACK_ID && !pick) continue;
-    const key = d.id === JACK_ID ? `jack:${pick?.handle ?? ""}` : pairKey(d);
+    const key = d.id === JACK_ID ? `jack:${pick?.handle ?? ""}` : d.id;
     const current: readonly KnownDevice[] = out ?? list;
     const at = current.findIndex((k) => k.key === key);
     const old = current[at];

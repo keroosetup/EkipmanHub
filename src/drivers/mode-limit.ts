@@ -1,3 +1,4 @@
+import { modelKey } from "../shared/fingerprint";
 import { pairKey } from "../shared/hex";
 import { saved } from "../state/storage";
 
@@ -12,8 +13,10 @@ export interface ModeLimit {
 /** Gerçek klavyede denenenler. XVX M67: 18 ve üstü 17'ye düşüyor. */
 const TRIED: Record<string, number> = { M67: 17 };
 export function modeLimit(device: { vendorId: number; productId: number; productName?: string } | undefined): ModeLimit {
-  const id = device ? pairKey(device) : "";
-  let own = saved.modeLimits.get()[id] ?? TRIED[device?.productName?.trim() ?? ""];
+  const id = device ? modelKey(device) : "";
+  const limits = saved.modeLimits.get();
+  // Eski sürüm sınırı yalnızca numarayla tutuyordu.
+  let own = limits[id] ?? (device ? limits[pairKey(device)] : undefined) ?? TRIED[device?.productName?.trim() ?? ""];
   return {
     get: () => own,
     set(n) {

@@ -1,4 +1,5 @@
 import { findBrand } from "./brands";
+import { audioFingerprint } from "./fingerprint";
 import { headsetName, headsetVendor } from "./headsets";
 import { tx } from "./i18n";
 import type { Device } from "./types";
@@ -33,6 +34,7 @@ const NOT_JACK = /hdmi|displayport|nvidia|amd|intel.*(display|ekran)|virtual|cab
 
 export function audioDevices(rows: readonly MediaRow[]): Device[] {
   const found = new Map<string, Device>();
+  const names = new Map<string, string[]>();
   const outputs = rows.filter((d) => d.kind === "audiooutput" && real(d));
   for (const row of outputs) {
     const usb = readLabel(row.label);
@@ -44,9 +46,11 @@ export function audioDevices(rows: readonly MediaRow[]): Device[] {
     if (/\bevo ?x\b/i.test(row.label) || (!known && (NOT_HEADSET.test(raw) || DESK_MIC.test(raw)))) continue;
     const maker = headsetVendor(usb.vendorId);
     const name = known ?? (maker && !raw.toLowerCase().includes(maker.toLowerCase()) ? `${maker} ${raw}` : raw);
-    const id = `audio:${usb.key}`;
-    found.set(id, {
-      id,
+    // Oyun ve sohbet diye iki çıkışı olan kulaklık tek cihazdır; kimliği çıkışların sırasına bağlı değildir.
+    const [first = raw] = [raw, ...(names.get(usb.key) ?? [])].sort();
+    names.set(usb.key, [first]);
+    found.set(`audio:${usb.key}`, {
+      id: audioFingerprint("audio", usb, first),
       vendorId: usb.vendorId,
       productId: usb.productId,
       name,
@@ -88,10 +92,10 @@ export function micDevices(rows: readonly MediaRow[], headsets: readonly Device[
     const usb = readLabel(row.label);
     const onHeadset = usb ? headsets.some((h) => h.vendorId === usb.vendorId && h.productId === usb.productId) : headsets.some((h) => h.id === JACK_ID);
     if (onHeadset) continue;
-    const id = `mic:${usb ? usb.key : "jack"}`;
-    if (found.has(id)) continue;
     const label = usb ? usb.text : row.label.trim();
     const raw = innerName(label);
+    const id = usb ? audioFingerprint("mic", usb, raw) : "mic:jack";
+    if (found.has(id)) continue;
     found.set(id, {
       id,
       vendorId: usb?.vendorId ?? 0,

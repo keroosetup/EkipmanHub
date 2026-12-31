@@ -1,5 +1,5 @@
+import { tidy, type Records } from "./adopt";
 import { create } from "zustand";
-import { ghostKey, notGearName } from "../shared/enumerate";
 import type { Product } from "../shared/products";
 import type { UpdateState } from "../shared/release";
 import type { Device, KeyboardClient, KeyboardState, KeySetting, Macro, MouseClient, MouseState, RawHid } from "../shared/types";
@@ -71,6 +71,20 @@ export interface HubState {
   /** Kullanıcı güncellemeyi başlattı: iniş ilerlemesi üstteki şeritte görünür. */
   updating: boolean;
 }
+type Saved = Pick<HubState, keyof Records>;
+export function saveRecords(r: Saved): void {
+  saved.picks.set({ ...r.picks });
+  saved.colors.set({ ...r.colors });
+  saved.photos.set({ ...r.photos });
+  saved.kinds.set({ ...r.kinds });
+  saved.hidden.set([...r.hidden]);
+  saved.known.set([...r.known]);
+  saved.custom.set([...r.custom]);
+}
+const readRecords = (): Saved => ({ picks: saved.picks.get(), colors: saved.colors.get(), photos: saved.photos.get(), kinds: saved.kinds.get(), hidden: saved.hidden.get(), known: saved.known.get(), custom: saved.custom.get() });
+const found = readRecords();
+const records = tidy(found);
+if (JSON.stringify(records) !== JSON.stringify(found)) saveRecords(records);
 export const useHub = create<HubState>(() => ({
   raw: [],
   audio: [],
@@ -79,13 +93,7 @@ export const useHub = create<HubState>(() => ({
   sessions: {},
   showDemo: saved.demo.get(),
   showUnknown: saved.showUnknown.get(),
-  custom: saved.custom.get(),
-  kinds: saved.kinds.get(),
-  picks: saved.picks.get(),
-  colors: saved.colors.get(),
-  photos: saved.photos.get(),
-  hidden: saved.hidden.get(),
-  known: saved.known.get().filter((k) => !notGearName(k.name) && !ghostKey(k.key)),
+  ...records,
   batteryAlert: saved.batteryAlert.get(),
   profiles: saved.profiles.get(),
   macros: saved.macros.get(),

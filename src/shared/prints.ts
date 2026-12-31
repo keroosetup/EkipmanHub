@@ -25,5 +25,6 @@ export function verified(id: string, print: string, table: readonly Verified[] =
   return first && hits.every((h) => h.name === first.name) ? first : null;
 }
 /** Kullanıcının cevabı yalnızca aynı parmak izli cihaza uygulanır; eski kayıtlarda iz yoktur, numara yeter. */
-export const answers = (answer: { vendorId: number; productId: number; print?: string }, d: Pick<Device, "vendorId" | "productId" | "print">): boolean =>
-  answer.vendorId === d.vendorId && answer.productId === d.productId && (answer.print === undefined || answer.print === d.print);
+export const answers = (answer: { vendorId: number; productId: number; print?: string; maker?: string }, d: Pick<Device, "vendorId" | "productId" | "print"> & { manufacturer?: string; maker?: string }): boolean =>
+  answer.vendorId === d.vendorId && answer.productId === d.productId && (answer.print === undefined || answer.print === d.print) &&
+  (answer.maker === undefined || answer.maker === (d.manufacturer ?? d.maker ?? answer.maker));

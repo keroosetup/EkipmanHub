@@ -48,6 +48,8 @@ export interface CustomDevice {
   category: Category;
   /** Cevabın verildiği cihazın parmak izi: aynı numaralı başka ürüne uygulanmaz. */
   print?: string;
+  /** Cihazın bildirdiği üretici: aynı adı kullanan iki marka karışmaz. */
+  maker?: string;
   photo?: Product;
 }
 const asCustom: Parser<CustomDevice> = (x) => {
@@ -57,9 +59,10 @@ const asCustom: Parser<CustomDevice> = (x) => {
   const name = asText(x.name);
   const category = asCategory(x.category);
   const print = asText(x.print);
+  const maker = asText(x.maker);
   const photo = asProduct(x.photo);
   if (vendorId === undefined || productId === undefined || !name || !category) return undefined;
-  return { vendorId, productId, name, brandId: asText(x.brandId) ?? null, category, ...(print === undefined ? {} : { print }), ...(photo ? { photo } : {}) };
+  return { vendorId, productId, name, brandId: asText(x.brandId) ?? null, category, ...(print === undefined ? {} : { print }), ...(maker === undefined ? {} : { maker }), ...(photo ? { photo } : {}) };
 };
 const asMacroEvent: Parser<MacroEvent> = (x) => {
   if (!isDict(x)) return undefined;

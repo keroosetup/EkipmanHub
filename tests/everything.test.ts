@@ -365,7 +365,7 @@ test("adı belirsiz cihazın türü yanındaki cihazdan ve kullanıcının düze
   expect(kind([...r(0x9991, "USB DEVICE", 2, 6), ...r(0x9993, "Gaming Mouse", 2, 6)])).toEqual({ [0x9991]: "keyboard", [0x9993]: "mouse" });
   expect(kind([...r(0x9991, "USB DEVICE", 6), ...r(0x9992, "Ducky One 3 Keyboard", 6, 2)])[0x9991]).toBe("keyboard");
   expect(kind(r(0x9991, "USB DEVICE", 6, 2))[0x9991]).toBe("keyboard");
-  expect(kind(r(0x9991, "USB DEVICE", 6, 2), { kinds: { [`${0x9991}:1`]: "mouse" } })[0x9991]).toBe("mouse");
+  expect(kind(r(0x9991, "USB DEVICE", 6, 2), { kinds: { "9991:0001:~~usbdevice": "mouse" } })[0x9991]).toBe("mouse");
 });
 test("basit Windows ayarları: yalnızca bilinen ad ve aralık gönderilir, cevap doğru okunur", async () => {
   expect([basicLine(), basicLine("speed", 12), basicLine("speed", 21), basicLine("speed", 1.5), basicLine("toString", 1), basicLine("speed|x", 3), basicLine("rate", "5")]).toEqual([

@@ -2,6 +2,8 @@ import { brandIn, findBrand, inAtkFamily, shortBrand } from "./brands";
 import KINDS from "./data/kinds.json";
 import USB from "./data/ids.json";
 import VIA from "./data/via.json";
+import { displayName } from "./display-name";
+import { deviceSerial, groupInterfaces, keyUsb } from "./fingerprint";
 import { headsetName } from "./headsets";
 import { usbKey, type UsbId } from "./hex";
 import { tx } from "./i18n";
@@ -60,11 +62,8 @@ const at = (parts: readonly RawHid[], page: number, usage: number): boolean => p
 const builtIn = (d: RawHid): boolean => /^\\\\[?.]\\hid#/i.test(d.path ?? "") && !/vid[_&]/i.test(d.path ?? "");
 /** Logitech G HUB ve eski Gaming Software'in eklediği sanal mouse ve klavye: numarası Logitech'tir ama ortada cihaz yoktur. */
 const GHOSTS = new Set(["046d:c231", "046d:c232"]);
-/** Onluk kayıt anahtarı ("1133:49713") sanal bir Logitech aygıtına mı ait? */
-export function ghostKey(pair: string): boolean {
-  const [vendorId, productId] = pair.split(":").map(Number);
-  return GHOSTS.has(usbKey({ vendorId: vendorId || 0, productId: productId || 0 }));
-}
+/** Kayıt anahtarı sanal bir Logitech aygıtına mı ait? */
+export const ghostKey = (key: string): boolean => GHOSTS.has(keyUsb(key) ?? "");
 /** Windows cihaz yolundaki ilk sayı ağaçtaki derinliktir. USB'ye takılı bir cihaz hep daha derindedir; 1 ve 2, programın yarattığı sanal cihazdır. */
 const madeBySoftware = (d: RawHid): boolean => /^\\\\[?.]\\hid#[^#]*vid[_&][^#]*#[12]&/i.test(d.path ?? "");
 const touchSurface = (parts: readonly RawHid[]): boolean => (at(parts, 0x0d, 4) || at(parts, 0x0d, 5)) && !at(parts, 1, 6);
@@ -109,27 +108,6 @@ export function detectCategory(fullName: string, parts: readonly RawHid[], brand
   return (brandCategories?.length === 1 ? brandCategories[0] : undefined) ?? "accessory";
 }
 
-/** Aynı fiziksel cihazın HID arayüzlerini bir araya toplar: numara ve seri numarası aynı olanlar tek cihazdır. */
-function collect(raw: readonly RawHid[]): Map<string, RawHid[]> {
-  const groups = new Map<string, RawHid[]>();
-  for (const d of raw) {
-    if (!d || typeof d.vendorId !== "number" || typeof d.productId !== "number" || d.vendorId === 0) continue;
-    const key = `${usbKey(d)}:${(d.serialNumber ?? "").trim()}`;
-    const group = groups.get(key);
-    if (group) group.push(d);
-    else groups.set(key, [d]);
-  }
-  // Aynı cihazın bir arayüzü seri numarasını söylemeyebilir: ayrı bir klavye veya mouse sanılmasın.
-  for (const [key, parts] of groups) {
-    if (!key.endsWith(":")) continue;
-    const twins = [...groups.keys()].filter((k) => k !== key && k.startsWith(key));
-    const twin = twins.length === 1 ? groups.get(twins[0] ?? "") : undefined;
-    if (!twin) continue;
-    twin.push(...parts);
-    groups.delete(key);
-  }
-  return groups;
-}
 const firstText = (parts: readonly RawHid[], field: "manufacturer" | "product"): string => parts.find((d) => d[field]?.trim())?.[field]?.trim() ?? "";
 
 function toDevice(id: string, parts: readonly RawHid[], head: RawHid): Device {
@@ -140,7 +118,7 @@ function toDevice(id: string, parts: readonly RawHid[], head: RawHid): Device {
   const said = brandIn(product);
   const print = printOf(parts, product);
   const interfaces: HidPart[] = parts.map((d) => ({ usagePage: d.usagePage ?? 0, usage: d.usage ?? 0, interface: d.interface ?? -1 }));
-  const base = { id, vendorId, productId, manufacturer, serial: (head.serialNumber ?? "").trim(), print, interfaces, transport: detectTransport(parts.map((d) => d.path ?? ""), product) };
+  const base = { id, vendorId, productId, manufacturer, serial: parts.map(deviceSerial).find(Boolean) ?? "", print, interfaces, transport: detectTransport(parts.map((d) => d.path ?? ""), product) };
 
   const mad = madName(vendorId, productId);
   const table = vendorId === 0x2e3c && productId === 0xc365 ? wraithKeyboard(product) : (KNOWN[key] ?? mad);
@@ -174,7 +152,7 @@ function toDevice(id: string, parts: readonly RawHid[], head: RawHid): Device {
   // Cihaz yalnızca "2.4G Receiver" ya da "VXE Mouse Dongle" diyorsa model, doğrulanmış listeden yazılır.
   const listedModel = listed?.[2] && brand && brand.id === listed[0] && (vague(product) || vendorId === 0x36a7) ? listed[2] : null;
   const model = listedModel && brand ? (brand.match.test(listedModel) ? listedModel : `${short} ${listedModel}`) : null;
-  const plain = known ?? headset ?? model ?? (product && !(vague(product) && brand && !said) ? product : null);
+  const plain = known ?? headset ?? model ?? (product && !(vague(product) && brand && !said) ? displayName({ manufacturer, product, brand: maybe ? undefined : (brand ?? undefined) }) : null);
   const noun = category === "mouse" ? "mouse" : category === "keyboard" ? tx("klavye") : tx("cihaz");
   const name = maybe && (!plain || vague(plain)) ? `${candidateNames(maybe)} ${noun}` : (plain ?? (brand ? `${short} ${noun}` : product || tx("Bilinmeyen cihaz {0}", key)));
   // Çip üreticisinin numarası ve genel bir ad: model listeden geliyor, cihaz doğrulamadı.
@@ -193,4 +171,4 @@ function toDevice(id: string, parts: readonly RawHid[], head: RawHid): Device {
 }
 /** Bilgisayarın bildirdiği arayüz listesinden takılı cihazlar. */
 export const groupDevices = (raw: readonly RawHid[]): Device[] =>
-  [...collect(raw)].flatMap(([id, parts]) => (parts[0] ? [toDevice(id, parts, parts[0])] : [])).sort((a, b) => a.name.localeCompare(b.name, "tr"));
+  [...groupInterfaces(raw)].flatMap(([id, parts]) => (parts[0] ? [toDevice(id, parts, parts[0])] : [])).sort((a, b) => a.name.localeCompare(b.name, "tr"));

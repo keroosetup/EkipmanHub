@@ -2,7 +2,6 @@ import { explain } from "../drivers/messages";
 import { resolveDriver } from "../drivers/registry";
 import type { Session } from "../drivers/session";
 import { errorText, pause, PlainError, withTimeout } from "../shared/errors";
-import { pairKey } from "../shared/hex";
 import { tx } from "../shared/i18n";
 import { keyId, keyPlace } from "../shared/keys";
 import { isDict } from "../shared/parse";
@@ -139,7 +138,7 @@ async function open(id: string, device: Device, attempt: Attempt): Promise<void>
     status = await start(attempt.session);
   } catch (e) {
     // Ortak alıcıda tür yanlış tahmin edilmiş olabilir: kullanıcı seçmediyse öteki türün sürücüsü de denenir.
-    if (!device.unsure || getHub().kinds[pairKey(device)] || attempt.dead) throw e;
+    if (!device.unsure || getHub().kinds[device.id] || attempt.dead) throw e;
     const first = attempt.session.kind;
     await close(attempt.session.client);
     const other = await resolveDriver({ ...known, category: device.category === "mouse" ? "keyboard" : "mouse" });
@@ -160,11 +159,11 @@ async function open(id: string, device: Device, attempt: Attempt): Promise<void>
 export function dropWrongPicks(devices: readonly Device[]): void {
   const picks = { ...getHub().picks };
   const wrong = devices.filter((d) => {
-    const pick = picks[pairKey(d)];
+    const pick = picks[d.id];
     return pick && !pickFits(d, pick);
   });
   if (!wrong.length) return;
-  for (const d of wrong) delete picks[pairKey(d)];
+  for (const d of wrong) delete picks[d.id];
   saved.picks.set(picks);
   setHub({ picks });
 }
