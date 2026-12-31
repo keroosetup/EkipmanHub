@@ -232,7 +232,7 @@ test("yeni ayar sayfaları doğru modele açılır", async () => {
     ["luminkey", "keyboard", "LUMINKEY65", "usevia.app"],
     ["luminkey", "keyboard", "LUMINKEY Nova Mini Ultra", "vial.rocks"],
     ["luminkey", "keyboard", "LUMINKEY98", "www.luminkey.com/pages/user-guide"],
-    ["weikav", "keyboard", "Weikav EG75", "sparklinkplayjoy.com/connect"],
+    ["weikav", "keyboard", "Weikav EG75", "hub.xsyd.top"],
   ];
   for (const [b, c, m, url] of cases) expect([m, u(b, c, m)]).toEqual([m, url]);
   expect(siteFor("razer", "keyboard", "Razer BlackWidow V4")).toBeNull();
