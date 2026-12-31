@@ -222,8 +222,20 @@ test("yeni ayar sayfaları doğru modele açılır", async () => {
     ["onikuma", "mouse", "ONIKUMA DM10", "dm10.yjx2012.com"],
     ["onikuma", "keyboard", "Onikuma MT707", "www.onikuma.rdmctmzt.com"],
     ["onikuma", "keyboard", "G26", "www.onikuma.com/software-downloads"],
+    ["asus-rog", "keyboard", "ROG Azoth X", "gearlink.asus.com"],
+    ["asus-rog", "mouse", "ROG Harpe II Ace", "gearlink.asus.com"],
+    ["razer", "keyboard", "Razer Huntsman V3 Pro TKL", "synapse.razer.com"],
+    ["scyrox", "mouse", "Scyrox V8", "www.scyrox.net"],
+    ["epomaker", "mouse", "EPOMAKER CarbonX", "controlhub.top/Epomaker"],
+    ["epomaker", "mouse", "EPOMAKER Click", "hub.epomaker.com"],
+    ["luminkey", "keyboard", "LUMINKEY Magger68 Plus", "luminkey.club"],
+    ["luminkey", "keyboard", "LUMINKEY65", "usevia.app"],
+    ["luminkey", "keyboard", "LUMINKEY Nova Mini Ultra", "vial.rocks"],
+    ["luminkey", "keyboard", "LUMINKEY98", "www.luminkey.com/pages/user-guide"],
+    ["weikav", "keyboard", "Weikav EG75", "sparklinkplayjoy.com/connect"],
   ];
   for (const [b, c, m, url] of cases) expect([m, u(b, c, m)]).toEqual([m, url]);
+  expect(siteFor("razer", "keyboard", "Razer BlackWidow V4")).toBeNull();
   expect(SITES.every((s) => onSite(s, s.url))).toBe(true);
   expect(new Set(SITES.map((s) => s.key)).size).toBe(SITES.length);
 });
