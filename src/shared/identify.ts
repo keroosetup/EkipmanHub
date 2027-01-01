@@ -50,8 +50,12 @@ export function trueName(name: string): string {
   if (/^((atk|vgn) )*(dragonfly )+f\d/i.test(n)) return n.replace(/^((atk|vgn) )*(dragonfly )+/i, "VGN Dragonfly ");
   // Kutusunda "Beast X Max" yazan mouse kendini "BEAST MAX" diye tanıtır; X'siz ad Beast G Max ile karışır.
   if (/^wl ?mouse beast (max|mini)\b/i.test(n)) return n.replace(/^wl ?mouse beast /i, "WLMouse Beast X ");
+  // XVX M67 yalnızca "M67" der.
+  if (/^m67$/i.test(n)) return "XVX M67";
   return n.replace(/^atk (?=(vxe|vgn|velota|madlions)\b)/i, "");
 }
+/** Wraith W1, Incott mouse'larıyla aynı numaraları kullanır (alıcı 093a:522c, kablo 093a:622c); kabloyla takılınca kendini yalnızca "W1" diye tanıtır. */
+export const isWraithW1 = (vendorId: number, product: string): boolean => vendorId === 0x093a && /^((incott|wraith) )?w ?1\b/i.test(product.trim());
 /** Bağlanan cihazın kendisinden okunan marka; sürücü modeli bilmeyip varsayılan ad yazdıysa null. */
 export function statedBrand(readName: string): string | null {
   const name = trueName(readName);

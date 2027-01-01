@@ -7,7 +7,7 @@ import { deviceSerial, groupInterfaces, keyUsb } from "./fingerprint";
 import { headsetName } from "./headsets";
 import { usbKey, type UsbId } from "./hex";
 import { tx } from "./i18n";
-import { candidateNames, candidates, chipVendor, otherProduct, trueName, vague, type Listed } from "./identify";
+import { candidateNames, candidates, chipVendor, isWraithW1, otherProduct, trueName, vague, type Listed } from "./identify";
 import { madName } from "./madlions";
 import { printOf, verified } from "./prints";
 import type { Category, Device, HidPart, RawHid, Transport } from "./types";
@@ -115,7 +115,7 @@ function toDevice(id: string, parts: readonly RawHid[], head: RawHid): Device {
   const manufacturer = firstText(parts, "manufacturer");
   const told = firstText(parts, "product");
   // ATK'nın ürettiği VGN ve VXE mouse'ları USB'de de "ATK Dragonfly F1" diyebilir.
-  const product = trueName(told);
+  const product = isWraithW1(vendorId, told) ? "Wraith W1" : trueName(told);
   const key = usbKey(head);
   const said = brandIn(product);
   const print = printOf(parts, told);

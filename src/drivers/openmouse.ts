@@ -1,6 +1,7 @@
 import { clientSupportScore as keyboardScore, createSupportedClient as keyboardClient } from "@openmouse/keyboard-protocol/drivers";
 import { clientSupportScore as mouseScore, createSupportedClient as mouseClient } from "@openmouse/protocol/drivers";
 import { usbKey } from "../shared/hex";
+import { isWraithW1 } from "../shared/identify";
 import type { Category } from "../shared/types";
 import { atkStandIn, standIn } from "./atk";
 import { wrapKeyboard } from "./keyboard";
@@ -15,7 +16,7 @@ function best(list: readonly HIDDevice[], score: (h: HIDDevice) => number): HIDD
   return first?.h ?? null;
 }
 /** Wraith W1, aynı kimliği kullanan Incott protokolüyle doğrulanmadı; Wraith'in kendi sayfasına bırakılır. */
-const wraithMouse = (h: HIDDevice): boolean => h.vendorId === 0x093a && h.productId === 0x522c && !/incott/i.test(h.productName);
+const wraithMouse = (h: HIDDevice): boolean => isWraithW1(h.vendorId, h.productName) || (h.vendorId === 0x093a && h.productId === 0x522c && !/incott/i.test(h.productName));
 
 /** Aynı cihazın arayüzlerinden sürücünün en çok uyanını seçer. */
 export function pickSession(interfaces: readonly HIDDevice[], category?: Category): Session | null {

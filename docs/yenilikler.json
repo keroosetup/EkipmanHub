@@ -1,4 +1,5 @@
 [
+ {"surum":"2.1.6","tarih":"2027-01-01","notlar":["Wraith W1 kabloyla takılınca artık Incott diye görünmüyor, Wraith olarak tanınıyor ve kendi ayar sayfası açılıyor","XVX M67 markasıyla birlikte görünüyor"]},
  {"surum":"2.1.5","tarih":"2026-12-31","notlar":["Havit ürünleri eklendi: klavye, mouse, kulaklık ve mikrofonlar üreticinin kendi sitesinden geliyor","Inca ürünleri eklendi: klavye, mouse ve kulaklıklar, resmî sürücü sayfasıyla birlikte"]},
  {"surum":"2.1.4","tarih":"2026-12-31","notlar":["Ayarı üreticinin sayfasından değişen modellerde artık başka sayfalar önerilmiyor, doğrudan üreticinin ayarına götürüyor"]},
  {"surum":"2.1.3","tarih":"2026-12-31","notlar":["Weikav EG75'in ayar sayfası yeniden açılıyor (üretici adresini değiştirmiş)","Ayar yazma ve ses modları sanal cihazlarla denendi"]},
