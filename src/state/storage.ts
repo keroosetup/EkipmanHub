@@ -1,4 +1,4 @@
-import { asFlag, asNumber, asText, isDict, listOf, mapOf, oneOf, parseJson, type Parser } from "../shared/parse";
+import { asFlag, asNumber, asText, isDict, listOf, mapOf, oneOf, parseJson, type Dict, type Parser } from "../shared/parse";
 import { asProduct, type Product } from "../shared/products";
 import type { Trouble } from "../shared/reports";
 import type { Category, Macro, MacroEvent } from "../shared/types";
@@ -127,6 +127,8 @@ export const saved = {
   auto: slot<AutoSettings>("uph.auto", { on: false, rules: [] }, (x) => (isDict(x) ? { on: x.on === true, rules: listOf(asRule)(x.rules) ?? [] } : undefined)),
   /** Klavyenin gerçekte kaç ışık modu olduğu: "üretici:ürün" → en büyük mod. */
   modeLimits: slot<Record<string, number>>("uph.modlar", {}, mapOf(asNumber)),
+  /** Ayarını geri bildirmeyen cihazlara en son yazılanlar: model → değerler. */
+  lastWritten: slot<Record<string, Dict>>("uph.sonyazilan", {}, mapOf((x) => (isDict(x) ? x : undefined))),
   troubles: slot<Trouble[]>("uph.hatalar", [], listOf(asTrouble)),
   /** Hiçbir fotoğrafı temiz çıkmayan ürünler ve ne zaman denendikleri. */
   hopeless: slot<Record<string, number>>("uph.fotosuz", {}, mapOf(asNumber)),

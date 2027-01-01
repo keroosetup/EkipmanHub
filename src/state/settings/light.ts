@@ -8,18 +8,30 @@ const badColor = (v: unknown): boolean => v != null && !(typeof v === "string" &
 /** Işık ayarının o cihazda geçerli olup olmadığı. */
 export function checkLight(v: unknown, now: Light | null | undefined): string | null {
   if (!isDict(v) || !now) return tx("Işık ayarı okunamadı.");
-  if (typeof v.mode !== "string" || !now.modes.includes(v.mode)) return tx("Bu cihazda böyle bir ışık modu yok.");
+  // Işığını bildirmeyen cihazda henüz seçilmemiş mod boştur; parlaklık yine de değişebilir.
+  const unknown = !!now.blind && v.mode == null;
+  if (!unknown && (typeof v.mode !== "string" || !now.modes.includes(v.mode))) return tx("Bu cihazda böyle bir ışık modu yok.");
   if (badColor(v.color) || badColor(v.color2)) return tx("Renk #rrggbb biçiminde olmalı.");
   if (v.brightness != null) {
     if (!between(v.brightness, 0, 100)) return tx("Parlaklık 0 ile 100 arasında olmalı.");
-    if (now.brightnessLevels && !now.brightnessLevels.some((n) => n === v.brightness)) return tx("Parlaklık şu değerlerden biri olmalı: {0}.", now.brightnessLevels.join(", "));
+    // Başka programla ayarlanmış ara değer (%78) yerinde kalabilir: yoksa renk ve mod da değiştirilemezdi.
+    if (now.brightnessLevels && v.brightness !== now.brightness && !now.brightnessLevels.some((n) => n === v.brightness)) return tx("Parlaklık şu değerlerden biri olmalı: {0}.", now.brightnessLevels.join(", "));
   }
   return null;
+}
+/** Yedekteki ara parlaklık cihazın en yakın kademesine oturtulur. */
+export function fitLight<T extends Light>(v: T, now: Light | null | undefined): T {
+  const levels = now?.brightnessLevels;
+  const level = v.brightness;
+  if (!levels?.length || level == null || level === now?.brightness || levels.includes(level)) return v;
+  return { ...v, brightness: levels.reduce((a, b) => (Math.abs(b - level) < Math.abs(a - level) ? b : a)) };
 }
 export const isOff = (mode: string | null | undefined): boolean => mode === "Kapalı" || mode === "Off";
 
 /** Işıkta yalnızca o modda anlamı olan alanlar karşılaştırılır. */
 export function sameLight(asked: Light, got: Light): boolean {
+  // Parlaklığı sıfırlanan ışığı bazı cihazlar "kapalı" diye bildirir.
+  if (asked.brightness === 0 && isOff(got.mode)) return true;
   if (asked.mode !== got.mode) return false;
   if (isOff(asked.mode)) return true;
   const inMode = (modes: readonly string[] | undefined): boolean => !modes || modes.includes(asked.mode ?? "");

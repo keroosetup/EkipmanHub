@@ -18,13 +18,13 @@ import type { Category, Device, HidPart, RawHid, Transport } from "./types";
  */
 const SHARK_RECEIVERS = new Set(["1d57:fa55", "1d57:fa60", "1d57:fa61"]);
 export const sharkReceiver = (d: UsbId): boolean => SHARK_RECEIVERS.has(usbKey(d));
-/** Sürücü kitaplığında mouse diye geçen ASUS klavyeleri: Azoth, Azoth Extreme, Strix Scope II 96, Falchion RX. */
-const ASUS_KEYBOARDS = new Set(["1a85", "1b42", "1cf1", "1ab0", "1b7a", "1b06"].map((p) => `0b05:${p}`));
+/** Sürücü kitaplığında mouse diye geçen klavyeler: ASUS Azoth, Azoth Extreme, Strix Scope II 96 ve Falchion RX; Wooting 60HE+; WALLHACK K-001; AJAZZ AK820. */
+const KEYBOARDS = new Set([...["1a85", "1b42", "1cf1", "1ab0", "1b7a", "1b06"].map((p) => `0b05:${p}`), "31e3:1322", "1caa:0806", "3879:0806", "1a2c:9605"]);
 const LISTED: ReadonlyMap<string, Listed> = (() => {
   const all = new Map<string, Listed>();
   for (const table of [VIA, USB] as unknown as Record<string, Listed>[]) for (const [key, row] of Object.entries(table)) all.set(key, row);
   for (const key of SHARK_RECEIVERS) all.set(key, ["", "m"]);
-  for (const key of ASUS_KEYBOARDS) {
+  for (const key of KEYBOARDS) {
     const row = all.get(key);
     if (row) all.set(key, row[2] === undefined ? [row[0], "k"] : [row[0], "k", row[2]]);
   }

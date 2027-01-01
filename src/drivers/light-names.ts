@@ -8,7 +8,8 @@ const NAMES: Record<string, string> = {
   waterfall: "Şelale", windmill: "Yel değirmeni", fireworks: "Havai fişek", "key firework": "Basınca havai fişek", "key ripple": "Basınca halka", "key trail": "Basınca iz",
   "key beam": "Basınca ışın", "solid ripple": "Tek renk halka", custom: "Özel", disco: "Disko", rotate: "Dönen", rotating: "Dönen", "center spin": "Merkezde dönen",
   "center spread": "Merkezden yayılan", "diag flow": "Çapraz akış", "linear grad": "Renk geçişi", colourful: "Çok renkli", glittering: "Parıltı", falling: "Düşen", scrolling: "Kayan",
-  explode: "Patlama",
+  explode: "Patlama", "lights off": "Kapalı", "static white": "Sabit beyaz", "reactive white": "Basınca yanan beyaz", "wave left": "Sola dalga", "wave right": "Sağa dalga",
+  "single on": "Basınca yanan (tek tuş)", "single off": "Basınca sönen (tek tuş)", "custom (per-key)": "Özel (tuş tuş)", "pulsating": "Nabız", "rolling": "Yuvarlanan", "tilt": "Eğik", "launch": "Fırlayan", "outward": "Dışa yayılan", "bottom up": "Aşağıdan yukarı", "sine wave": "Sinüs dalgası", "circle wave": "Dairesel dalga", "meteor": "Meteor", "kaleidoscope": "Kaleydoskop", "shadow": "Gölge", "blossom": "Çiçek", "colorful fountain": "Renkli fıskiye", "magnetic": "Manyetik", "love": "Kalp", "rippling": "Dalgalanan", "traffic": "Trafik",
 };
 export interface Effect {
   id: string;

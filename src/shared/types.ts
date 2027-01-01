@@ -128,10 +128,16 @@ export interface DpiLimits {
   step: number;
   maxStages: number;
   countEditable: boolean;
+  /** Cihaz istenen DPI'ı en yakın kendi değerine yuvarlıyor: geri okunan bu kadar farklı olabilir. */
+  near?: number;
 }
 
 export interface MouseState {
   name: string;
+  /** Mouse ayarını geri bildirmiyor: ekrandaki değerler bu uygulamadan en son yazılanlar. */
+  blind?: boolean;
+  /** Yalnızca bu ayarlar geri okunamıyor: ekranda son yazılan durur. */
+  unread?: readonly string[];
   firmware: string[];
   online: boolean | null;
   connection: "Wired" | "Wireless" | null;

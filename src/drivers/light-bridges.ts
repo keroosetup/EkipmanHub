@@ -38,6 +38,8 @@ interface LampWrite {
 function lamp(o: Lamp, send: (w: LampWrite) => Promise<unknown>): LightBridge {
   const effects = effectNames(o.effects);
   const level = (n: number): number => percentOf(n, o.maxBrightness);
+  // Klavyede aralık dışı bir hız kayıtlıysa sürücü her ışık değişikliğini reddeder.
+  const fitSpeed = (n: number): number => Math.min(o.maxSpeed, Math.max(0, n));
   const modesOf = (ids: readonly number[] | undefined): string[] =>
     ids ? effects.filter((f) => ids.includes(Number(f.id))).map((f) => f.name) : effects.map((f) => f.name).filter((n) => n !== "Kapalı" && n !== "Özel");
   return {
@@ -47,7 +49,7 @@ function lamp(o: Lamp, send: (w: LampWrite) => Promise<unknown>): LightBridge {
       color: o.color,
       brightness: level(o.brightness),
       ...(o.maxBrightness <= 20 ? { brightnessLevels: Array.from({ length: o.maxBrightness + 1 }, (_, i) => level(i)) } : {}),
-      speed: o.speed,
+      speed: fitSpeed(o.speed),
       speeds: Array.from({ length: o.maxSpeed + 1 }, (_, i) => i),
       colorModes: modesOf(o.colorEffects),
       speedModes: modesOf(o.speedEffects),
@@ -60,7 +62,7 @@ function lamp(o: Lamp, send: (w: LampWrite) => Promise<unknown>): LightBridge {
         effect: Number(effect.id),
         rgb: toRgb(color),
         brightness: Math.round(((l.brightness ?? level(o.brightness)) / 100) * o.maxBrightness),
-        speed: l.speed ?? o.speed,
+        speed: fitSpeed(l.speed ?? o.speed),
         recolored: color.toLowerCase() !== o.color.toLowerCase(),
       });
     },
@@ -95,9 +97,11 @@ export async function lightBridge(lib: Library, st: KeyboardStatus): Promise<Lig
   }
   if (st.ajazz?.lighting && settable) {
     const m = st.ajazz.lighting;
-    return lamp({ effects, effect: m.effect, color: m.color, brightness: m.brightness, maxBrightness: 5, speed: m.speed, maxSpeed: 5 }, ({ effect, rgb, brightness, speed, recolored }) =>
+    const bridge = lamp({ effects, effect: m.effect, color: m.color, brightness: m.brightness, maxBrightness: 5, speed: m.speed, maxSpeed: 5 }, ({ effect, rgb, brightness, speed, recolored }) =>
       lib.call("setLighting", { ...m, effect, color: toHex(...rgb), brightness, speed, rainbow: recolored ? false : m.rainbow }),
     );
+    // AK820 Pro ışığını geri bildirmez.
+    return { ...bridge, state: { ...bridge.state, blind: true } };
   }
   // Attack Shark K85
   if (lib.has("readLighting", "writeLighting", "writeTravelMm")) {

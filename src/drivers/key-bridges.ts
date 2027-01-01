@@ -329,6 +329,8 @@ const steelseries: Made = (lib, st) => {
         const [first] = group;
         if (first) await lib.call("setActuation", group.map((w) => w.ref), Math.round(first.travel * 10));
       }
+      // setActuation yalnızca o an çalışır; klavyenin belleğine yazılmazsa çıkarılıp takılınca eski hassasiyet geri gelir.
+      if (travels.length && lib.has("saveProfile")) await lib.call("saveProfile");
     },
   };
 };

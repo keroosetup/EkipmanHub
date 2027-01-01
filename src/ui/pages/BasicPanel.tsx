@@ -13,7 +13,13 @@ const DELAYS: readonly Option<number>[] = [
   { value: 2, label: tx("Uzun") },
   { value: 3, label: tx("En uzun") },
 ];
-/** Sürücüsü olmayan her klavye ve mouse'ta çalışan Windows ayarları. Yazılan değer Windows'tan geri okunup gösterilir. */
+/** Kendi ayarları da olan cihazın sayfasındaki sekme. */
+export const WindowsTab = ({ kind }: { kind: "mouse" | "keyboard" }) => (
+  <div className="pt-5">
+    <BasicPanel kind={kind} />
+  </div>
+);
+/** Sürücüsü olmayan her klavye ve mouse'ta da çalışan Windows ayarları. Yazılan değer Windows'tan geri okunup gösterilir. */
 export function BasicPanel({ kind }: { kind: "mouse" | "keyboard" }) {
   /** undefined: okunuyor, null: okunamadı. */
   const [state, setState] = useState<BasicState | null | undefined>(undefined);

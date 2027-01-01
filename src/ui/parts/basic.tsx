@@ -7,7 +7,7 @@ function resultText(o: Outcome): string {
   if (o.state === "busy") return tx("Yazılıyor…");
   if (o.state === "error") return o.message;
   if (o.state === "mismatch") return o.note ?? tx("Cihaz bu değeri kabul etmedi ({0})", o.got);
-  return o.blind ? tx("Yazıldı. Bu cihaz ışığını geri bildirmediği için sonucu gözünle kontrol et.") : tx("Yazıldı, cihazdan okunup doğrulandı");
+  return o.blind ? tx("Yazıldı. Bu cihaz ayarını geri bildirmediği için sonucu gözünle kontrol et.") : tx("Yazıldı, cihazdan okunup doğrulandı");
 }
 /** Bir ayarın son yazılışının sonucu. */
 export function Result({ o }: { o?: Outcome | undefined }) {

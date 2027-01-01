@@ -2,8 +2,8 @@ import { COLOR } from "../../shared/colors";
 import { tx } from "../../shared/i18n";
 import { isDict } from "../../shared/parse";
 import type { DongleScreen, DpiStage, Light, Lod, MouseClient, MouseState, ZoneLight } from "../../shared/types";
-import { checkLight, sameLight } from "./light";
-import { checkFlag, checkIn, type Setting } from "./setting";
+import { checkLight, fitLight, sameLight } from "./light";
+import { checkFlag, checkIn, restoreIn, restoreWith, same, type Restored, type Setting } from "./setting";
 
 type M<V> = Setting<MouseClient, MouseState, V>;
 const def = <V>(d: M<V>): M<V> => d;
@@ -28,6 +28,8 @@ const flag = (key: Flag, label: string): M<boolean> => ({
 
 export interface DpiTable {
   stages: DpiStage[];
+  /** Cihaz DPI'ı yuvarlıyorsa geri okunanın ne kadar farklı olabileceği. */
+  near?: number;
 }
 function readDpi(s: MouseState): DpiTable | undefined {
   if (!s.dpiStages) return undefined;
@@ -36,7 +38,20 @@ function readDpi(s: MouseState): DpiTable | undefined {
       const color = s.dpiStageColors?.[i];
       return { x, y: s.dpiStagesY?.[i] ?? x, ...(color ? { color } : {}) };
     }),
+    ...(s.dpiLimits?.near ? { near: s.dpiLimits.near } : {}),
   };
+}
+function sameDpi(wrote: DpiTable, got: DpiTable): boolean {
+  const { near = 0 } = got;
+  return same(wrote.stages, got.stages) || (near > 0 && wrote.stages.length === got.stages.length && wrote.stages.every((x, i) => Math.abs(x.x - (got.stages[i]?.x ?? Infinity)) <= near));
+}
+/** Yuvarlanmış DPI (990) yedekten dönerken cihazın adımına oturtulur. */
+function restoreDpi(v: unknown, s: MouseState): Restored<DpiTable> | null {
+  const limits = s.dpiLimits;
+  if (!isDict(v) || !Array.isArray(v.stages) || !limits?.near) return isDict(v) ? { value: v as unknown as DpiTable } : null;
+  const { min, max, step } = limits;
+  const fit = (n: unknown): number => Math.min(max, Math.max(min, Math.round(Number(n) / step) * step));
+  return { value: { stages: (v.stages as DpiStage[]).map((x) => ({ ...x, x: fit(x.x), y: fit(x.y) })) } };
 }
 function checkDpi(v: unknown, s: MouseState): string | null {
   const stages: unknown = isDict(v) ? v.stages : null;
@@ -66,7 +81,17 @@ function checkButtons(v: unknown, s: MouseState): string | null {
   return had && !keeps ? tx("En az bir tuş sol tık olarak kalmalı.") : null;
 }
 async function writeButtons(c: MouseClient, v: Record<string, string>, s: MouseState): Promise<void> {
-  for (const [button, action] of Object.entries(v)) if (s.buttons?.[button] !== action) await c.setButton?.(button, action);
+  // Sol tık önce yerine konur: sol ve sağ tuş yer değiştirirken mouse bir an bile sol tıksız kalmaz, yoksa sürücü reddediyor.
+  const list = Object.entries(v).sort(([, a], [, b]) => Number(LEFT.test(b)) - Number(LEFT.test(a)));
+  for (const [button, action] of list) if (s.buttons?.[button] !== action) await c.setButton?.(button, action);
+}
+/** Üreticinin programıyla atanmış makro veya kısayol buradan yazılamaz; öteki tuşlar yine de geri döner. */
+function restoreButtons(v: unknown, s: MouseState): Restored<Record<string, string>> | null {
+  if (!isDict(v)) return null;
+  const now = s.buttons ?? {};
+  const changed = Object.entries(v).filter(([button, action]) => button in now && now[button] !== action) as [string, string][];
+  const able = changed.filter(([, action]) => s.buttonOptions?.includes(action));
+  return { value: able.length ? Object.fromEntries(able) : null, partial: able.length < changed.length };
 }
 
 const zoneOf = (list: readonly ZoneLight[] | undefined, zone: unknown): ZoneLight | undefined => list?.find((z) => z.zone === zone);
@@ -95,7 +120,7 @@ function checkDebounce(v: unknown, s: MouseState): string | null {
 const HOMES: readonly unknown[] = ["mouse-stats", "usb-monitor", "media"] satisfies DongleScreen["home"][];
 
 export const MOUSE_SETTINGS = {
-  dpi: def<DpiTable>({ key: "dpi", label: tx("DPI kademeleri"), can: (c, s) => !!c.setDpiStages && !!s.dpiStages, read: readDpi, write: async (c, v) => c.setDpiStages?.(v.stages), check: checkDpi }),
+  dpi: def<DpiTable>({ key: "dpi", label: tx("DPI kademeleri"), can: (c, s) => !!c.setDpiStages && !!s.dpiStages, read: readDpi, write: async (c, v) => c.setDpiStages?.(v.stages), check: checkDpi, equal: sameDpi, restore: restoreDpi }),
   activeStage: def<number>({
     key: "activeStage",
     label: tx("Aktif kademe"),
@@ -123,7 +148,7 @@ export const MOUSE_SETTINGS = {
     write: async (c, v) => c.setLod?.(v),
     check: (v, s) => (s.lods.some((x) => x === v) ? null : tx("Bu cihazda böyle bir LOD değeri yok.")),
   }),
-  debounce: def<number>({ key: "debounce", label: tx("Debounce süresi"), can: (c, s) => !!c.setDebounce && s.debounceMs != null, read: (s) => s.debounceMs, write: async (c, v) => c.setDebounce?.(v), check: checkDebounce }),
+  debounce: def<number>({ key: "debounce", label: tx("Debounce süresi"), can: (c, s) => !!c.setDebounce && s.debounceMs != null, read: (s) => s.debounceMs, write: async (c, v) => c.setDebounce?.(v), check: checkDebounce, restore: (v, s) => restoreIn(v, s.debounceOptions ?? [0, s.debounceMax ?? 20]) }),
   motionSync: flag("motionSync", tx("Motion sync")),
   angleSnapping: flag("angleSnapping", tx("Angle snapping")),
   rippleControl: flag("rippleControl", tx("Ripple control")),
@@ -134,8 +159,9 @@ export const MOUSE_SETTINGS = {
     read: (s) => s.sleepSeconds,
     write: async (c, v) => c.setSleep?.(v),
     check: (v, s) => checkIn(v, s.sleepOptions, tx("sn")),
+    restore: (v, s) => restoreIn(v, s.sleepOptions),
   }),
-  buttons: def<Record<string, string>>({ key: "buttons", label: tx("Tuş atamaları"), can: (c, s) => !!c.setButton && !!s.buttons, read: (s) => s.buttons, write: writeButtons, check: checkButtons }),
+  buttons: def<Record<string, string>>({ key: "buttons", label: tx("Tuş atamaları"), can: (c, s) => !!c.setButton && !!s.buttons, read: (s) => s.buttons, write: writeButtons, check: checkButtons, restore: restoreButtons }),
   dongleLight: def<Light>({
     key: "dongleLight",
     label: tx("Alıcı ışığı"),
@@ -143,6 +169,7 @@ export const MOUSE_SETTINGS = {
     read: (s) => s.dongleLight,
     write: async (c, v) => c.setDongleLight?.(v),
     check: (v, s) => checkLight(v, s.dongleLight),
+    restore: restoreWith((v, s) => fitLight(v, s.dongleLight)),
     equal: sameLight,
     latest: true,
   }),
@@ -153,6 +180,7 @@ export const MOUSE_SETTINGS = {
     read: (s) => s.lighting,
     write: async (c, v) => c.setLighting?.(v),
     check: (v, s) => checkLight(v, s.lighting),
+    restore: restoreWith((v, s) => fitLight(v, s.lighting)),
     equal: sameLight,
     latest: true,
   }),
@@ -164,6 +192,7 @@ export const MOUSE_SETTINGS = {
     read: (s) => s.zones,
     write: writeZones,
     check: checkZones,
+    restore: restoreWith((v, s) => v.map((z) => fitLight(z, zoneOf(s.zones, z.zone)))),
     equal: (wrote, got) =>
       wrote.every((z) => {
         const now = zoneOf(got, z.zone);

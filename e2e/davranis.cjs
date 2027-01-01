@@ -4,12 +4,13 @@ const { start, hid } = require("./ortam.cjs");
 const PAGE = `<!doctype html><title>Üretici</title><body style="background:#0a0"><h1>ÜRETİCİ SAYFASI</h1>`;
 const VXE = hid(0x3554, 0xf58a, "VXE R1 Pro Max");
 const KEYBOARD = hid(0x9999, 0x0001, "Deneme Klavye", { usages: [6] });
+const W1 = hid(0x093a, 0x522c, "Wraith W1", { usages: [2] });
 const old = !!process.env.KOK?.endsWith("/uph");
 const garbage = Object.fromEntries(["custom", "kinds", "picks", "colors", "hidden", "known", "photos", "profiles", "macros", "eq", "gate", "auto", "modlar", "hatalar", "fotosuz", "lastcolors", "tema", "pil"].map((k, i) => [`uph.${k}`, [null, 5, "x", { a: { b: 1 } }, [null, 3, { name: 5 }]][i % 5]]));
 start({ name: "davranis", raw: [...VXE, ...KEYBOARD], audio: [{ kind: "audiooutput", deviceId: "a", label: "Kulaklık (HyperX Cloud II) (0951:16a4)" }], storage: process.env.BOZUK ? garbage : {} }).then(async (t) => {
   const problems = [];
   const check = (name, ok, extra = "") => { console.log(ok ? "tamam " : "HATA  ", name, ok ? "" : extra); if (!ok) problems.push(name); };
-  electron.session.fromPartition("persist:ayar-atk").protocol.handle("https", () => new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } }));
+  for (const key of ["atk", "wraith-mouse"]) electron.session.fromPartition(`persist:ayar-${key}`).protocol.handle("https", () => new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } }));
   const text = () => t.js(`document.body.innerText`);
   const has = (s, ms) => t.until(`document.body.innerText.includes(${JSON.stringify(s)})`, ms);
   const press = (s) => t.js(`(() => { const b = [...(document.querySelector("dialog[open]") ?? document).querySelectorAll("button")].find((x) => x.innerText.trim() === ${JSON.stringify(s)} || x.getAttribute("aria-label") === ${JSON.stringify(s)}); b?.click(); return !!b; })()`);
@@ -57,6 +58,16 @@ start({ name: "davranis", raw: [...VXE, ...KEYBOARD], audio: [{ kind: "audiooutp
     await press("EkipmanHub Ayarları");
     await t.wait(800);
     check("kendi sayfasına dönülüyor", !(await text()).includes("Sayfayı yenile"));
+
+    // Ayarı yalnızca üreticisinin sayfasında olan cihazda uygulamanın sekmesi "okunuyor" yazısında kalmaz
+    await press("EkipmanHub");
+    t.send([...VXE, ...KEYBOARD, ...W1]);
+    await t.until(`[...document.querySelectorAll("main ul > li.card")].some((x) => x.innerText.includes("Wraith W1"))`, 6000);
+    await card("Wraith W1");
+    check("Wraith W1'de üreticinin sayfası açıldı", await has("Sayfayı yenile", 9000), await text());
+    await press("EkipmanHub Ayarları");
+    check("Wraith W1'de genel ayarlar da var", await has("DPI, Hz ve sensör", 6000), await text());
+    t.send([...VXE, ...KEYBOARD]);
 
     // Yazı yazarken tuş testi karışmasın
     await press("Testler");

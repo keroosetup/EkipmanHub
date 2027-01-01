@@ -9,6 +9,7 @@ import { LightEditor } from "../parts/LightEditor";
 import { Slider } from "../parts/Slider";
 import { Tabs } from "../parts/Tabs";
 import { actionText, LOD_TEXT, sleepText } from "../text";
+import { WindowsTab } from "./BasicPanel";
 import { DonglePanel, hasDongle } from "./DonglePanel";
 import { DpiEditor } from "./DpiEditor";
 import { ProfilePanel } from "./ProfilePanel";
@@ -20,6 +21,7 @@ const TABS = [
   ["performance", tx("Performans")],
   ["sensor", tx("Sensör")],
   ["buttons", tx("Tuşlar")],
+  ["windows", "Windows"],
   ["profiles", tx("Profiller")],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -50,6 +52,7 @@ export function MousePage({ device, session }: { device: Device; session: MouseS
   return (
     <>
       <Tabs<Tab> tabs={tabs} tab={open} onTab={setTab} />
+      {s.blind && <p className="mt-4 max-w-[75ch] text-[13px] text-dim">{tx("Bu mouse ayarlarını geri bildirmiyor. Burada bu uygulamadan en son yazdığın değerler görünür; hiç yazmadıysan fabrika ayarı varsayılır.")}</p>}
       <div key={open} className="tab-in">
         {open === "general" && <General s={s} {...tools} />}
         {open === "dongle" && <DonglePanel id={device.id} {...tools} />}
@@ -57,6 +60,7 @@ export function MousePage({ device, session }: { device: Device; session: MouseS
         {open === "performance" && <Performance s={s} {...tools} />}
         {open === "sensor" && <Sensor s={s} {...tools} />}
         {open === "buttons" && <Buttons s={s} {...tools} />}
+        {open === "windows" && <WindowsTab kind="mouse" />}
         {open === "profiles" && <ProfilePanel device={device} session={session} />}
       </div>
     </>

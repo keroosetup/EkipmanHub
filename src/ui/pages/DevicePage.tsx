@@ -9,10 +9,9 @@ import { deviceSite, pickOf } from "../../state/devices";
 import { useHub, type LiveSession } from "../../state/hub";
 import { linkState, LINK_TEXT } from "../../state/link";
 import { shownName } from "../../state/names";
-import { connect } from "../../state/sessions";
+import { connect, offersNothing } from "../../state/sessions";
 import { Demo } from "../parts/basic";
 import { Tabs } from "../parts/Tabs";
-import { BasicPanel } from "./BasicPanel";
 import { GenericPage, KindButton } from "./GenericPage";
 import { HeadsetPage } from "./HeadsetPage";
 import { KeyboardPage } from "./KeyboardPage";
@@ -63,7 +62,15 @@ export function DevicePage({ device }: { device: Device }) {
   // Sekmeler yalnızca üreticinin de bir arayüzü varsa görünür.
   const tabs = site && !other && (
     <div className={page ? "mb-3" : "mb-6"}>
-      <Tabs<DeviceTab> tabs={DEVICE_TABS} tab={web ? "maker" : "own"} onTab={(t) => setWeb(t === "maker")} />
+      <Tabs<DeviceTab>
+        tabs={DEVICE_TABS}
+        tab={web ? "maker" : "own"}
+        onTab={(t) => {
+          // Sekmeyi kullanıcı seçti: cihaz sonradan okunamasa da üreticinin sayfası önüne atlamaz.
+          setAsked(true);
+          setWeb(t === "maker");
+        }}
+      />
     </div>
   );
   if (page) {
@@ -146,6 +153,8 @@ function Header({ device, session, name }: PageProps & { name: string }) {
   );
 }
 function Body({ device, session, ...links }: PageProps & Pick<ComponentProps<typeof GenericPage>, "maker" | "onMaker" | "onCommon">) {
+  // Üreticinin sayfası öncelikliyse uygulama bu cihaza hiç bağlanmaz: beklenecek bir okuma yoktur.
+  if (!session && links.maker?.first) return <GenericPage device={device} {...links} />;
   if (!session || session.loading) return <p className="text-dim">{tx("Cihaz okunuyor…")}</p>;
   if (session.error) {
     return (
@@ -156,19 +165,14 @@ function Body({ device, session, ...links }: PageProps & Pick<ComponentProps<typ
       </div>
     );
   }
-  if (session.kind === "none") return <GenericPage device={device} {...links} />;
   // Ortak alıcıdaki bazı mouse'lar yalnızca modelini ve pilini okutur.
   const locked = sharkReceiver(device) && session.kind === "mouse" && !session.status.dpiLimits;
+  if (session.kind === "none" || (offersNothing(session) && !locked)) return <GenericPage device={device} {...links} />;
   return (
     <>
       {device.demo && <p className="mb-5 text-amber">{tx("Bu sanal bir cihaz. Buradaki değişiklikler gerçek donanımına yazılmaz.")}</p>}
       {locked && <p className="mb-5 max-w-[70ch] text-amber">{tx("Bu mouse'un DPI ve tuş ayarlarını Windows yalnızca üreticinin kendi programına açıyor. Buradan modeli ve pili görürsün.")}</p>}
       {session.kind === "mouse" ? <MousePage device={device} session={session} /> : <KeyboardPage device={device} session={session} />}
-      {locked && (
-        <div className="mt-8">
-          <BasicPanel kind="mouse" />
-        </div>
-      )}
     </>
   );
 }

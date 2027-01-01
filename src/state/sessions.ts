@@ -12,7 +12,7 @@ import { trouble } from "./log";
 import { profileFits, type Profile } from "./profiles";
 import { KEYBOARD_SETTINGS } from "./settings/keyboard";
 import { MOUSE_SETTINGS } from "./settings/mouse";
-import { same, type Setting } from "./settings/setting";
+import { same, type Restored, type Setting } from "./settings/setting";
 import { saved } from "./storage";
 
 /* ---- Oturum kaydı ---- */
@@ -210,18 +210,26 @@ async function loadKeys(id: string): Promise<void> {
 /* ---- Ayar yazma: yazılır, geri okunur ve yalnızca okunan değer eşleşirse "doğrulandı" denir ---- */
 type AnySetting = Setting<unknown, unknown>;
 const settingsOf = (x: LiveSession): Readonly<Record<string, AnySetting | undefined>> => (x.kind === "mouse" ? MOUSE_SETTINGS : KEYBOARD_SETTINGS) as unknown as Record<string, AnySetting>;
+/** Sürücü cihazı tanıyor ama değiştirilebilecek hiçbir ayar sunmuyor: yalnızca adı, bazen de pili okunuyor. Uyuyan cihaz bundan sayılmaz. */
+export function offersNothing(x: LiveSession): boolean {
+  if (x.kind === "none" || !x.client || x.status.online === false) return false;
+  const { client, status } = x;
+  if (x.kind === "keyboard" && (x.client.readKey || x.client.readKeys || x.client.setKeyColor)) return false;
+  return !Object.values(settingsOf(x)).some((s) => s?.can(client, status));
+}
 const notConnected = (): PlainError => new PlainError(tx("Cihaz bağlı değil."));
 const isBlind = (got: unknown): boolean => (Array.isArray(got) ? got.some(isBlind) : isDict(got) && got.blind === true);
-function verdict(s: AnySetting, value: unknown, before: unknown, got: unknown): Outcome {
+function verdict(s: AnySetting, value: unknown, before: unknown, got: unknown, blind: boolean): Outcome {
   // Tuş atamasında yalnızca değişen tuşlar verilir; geri kalanı eskisi gibi olmalıdır.
   const wanted = s.key === "buttons" && isDict(before) && isDict(value) ? { ...before, ...value } : value;
   const ok = s.equal && value && got ? s.equal(value, got) : same(wanted, got);
-  if (ok) return { state: "verified", ...(isBlind(got) ? { blind: true } : {}) };
+  if (ok) return { state: "verified", ...(blind || isBlind(got) ? { blind: true } : {}) };
   const note = got == null ? null : (s.explain?.(value, got) ?? null);
   return { state: "mismatch", got: typeof got === "object" ? tx("farklı") : String(got), ...(note ? { note } : {}) };
 }
 const turns = new Map<string, number>();
-export function applySetting(id: string, key: string, value: unknown): Promise<boolean> {
+/** loose: yedekten dönen değer seçeneklerde yok; kabul edip etmeyeceğine sürücü karar verir. */
+export function applySetting(id: string, key: string, value: unknown, loose = false): Promise<boolean> {
   setOutcome(id, key, { state: "busy" });
   const lane = `${id} ${key}`;
   const turn = (turns.get(lane) ?? 0) + 1;
@@ -239,7 +247,7 @@ export function applySetting(id: string, key: string, value: unknown): Promise<b
     }
     const { client } = x;
     try {
-      const outcome = await withTimeout(write(id, client, x.status, s, value), WRITE_LIMIT, silent);
+      const outcome = await withTimeout(write(id, client, x.status, s, value, loose), WRITE_LIMIT, silent);
       setOutcome(id, key, outcome);
       return outcome.state === "verified";
     } catch (e) {
@@ -252,14 +260,15 @@ export function applySetting(id: string, key: string, value: unknown): Promise<b
     }
   });
 }
-async function write(id: string, client: MouseClient | KeyboardClient, before: MouseState | KeyboardState, s: AnySetting, value: unknown): Promise<Outcome> {
+async function write(id: string, client: MouseClient | KeyboardClient, before: MouseState | KeyboardState, s: AnySetting, value: unknown, loose: boolean): Promise<Outcome> {
   if (!s.can(client, before)) throw new PlainError(tx("Bu cihaz bu ayarı desteklemiyor."));
-  const problem = s.check(value, before);
+  const problem = loose ? null : s.check(value, before);
   if (problem) throw new PlainError(problem);
   await s.write(client, value, before);
   const status = (await (s.refresh ? s.refresh(client, before) : readStatus(client))) as MouseState | KeyboardState;
   setStatus(id, status);
-  return verdict(s, value, s.read(before), s.read(status));
+  const unread = "dpi" in status && (!!status.blind || !!status.unread?.includes(s.key));
+  return verdict(s, value, s.read(before), s.read(status), unread);
 }
 
 /** Alıcının ekran resimleri: gönderirken araya başka komut girmesin diye cihazın kendi sırasında çalışır. */
@@ -366,13 +375,25 @@ export function applyKeys(id: string, ids: readonly string[], change: KeyChange 
 }
 
 /* ---- Profiller ---- */
+/** Işığını bildirmeyen cihazda henüz seçilmemiş mod yedeğe yazılmaz: geri yüklenecek bir şey yoktur. */
+function worthSaving(value: unknown): unknown {
+  const empty = (x: unknown): boolean => isDict(x) && "modes" in x && x.mode == null;
+  if (Array.isArray(value)) {
+    const list = value.filter((x) => !empty(x));
+    return list.length || !value.length ? list : undefined;
+  }
+  return value == null || empty(value) ? undefined : value;
+}
 export function snapshot(id: string, name: string): Profile | null {
   const s = getHub();
   const x = s.sessions[id];
   const d = deviceById(s, id);
   if (!x?.client || !d) return null;
   const settings: Record<string, unknown> = {};
-  for (const [key, def] of Object.entries(settingsOf(x))) if (def?.can(x.client, x.status)) settings[key] = structuredClone(def.read(x.status));
+  for (const [key, def] of Object.entries(settingsOf(x))) {
+    const value = def?.can(x.client, x.status) ? worthSaving(def.read(x.status)) : undefined;
+    if (value !== undefined) settings[key] = structuredClone(value);
+  }
   return {
     format: "uph-profile",
     version: 1,
@@ -397,7 +418,13 @@ export async function applyProfile(id: string, profile: Profile): Promise<{ done
     const def = defs[key];
     if (!now?.client) throw notConnected();
     if (!def || value == null || !def.can(now.client, now.status)) continue;
-    if (same(def.read(now.status), value) || (await applySetting(id, key, value))) done++;
+    if (same(def.read(now.status), value)) {
+      done++;
+      continue;
+    }
+    const back: Restored<unknown> = def.restore ? (def.restore(value, now.status) ?? { value }) : { value };
+    const ok = back.value === null || (await applySetting(id, key, back.value, back.loose));
+    if (ok && !back.partial) done++;
     else failed.push(def.label);
   }
   const wanted = profile.keys;

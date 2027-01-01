@@ -14,7 +14,7 @@ export function DpiEditor({ s, session, set, can }: MouseTools & { s: MouseState
   const real = readStages(s);
   const realSign = signOf(real);
   const [stages, setStages] = useState(real);
-  const [split, setSplit] = useState(() => real.some((t) => t.x !== t.y));
+  const [split, setSplit] = useState(() => !!s.separateAxes && real.some((t) => t.x !== t.y));
   // Cihazdan yeni tablo okunduysa ekrandaki taslak onunla değişir.
   const [known, setKnown] = useState(realSign);
   if (known !== realSign) {

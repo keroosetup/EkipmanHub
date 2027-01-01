@@ -19,7 +19,7 @@ const ours = (mode: string): string => MODE[mode] ?? mode;
 const theirs = (mode: string | null): string | null => (mode == null ? null : (BACK.get(mode) ?? mode));
 const ZONE: Record<string, string> = {
   Receiver: "Alıcı", Logo: "Logo", "Scroll wheel": "Tekerlek", "Scroll Wheel": "Tekerlek", Wheel: "Tekerlek", Mouse: "Mouse", Base: "Taban", "Charging dock": "Şarj istasyonu",
-  Underglow: "Alt ışık", "Left side": "Sol yan", "Right side": "Sağ yan", "DPI indicator": "DPI göstergesi", Primary: "Ana ışık", Front: "Ön", Back: "Arka", Middle: "Orta", Side: "Yan", All: "Tamamı",
+  Underglow: "Alt ışık", "Left side": "Sol yan", "Right side": "Sağ yan", "DPI indicator": "DPI göstergesi", Primary: "Ana ışık", Front: "Ön", Back: "Arka", Middle: "Orta", Side: "Yan", All: "Tamamı", Bottom: "Alt", Top: "Üst", Left: "Sol", Right: "Sağ", Outline: "Çevre", "Click reaction": "Tıklama tepkisi",
 };
 const zoneName = (z: MouseLighting): string => ZONE[z.zone] ?? z.zone;
 

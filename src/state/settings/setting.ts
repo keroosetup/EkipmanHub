@@ -17,9 +17,29 @@ export interface Setting<Client, State, Value = unknown> {
   explain?(wrote: Value, got: Value): string | null;
   /** Yazdıktan sonra yalnızca bu ayarı geri okur; verilmezse bütün durum okunur. */
   refresh?(client: Client, state: State): Promise<State>;
+  /**
+   * Yedekten dönerken: yedekteki değerin bu cihaza şimdi yazılabilen bölümü. Yedekteki değer listede olmayabilir
+   * (üreticinin programıyla atanmış özel tuş, 3 dakikalık uyku); bir parça yazılamıyor diye kalanı geri dönmesin.
+   */
+  restore?(value: unknown, state: State): Restored<Value> | null;
   /** Arka arkaya gelen değişikliklerden yalnızca sonuncusu yazılır. */
   latest?: boolean;
 }
+export interface Restored<Value> {
+  /** null: yazılacak bir şey kalmadı. */
+  value: Value | null;
+  /** Bir parçası bu cihaza geri yazılamıyor. */
+  partial?: boolean;
+  /** Seçeneklerde yok ama aralığın içinde: son sözü sürücü söyler. */
+  loose?: boolean;
+}
+export const restoreWith =
+  <Value, State>(fit: (value: Value, state: State) => Value) =>
+  (v: unknown, s: State): Restored<Value> | null =>
+    v && typeof v === "object" ? { value: fit(v as Value, s) } : null;
+/** Listede olmayan ama listenin aralığında kalan tam sayı geri yazılabilir. */
+export const restoreIn = (v: unknown, list: readonly number[] | undefined): Restored<number> | null =>
+  typeof v === "number" && Number.isInteger(v) && list?.length && v >= Math.min(...list) && v <= Math.max(...list) ? { value: v, loose: !list.includes(v) } : null;
 export const checkFlag = (v: unknown): string | null => (typeof v === "boolean" ? null : tx("Değer açık/kapalı olmalı."));
 export const checkIn = (v: unknown, list: readonly number[] | undefined, unit: string): string | null =>
   typeof v === "number" && list?.includes(v) ? null : tx("Bu cihaz yalnızca şu değerleri kabul eder: {0} {1}.", (list ?? []).join(", "), unit);

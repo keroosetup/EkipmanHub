@@ -1,8 +1,8 @@
 import { tx } from "../../shared/i18n";
 import { isDict } from "../../shared/parse";
 import type { DeadZone, KeyboardClient, KeyboardLight, KeyboardState, SocdMode, SocdPair } from "../../shared/types";
-import { checkLight, explainLight, sameLight } from "./light";
-import { checkFlag, checkIn, type Setting } from "./setting";
+import { checkLight, explainLight, fitLight, sameLight } from "./light";
+import { checkFlag, checkIn, restoreIn, restoreWith, type Setting } from "./setting";
 
 type K<V> = Setting<KeyboardClient, KeyboardState, V>;
 const def = <V>(d: K<V>): K<V> => d;
@@ -37,6 +37,7 @@ export const KEYBOARD_SETTINGS = {
     read: (s) => s.sleepSeconds,
     write: async (c, v) => c.setSleep?.(v),
     check: (v, s) => checkIn(v, s.sleepOptions, tx("sn")),
+    restore: (v, s) => restoreIn(v, s.sleepOptions),
   }),
   deadZone: def<DeadZone>({
     key: "deadZone",
@@ -54,6 +55,7 @@ export const KEYBOARD_SETTINGS = {
     read: (s) => s.light,
     write: async (c, v) => c.setLight?.(v),
     check: (v, s) => checkLight(v, s.light),
+    restore: restoreWith((v, s) => fitLight(v, s.light)),
     equal: sameLight,
     explain: explainLight,
     latest: true,

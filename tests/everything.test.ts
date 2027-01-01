@@ -400,7 +400,9 @@ test("ortak Logitech alıcısı mouse sayılır, mouse zaten takılıysa klavye 
   const kinds = (...l: ReturnType<typeof r>[]) => allDevices({ ...b, raw: l.flat() }).map((d) => [d.vendorId, d.category]);
   expect(kinds(r(0x046d, 0xc547, "USB Receiver"))).toEqual([[0x046d, "mouse"]]);
   expect(new Map(kinds(r(0x046d, 0xc547, "USB Receiver"), r(0x373b, 0x1015, "ATK F1 PRO MAX")) as [number, string][]).get(0x046d)).toBe("keyboard");
-  expect(kinds(r(0x0b05, 0x1a85, "ROG Azoth"))).toEqual([[0x0b05, "keyboard"]]);
+  // Sürücü kitaplığında mouse diye geçen klavyeler.
+  for (const [vendorId, productId, product] of [[0x0b05, 0x1a85, "ROG Azoth"], [0x31e3, 0x1322, "Wooting 60HE+"], [0x1caa, 0x0806, ""], [0x3879, 0x0806, "K-001"], [0x1a2c, 0x9605, "USB Device"]] as const)
+    expect(kinds(r(vendorId, productId, product))).toEqual([[vendorId, "keyboard"]]);
 });
 
 test("mikrofonlar tanınır, kol ve paketler elenir; markaların mousepad, fan ve ses kartı görünmez", async () => {

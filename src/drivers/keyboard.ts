@@ -7,6 +7,7 @@ import { atkConfig, atkState, type AtkLight } from "./atk";
 import { keyBridge, type KeyBridge } from "./key-bridges";
 import { arrange } from "./key-layout";
 import { Library } from "./library";
+import { lastWritten, remember, type LastWritten } from "./last-written";
 import { lightBridge, type LightBridge } from "./light-bridges";
 import { effectNames } from "./light-names";
 import { modeLimit, type ModeLimit } from "./mode-limit";
@@ -14,6 +15,7 @@ import { VIA_CHANNELS, VIA_LIGHT, viaLight, viaUnhandled, type ViaChannel } from
 
 const SLEEPS = [60, 180, 300, 600, 1800, 65535];
 const SAVE_DELAY = 700;
+const RAZER = "Razer";
 const DEFAULT_TRAVEL: Range = { min: 0.1, max: 3.3, step: 0.05 };
 const DEFAULT_TRIGGER: Range = { min: 0.05, max: 2, step: 0.05 };
 
@@ -24,6 +26,8 @@ export class KeyboardAdapter {
   /** Tuş tuş okuyup yazan sürücü (ATK ailesi). */
   private readonly perKey: boolean;
   private readonly limit: ModeLimit;
+  private readonly memory: LastWritten;
+  private readonly keep: (() => void) | null;
   readonly client: KeyboardClient;
   private matrix: number[][] | null = null;
   private atk: AtkLight | null = null;
@@ -43,6 +47,8 @@ export class KeyboardAdapter {
     this.isVia = this.lib.has("readSwitchMatrix");
     this.perKey = this.lib.has("readKeyTravel", "readKeyRapidTrigger", "readKeymap");
     this.limit = modeLimit(this.lib.device);
+    this.memory = lastWritten(this.lib.device);
+    this.keep = remember(raw, this.lib.device);
     this.client = this.build();
   }
 
@@ -146,9 +152,13 @@ export class KeyboardAdapter {
     const level = st.brightness;
     const effects = effectNames(st.lightingEffects ?? []);
     if (!level || !effects.length || !this.lib.has("setLightingEffect", "setBrightness")) return null;
+    // Razer klavyeler hangi efektin çalıştığını söylemez: son seçilen gösterilir.
+    const blind = st.brand === RAZER;
+    const last = this.memory.get().light;
     return {
       modes: effects.map((f) => f.name),
-      mode: effects.find((f) => f.id === st.lightingEffect)?.name ?? null,
+      mode: effects.find((f) => (blind ? f.name === last : f.id === st.lightingEffect))?.name ?? null,
+      ...(blind ? { blind: true } : {}),
       color: null,
       brightness: Math.round(((level.value - level.min) / Math.max(1, level.max - level.min)) * 100),
     };
@@ -208,13 +218,17 @@ export class KeyboardAdapter {
     if (this.lamp) {
       await this.lamp.write(l);
       if (this.lamp.save) this.saveSoon();
+      this.keep?.();
       return;
     }
     if (!this.lib.has("setLightingEffect", "setBrightness")) throw new PlainError(tx("Bu klavyenin ışığı buradan değişmiyor."));
     const st = await this.lib.call<KeyboardStatus>("readStatus");
     const effect = effectNames(st.lightingEffects ?? []).find((x) => x.name === l.mode);
     const level = st.brightness;
-    if (effect && effect.id !== st.lightingEffect) await this.lib.call("setLightingEffect", effect.id);
+    if (effect && effect.id !== st.lightingEffect) {
+      await this.lib.call("setLightingEffect", effect.id);
+      if (st.brand === RAZER) this.memory.set({ light: effect.name });
+    }
     if (level && l.brightness != null) await this.lib.call("setBrightness", Math.round(level.min + (l.brightness / 100) * (level.max - level.min)));
   }
 

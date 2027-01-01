@@ -10,6 +10,7 @@ import { LightEditor } from "../parts/LightEditor";
 import { Slider } from "../parts/Slider";
 import { Tabs } from "../parts/Tabs";
 import { sleepText } from "../text";
+import { WindowsTab } from "./BasicPanel";
 import { KeyBoard } from "./KeyBoard";
 import { ProfilePanel } from "./ProfilePanel";
 
@@ -18,6 +19,7 @@ const TABS = [
   ["advanced", "SOCD"],
   ["light", tx("Aydınlatma")],
   ["performance", tx("Performans")],
+  ["windows", "Windows"],
   ["profiles", tx("Profiller")],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -66,6 +68,7 @@ export function KeyboardPage({ device, session }: { device: Device; session: Key
         {open === "advanced" && <Socd labels={labels} picked={picked} setPicked={setPicked} {...tools} />}
         {open === "light" && <Lighting picked={picked} {...tools} />}
         {open === "performance" && <Performance {...tools} />}
+        {open === "windows" && <WindowsTab kind="keyboard" />}
         {open === "profiles" && <ProfilePanel device={device} session={session} />}
       </div>
     </>
