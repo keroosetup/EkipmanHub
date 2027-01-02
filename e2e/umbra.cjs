@@ -1,0 +1,41 @@
+// AsiaHorse Umbra hub sayfası: gerçek hub gibi davranan sanal hub'la; sonra hub yokken örnek görünüm.
+const fs = require("node:fs"), path = require("node:path");
+const { start } = require("./ortam.cjs");
+const page = `${fs.readFileSync(path.join(__dirname, "../tests/sanal-umbra.js"), "utf8").replace("export function", "function")}
+  window.__umbra = makeUmbra();
+  Object.defineProperty(navigator, "hid", { configurable: true, value: { getDevices: async () => [...window.__umbra.devices], addEventListener() {}, removeEventListener() {} } });`;
+start({ name: "umbra", products: false, page, size: [1280, 1000], storage: { "uph.demo": true } }).then(async (t) => {
+  let bad = 0;
+  const check = (name, ok, extra = "") => { console.log(ok ? "tamam " : "HATA  ", name, ok ? "" : extra); if (!ok) bad++; };
+  const text = () => t.js(`document.querySelector("main").innerText`);
+  const press = async (s) => { await t.js(`[...document.querySelectorAll("main button")].find((b) => (b.innerText.trim() || b.title) === ${JSON.stringify(s)})?.click()`); await t.wait(250); };
+  const port = async (n) => { await t.js(`document.querySelectorAll('[role=group][aria-label="Portlar"] button')[${n - 1}].click()`); await t.wait(150); };
+  const world = () => t.js(`(({ log, errors, fan, fanSoftware, frame, frames }) => ({ log, errors, fan, fanSoftware, frame, frames }))(window.__umbra)`);
+  await t.js(`document.querySelector('header button[title="Kasa ve fanlar"]').click()`);
+  await t.wait(700);
+  check("hub ve portlar görünüyor", (await text()).includes("5 port dolu, 94 ışık"), await text());
+  check("seçmeden hiçbir şey değişmedi", (await world()).log.join() === "00,01 ff", (await world()).log.join());
+  await press("Gökkuşağı");
+  check("efekt çalışıyor", await t.until(`window.__umbra.frames > 10`, 9000));
+  await port(4); await press("Sabit renk"); await press("#ff2d2d");
+  await t.wait(600);
+  let w = await world();
+  check("yalnızca 4. port kırmızı, ötekiler gökkuşağı", w.frame.slice(24, 40).every((c) => c[0] > 150 && c[1] < 60) && w.frame.slice(0, 12).some((c) => c[2] > 100), JSON.stringify(w.frame.slice(24, 27)));
+  await port(7); await port(4); await press("Koşan ışık"); await press("#00a2ff"); await t.wait(500);
+  await press("Dengeli"); w = await world();
+  check("fan hızı yazıldı", w.fanSoftware && w.fan === 60, JSON.stringify([w.fanSoftware, w.fan]));
+  check("hub'a yanlış hiçbir şey gitmedi", !w.errors.length && w.log.filter((c) => c === "fd 01").length === 1, JSON.stringify(w.errors));
+  await t.shot("/tmp/arka/umbra.png");
+  await press("Anakart yönetsin");
+  check("fanlar anakarta geri verildi", !(await world()).fanSoftware);
+  await t.js(`window.__umbra.devices.length = 0`); t.send([{ vendorId: 1, productId: 2, product: "x", usagePage: 1, usage: 6, path: "a" }]);
+  check("hub çıkınca açıklama", await t.until(`document.querySelector("main").innerText.includes("bulunamadı")`, 7000), await text());
+  await press("Örnek Umbra hub ile gez");
+  check("örnek hub açılıyor", (await text()).includes("Örneği kapat"), await text());
+  await press("Örneği kapat");
+  check("örnek kapanıyor", (await text()).includes("bulunamadı"));
+  const m = t.messages.filter((x) => !/ERR_|Failed to load/.test(x));
+  check("konsolda hata yok", !m.length, m.join(" | "));
+  console.log(bad ? "BAŞARISIZ" : "HEPSİ TAMAM");
+  process.exit(bad ? 1 : 0);
+}).catch((e) => { console.error(e); process.exit(1); });

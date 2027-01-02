@@ -1,4 +1,5 @@
 [
+ {"surum":"2.1.11","tarih":"2027-01-02","notlar":["AsiaHorse Umbra hub desteği: 10 portun her birine ayrı renk ve efekt (sabit, nefes, gökkuşağı, renk geçişi, koşan ışık), parlaklık, hız ve yön.","Umbra hub'a bağlı fanların hızı da \"Kasa ve fanlar\" sayfasından değişiyor; istersen anakarta geri verebilirsin."]},
  {"surum":"2.1.10","tarih":"2027-01-02","notlar":["Yeni Kasa ışıkları sayfası: Windows'un ortak ışık standardını destekleyen fan, hub ve anakartların rengi, parlaklığı ve efekti uygulamadan değişiyor"]},
  {"surum":"2.1.9","tarih":"2027-01-02","notlar":["Uygulamanın arka planına kendi fotoğrafını ekleyebilirsin: Program ayarları, Arka plan. Fotoğraf yalnızca bilgisayarında kalır"]},
  {"surum":"2.1.8","tarih":"2027-01-02","notlar":["Aynı modelden iki cihaz takılıysa ve ayırt edilemiyorsa uygulama bunu söylüyor","Aynı numarayı kullanan iki marka birlikte takılıyken ayar yalnızca adı tutan cihaza gidiyor","Seri numarasını kendisi bildirmeyen cihazlarda numara Windows'un cihaz ağacından okunuyor, eski seçimlerin korunuyor"]},

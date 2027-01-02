@@ -1,8 +1,10 @@
 import { retryCase, setCaseLight, useCase, type CaseMode } from "../../lights/case-lights";
 import { tx } from "../../shared/i18n";
+import { setDemoHub, useUmbra } from "../../lights/umbra-state";
 import { Caps, Row, type Option } from "../parts/basic";
 import { ColorInput, Swatches } from "../parts/LightEditor";
 import { Slider } from "../parts/Slider";
+import { UmbraPanel } from "./UmbraPanel";
 
 const MODES: readonly Option<CaseMode>[] = [
   { value: "own", label: tx("Kendi ışığı") },
@@ -14,17 +16,22 @@ const MODES: readonly Option<CaseMode>[] = [
 /** Fan, hub, anakart ve diğer kasa parçalarının ışığı: hepsi birlikte tek renge boyanır. */
 export function CasePage() {
   const { found, mode, color, brightness, failed } = useCase();
+  const umbra = useUmbra((s) => !!s.leds);
   return (
     <>
-      <h1 className="text-2xl font-semibold">{tx("Kasa ışıkları")}</h1>
-      <p className="mt-1 mb-5 text-dim">{tx("Fan, hub ve anakartın ışığı. Fan hızı buradan değişmez.")}</p>
-      {!found ? (
+      <h1 className="text-2xl font-semibold">{tx("Kasa ve fanlar")}</h1>
+      <p className="mt-1 mb-5 text-dim">{tx("Fan, hub ve anakartın ışığı. AsiaHorse Umbra hub'da fan hızı da buradan değişir.")}</p>
+      <UmbraPanel />
+      {umbra && !found?.length ? null : !found ? (
         <p className="text-dim">{tx("Kasa parçaları aranıyor…")}</p>
       ) : found.length === 0 ? (
         <div className="max-w-[70ch] rounded-lg bg-tray p-6">
           <h2 className="font-semibold">{tx("Uygulamanın yönetebileceği bir kasa ışığı bulunamadı")}</h2>
-          <p className="mt-2 text-dim">{tx("Yalnızca bilgisayara USB ile bağlı olan ve Windows'un ortak ışık standardını destekleyen parçalar çıkar. Yalnızca kumandayla çalışan fan hub'ını hiçbir program göremez.")}</p>
+          <p className="mt-2 text-dim">{tx("AsiaHorse Umbra hub ve Windows'un ortak ışık standardını destekleyen, bilgisayara USB ile bağlı parçalar çıkar. Yalnızca kumandayla çalışan fan hub'ını hiçbir program göremez.")}</p>
           <p className="mt-2 text-dim">{tx("Parçan destekliyorsa Windows Ayarları, Kişiselleştirme, Dinamik Aydınlatma bölümünde de görünür. Orada varsa ama burada yoksa bize bildir.")}</p>
+          <button type="button" className="cap mt-4" onClick={() => setDemoHub(true)}>
+            {tx("Örnek Umbra hub ile gez")}
+          </button>
         </div>
       ) : (
         <>

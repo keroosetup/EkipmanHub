@@ -17,7 +17,7 @@ start({ name: "kasa", products: false, page, storage: { "uph.demo": true } }).th
   const text = () => t.js(`document.querySelector("main").innerText`);
   const press = (s) => t.js(`[...document.querySelectorAll("main button")].find((b) => (b.innerText.trim() || b.title) === ${JSON.stringify(s)})?.click()`);
   const last = () => t.js("JSON.stringify((window.__gitti ?? []).at(-1) ?? null)");
-  await t.js(`document.querySelector('header button[title="Kasa ışıkları"]').click()`);
+  await t.js(`document.querySelector('header button[title="Kasa ve fanlar"]').click()`);
   await t.wait(600);
   check("hub listede", (await text()).includes("Deneme Fan Hub") && (await text()).includes("24 ışık"), await text());
   check("seçmeden hiçbir şey yazılmadı", (await last()) === "null", await last());

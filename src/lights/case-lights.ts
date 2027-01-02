@@ -4,6 +4,7 @@ import { errorText } from "../shared/errors";
 import { trouble } from "../state/log";
 import { saved } from "../state/storage";
 import { isLampArray, LampArray } from "./lamp-array";
+import { scanUmbra } from "./umbra-state";
 
 /** own: cihazın kendi ışığı; uygulama hiçbir şey yazmaz. */
 export type CaseMode = "own" | "still" | "breathe" | "cycle" | "off";
@@ -84,6 +85,7 @@ export const retryCase = (): void => apply(true);
 let scanning: Promise<void> = Promise.resolve();
 /** Takılan ve çıkan parçalar. Kullanıcı daha önce bir ışık seçtiyse yeni takılana da uygulanır. */
 export function scanCase(): Promise<void> {
+  void scanUmbra();
   scanning = scanning.then(async () => {
     const list = (await navigator.hid?.getDevices().catch(() => [])) ?? [];
     const next: LampArray[] = [];
