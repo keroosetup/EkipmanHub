@@ -1,3 +1,4 @@
+import { scanCase } from "../lights/case-lights";
 import { adopt, type Records } from "./adopt";
 import { ensureAudio, restSound, startEngine } from "../sound/engine";
 import { audioDevices, micDevices } from "../shared/audio-devices";
@@ -34,6 +35,7 @@ function onDeviceList(raw: readonly RawHid[]): void {
   moveRecords();
   dropWrongPicks(allDevices(getHub()));
   const now = allDevices(getHub());
+  void scanCase();
   const present = new Set(now.map((d) => d.id));
   closeMissing(present);
   const { view } = getHub();

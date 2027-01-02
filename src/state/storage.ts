@@ -121,6 +121,12 @@ export const saved = {
   macros: slot<Macro[]>("uph.macros", [], listOf(asMacro)),
   version: slot("uph.version", "", asText),
   theme: slot<Theme>("uph.tema", "dark", oneOf("light", "dark", "system")),
+  /** Kasa parçalarının ışığı. */
+  caseLight: slot<{ mode: "own" | "still" | "breathe" | "cycle" | "off"; color: string; brightness: number }>("uph.kasa", { mode: "own", color: "#ffffff", brightness: 100 }, (x) => {
+    const mode = isDict(x) ? oneOf("own", "still", "breathe", "cycle", "off")(x.mode) : undefined;
+    if (!isDict(x) || !mode) return undefined;
+    return { mode, color: typeof x.color === "string" && COLOR.test(x.color) ? x.color : "#ffffff", brightness: Math.min(100, Math.max(5, asNumber(x.brightness) ?? 100)) };
+  }),
   /** Arka plan fotoğrafının belirginliği, yüzde. */
   backdrop: slot("uph.arkaplan", 45, (x) => {
     const n = asNumber(x);

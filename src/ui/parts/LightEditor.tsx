@@ -11,7 +11,7 @@ import { Slider } from "./Slider";
 const PALETTE = ["#ffffff", "#ff2d2d", "#ff7a00", "#ffd000", "#38d430", "#00e5c0", "#00a2ff", "#2b4dff", "#8a3dff", "#ff3dc8"];
 const KEEP = 5;
 const SETTLE = 600;
-function Swatches({ value, onPick }: { value: string; onPick(color: string): void }) {
+export function Swatches({ value, onPick }: { value: string; onPick(color: string): void }) {
   const [recent, setRecent] = useState(() => saved.lastColors.get());
   const seen = useRef(value.toLowerCase());
   const color = value.toLowerCase();

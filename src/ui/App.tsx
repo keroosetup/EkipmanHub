@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { tx } from "../shared/i18n";
 import { useHub, type View } from "../state/hub";
 import { notPlugged } from "../state/known";
+import { CasePage } from "./pages/CasePage";
 import { CatalogPage } from "./pages/CatalogPage";
 import { DevicePage } from "./pages/DevicePage";
 import { HomePage } from "./pages/HomePage";
@@ -45,6 +46,7 @@ function Page({ view }: { view: Exclude<View, { page: "home" }> }): ReactNode {
   if (view.page === "tests") return <TestsPage />;
   if (view.page === "catalog") return <CatalogPage />;
   if (view.page === "macros") return <MacroPage />;
+  if (view.page === "case") return <CasePage />;
   return <DeviceView id={view.id} />;
 }
 function DeviceView({ id }: { id: string }) {

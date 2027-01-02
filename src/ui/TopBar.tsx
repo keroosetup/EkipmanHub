@@ -1,4 +1,4 @@
-import { LayoutGrid, ListVideo, Settings, Stethoscope, X, type LucideIcon } from "lucide-react";
+import { Fan, LayoutGrid, ListVideo, Settings, Stethoscope, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { tx } from "../shared/i18n";
 import type { Device } from "../shared/types";
@@ -9,9 +9,10 @@ import { ProblemDialog } from "./dialogs/Report";
 import { SettingsMenu } from "./SettingsMenu";
 import { useDevices } from "./use-devices";
 
-const PAGES: readonly (readonly ["tests" | "macros" | "catalog", string, LucideIcon])[] = [
+const PAGES: readonly (readonly ["tests" | "macros" | "case" | "catalog", string, LucideIcon])[] = [
   ["tests", tx("Testler"), Stethoscope],
   ["macros", tx("Makrolar"), ListVideo],
+  ["case", tx("Kasa ışıkları"), Fan],
   ["catalog", tx("Markalar"), LayoutGrid],
 ];
 const iconClass = (on: boolean): string => `icon grid size-9 cursor-pointer place-items-center rounded-md ${on ? "bg-cap text-teal" : "text-dim hover:bg-cap/60 hover:text-legend"}`;

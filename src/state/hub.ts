@@ -28,7 +28,7 @@ export type LiveSession = SessionBase &
   ({ kind: "mouse"; client: MouseClient | null; status: MouseState } | { kind: "keyboard"; client: KeyboardClient | null; status: KeyboardState } | { kind: "none"; client: null; status: null });
 export type Sessions = Readonly<Record<string, LiveSession | undefined>>;
 
-export type View = { page: "home" } | { page: "device"; id: string } | { page: "tests" } | { page: "catalog" } | { page: "macros" };
+export type View = { page: "home" } | { page: "device"; id: string } | { page: "tests" } | { page: "catalog" } | { page: "macros" } | { page: "case" };
 export interface Notice {
   text: string;
   tone: "ok" | "bad";
