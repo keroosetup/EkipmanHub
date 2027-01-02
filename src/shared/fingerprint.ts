@@ -4,7 +4,8 @@ import type { RawHid } from "./types";
 /*
  * Cihazın kalıcı kimliği. Listede, seçimlerde ve kayıtlarda TEK anahtar budur. Öncelik:
  *   1. seri numarası             "046d:c092:2058"
- *   2. yolda yazan seri numarası "046d:c092:2058" (USB\…\SERİ, FTDIBUS\…+SERİ, Bluetooth adresi)
+ *   2. yolda yazan seri numarası "046d:c092:2058" (USB\…\SERİ, FTDIBUS\…+SERİ, Bluetooth adresi);
+ *      arayüzün kendi yolunda yoksa üst düğümünkü (electron/parent-serial.ts)
  *   3. üretici ve ürün adı       "373b:1040:~atk~atkrs7air"
  * Numara (VID:PID) tek başına kimlik değildir: aynı çipi birçok marka kullanır. Windows'un geçici örnek kimliği
  * (içinde & geçen) hiç kullanılmaz: yuvaya göre değişir.
@@ -43,10 +44,39 @@ export function readInstance(path: string | undefined): Instance | null {
 }
 
 const flat = (text: string | undefined): string => (text ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+/** Yazım farkı ve noktalama dışında aynı ve boş olmayan iki ad. */
+export const sameText = (a: string | undefined, b: string | undefined): boolean => flat(a) !== "" && flat(a) === flat(b);
 export type Prints = UsbId & Pick<RawHid, "serialNumber" | "path" | "manufacturer" | "product">;
 export function deviceFingerprint(d: Prints): string {
   const serial = realSerial(d.serialNumber) || readInstance(d.path)?.serial;
   return `${usbKey(d)}:${serial ?? `~${flat(d.manufacturer)}~${flat(d.product)}`}`;
+}
+/** Bileşik cihazın tek bir işlevi (arayüzü): cihazın kimliği + ":mi_01". Listede kullanılmaz, arayüzleri ayırmak içindir. */
+export function partFingerprint(d: Prints & Pick<RawHid, "interface">): string {
+  const part = readInstance(d.path)?.interface ?? d.interface ?? -1;
+  return `${deviceFingerprint(d)}${part < 0 ? "" : `:mi_${part.toString(16).padStart(2, "0")}`}`;
+}
+const HID_PATH = /^\\\\[?.]\\(.+)#\{[^{}]*\}[^#]*$/;
+/** "\\?\hid#vid_…&mi_00#7&1a…#{…}" → "HID\VID_…&MI_00\7&1A…" */
+export const instanceOf = (path: string | undefined): string | null => HID_PATH.exec(path ?? "")?.[1]?.replaceAll("#", "\\").toUpperCase() ?? null;
+/** Üst düğümler içinde cihazın kendisi: aynı numaralı ve arayüz numarası taşımayan ilk düğüm. Seri numarası yoksa "". */
+export function parentSerial(child: string, parents: readonly string[]): string {
+  const own = readInstance(child);
+  if (own?.vendorId === undefined) return "";
+  const whole = parents.map(readInstance).find((p) => p && p.bus !== "HID" && p.interface === undefined && p.vendorId === own.vendorId && p.productId === own.productId);
+  return whole?.serial ?? "";
+}
+/** Programların yarattığı sanal cihaz: Windows yolundaki ilk sayı (ağaçtaki derinlik) 1 veya 2'dir; USB'ye takılı cihaz hep daha derindedir. */
+export const madeBySoftware = (d: Pick<RawHid, "path">): boolean => /^\\\\[?.]\\hid#[^#]*vid[_&][^#]*#[12]&/i.test(d.path ?? "");
+/** Tek kimlikte toplanan fiziksel cihaz sayısı: bir cihazın aynı bölümü iki ayrı yolda görünmez. */
+export function bodies(parts: readonly RawHid[]): number {
+  const paths = new Map<string, Set<string>>();
+  for (const d of parts) {
+    const [bus, id, instance] = (instanceOf(d.path) ?? "").split("\\");
+    if (!bus || !id || !instance || madeBySoftware(d)) continue;
+    paths.set(id, (paths.get(id) ?? new Set()).add(instance));
+  }
+  return Math.max(1, ...[...paths.values()].map((x) => x.size));
 }
 /** Ses aygıtları HID listesinden ayrı gelir ve seri numarası bildirmez. */
 export const audioFingerprint = (kind: "audio" | "mic", d: UsbId, name: string): string => `${kind}:${usbKey(d)}:~${flat(name)}`;
@@ -55,10 +85,10 @@ export const modelKey = (d: UsbId & { productName?: string }): string => `${usbK
 
 const FINGERPRINT = /^((audio|mic):)?[0-9a-f]{4}:[0-9a-f]{4}:[^&]+$/;
 export const isFingerprint = (key: string): boolean => FINGERPRINT.test(key);
-/** Eski sürümlerin aynı cihaza verdiği kimlikler: onluk "2385:5796" ve seri numarasız "0951:16a4:". */
-export function oldKeys(d: UsbId & { id: string; serial: string }): string[] {
+/** Aynı cihazın önceki kimlikleri: onluk "2385:5796", seri numarasız "0951:16a4:" ve seri numarası öğrenilmeden önceki adlı kimlik. */
+export function oldKeys(d: UsbId & { id: string; serial: string; named?: string }): string[] {
   const key = usbKey(d);
-  return [`${d.vendorId}:${d.productId}`, `${key}:${d.serial}`, `${key}:`, `audio:${key}`, `mic:${key}`].filter((k) => k !== d.id);
+  return [...(d.named ? [d.named] : []), `${d.vendorId}:${d.productId}`, `${key}:${d.serial}`, `${key}:`, `audio:${key}`, `mic:${key}`].filter((k) => k !== d.id);
 }
 /** Kimliğin başındaki numara; eski onluk kayıtlarda da okunur. */
 export function keyUsb(key: string): string | null {
@@ -68,7 +98,7 @@ export function keyUsb(key: string): string | null {
   return old ? `${hex4(Number(old[1]))}:${hex4(Number(old[2]))}` : null;
 }
 
-const known = (text: string | undefined): string => flat(text);
+const known = flat;
 /** Aynı fiziksel cihazın arayüzlerini bir araya toplar. */
 export function groupInterfaces(raw: readonly RawHid[]): Map<string, RawHid[]> {
   const byUsb = new Map<string, RawHid[][]>();

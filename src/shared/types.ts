@@ -37,6 +37,14 @@ export interface Device {
   name: string;
   manufacturer: string;
   serial: string;
+  /** Cihazın USB'de söylediği ad, olduğu gibi. */
+  told?: string;
+  /** Seri numarası bilinmeseydi alacağı kimlik: eski kayıtlar buradan taşınır. */
+  named?: string;
+  /** Birbirinden ayırt edilemediği için tek kartta görünen cihaz sayısı (1'den çoksa). */
+  bodies?: number;
+  /** Aynı modelden, seri numarasıyla ayrılan bir cihaz daha takılı. */
+  twin?: boolean;
   category: Category;
   transport: Transport;
   brandId: string | null;

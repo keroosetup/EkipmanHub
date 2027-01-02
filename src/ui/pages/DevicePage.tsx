@@ -118,6 +118,13 @@ export function DevicePage({ device }: { device: Device }) {
   return (
     <>
       <Header device={device} session={session} name={name} />
+      {(device.bodies || device.twin) && (
+        <p className="mb-5 max-w-[70ch] text-amber">
+          {device.bodies
+            ? tx("Bu modelden {0} tane takılı ve seri numaraları olmadığı için birbirinden ayırt edilemiyor. Ayar yaparken yalnızca birini takılı bırak.", device.bodies)
+            : tx("Bu modelden bir tane daha takılı. Ayarın hangisine gideceği kesin değil: ayar yaparken ötekini çıkar.")}
+        </p>
+      )}
       {tabs}
       <Body device={device} session={session} maker={site} onMaker={() => setWeb(true)} onCommon={setOther} />
     </>

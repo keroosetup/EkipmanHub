@@ -3,7 +3,7 @@ import KINDS from "./data/kinds.json";
 import USB from "./data/ids.json";
 import VIA from "./data/via.json";
 import { displayName } from "./display-name";
-import { deviceSerial, groupInterfaces, keyUsb } from "./fingerprint";
+import { bodies, deviceFingerprint, deviceSerial, groupInterfaces, keyUsb, madeBySoftware } from "./fingerprint";
 import { headsetName } from "./headsets";
 import { usbKey, type UsbId } from "./hex";
 import { tx } from "./i18n";
@@ -64,8 +64,6 @@ const builtIn = (d: RawHid): boolean => /^\\\\[?.]\\hid#/i.test(d.path ?? "") &&
 const GHOSTS = new Set(["046d:c231", "046d:c232"]);
 /** Kayıt anahtarı sanal bir Logitech aygıtına mı ait? */
 export const ghostKey = (key: string): boolean => GHOSTS.has(keyUsb(key) ?? "");
-/** Windows cihaz yolundaki ilk sayı ağaçtaki derinliktir. USB'ye takılı bir cihaz hep daha derindedir; 1 ve 2, programın yarattığı sanal cihazdır. */
-const madeBySoftware = (d: RawHid): boolean => /^\\\\[?.]\\hid#[^#]*vid[_&][^#]*#[12]&/i.test(d.path ?? "");
 const touchSurface = (parts: readonly RawHid[]): boolean => (at(parts, 0x0d, 4) || at(parts, 0x0d, 5)) && !at(parts, 1, 6);
 function notGear(key: string, parts: readonly RawHid[]): boolean {
   return parts.every(builtIn) || parts.every(madeBySoftware) || GHOSTS.has(key) || touchSurface(parts) || parts.some((d) => notGearName(`${d.manufacturer ?? ""} ${d.product ?? ""}`));
@@ -120,7 +118,9 @@ function toDevice(id: string, parts: readonly RawHid[], head: RawHid): Device {
   const said = brandIn(product);
   const print = printOf(parts, told);
   const interfaces: HidPart[] = parts.map((d) => ({ usagePage: d.usagePage ?? 0, usage: d.usage ?? 0, interface: d.interface ?? -1 }));
-  const base = { id, vendorId, productId, manufacturer, serial: parts.map(deviceSerial).find(Boolean) ?? "", print, interfaces, transport: detectTransport(parts.map((d) => d.path ?? ""), product) };
+  const count = bodies(parts);
+  const named = deviceFingerprint({ vendorId, productId, manufacturer, product: told });
+  const base = { id, vendorId, productId, manufacturer, told, serial: parts.map(deviceSerial).find(Boolean) ?? "", ...(named === id ? {} : { named }), ...(count > 1 ? { bodies: count } : {}), print, interfaces, transport: detectTransport(parts.map((d) => d.path ?? ""), product) };
 
   const mad = madName(vendorId, productId);
   const table = vendorId === 0x2e3c && productId === 0xc365 ? wraithKeyboard(product) : (KNOWN[key] ?? mad);
@@ -171,6 +171,9 @@ function toDevice(id: string, parts: readonly RawHid[], head: RawHid): Device {
     ...(unsure ? { unsure } : {}),
   };
 }
+/** Aynı modelden ayrı kartı olan başka bir cihaz daha takılıysa işaretler: tarayıcı seri numarasını vermediği için ayarın hangisine gideceği bilinemez. */
+const markTwins = (list: readonly Device[]): Device[] =>
+  list.map((d) => (list.some((x) => x !== d && usbKey(x) === usbKey(d) && x.told === d.told) ? { ...d, twin: true } : d));
 /** Bilgisayarın bildirdiği arayüz listesinden takılı cihazlar. */
 export const groupDevices = (raw: readonly RawHid[]): Device[] =>
-  [...groupInterfaces(raw)].flatMap(([id, parts]) => (parts[0] ? [toDevice(id, parts, parts[0])] : [])).sort((a, b) => a.name.localeCompare(b.name, "tr"));
+  markTwins([...groupInterfaces(raw)].flatMap(([id, parts]) => (parts[0] ? [toDevice(id, parts, parts[0])] : []))).sort((a, b) => a.name.localeCompare(b.name, "tr"));

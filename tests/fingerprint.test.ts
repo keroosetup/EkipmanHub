@@ -89,7 +89,7 @@ test("cihaz yolu: USB, HID, FTDIBUS ve Bluetooth; geçici kimlik seri numarası 
 });
 test("görünen ad: marka bir kez yazılır, çip üreticisi marka sanılmaz", () => {
   expect(displayName({ manufacturer: "Varmilo", product: "VA87M" })).toBe("Varmilo VA87M");
-  expect(displayName({ manufacturer: "Varmilo", product: "Varmilo VA87M", interface: 1 })).toBe("Varmilo VA87M [Interface 1]");
+  expect(displayName({ manufacturer: "Varmilo", product: "Varmilo VA87M", interface: 1 })).toBe("Varmilo VA87M [MI_01]");
   expect(displayName({ manufacturer: "Compx", product: "VXE R1 Pro" })).toBe("VXE R1 Pro");
   expect(displayName({ manufacturer: "SINO WEALTH", product: "Gaming KB" })).toBe("Gaming KB");
 });

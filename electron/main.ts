@@ -12,6 +12,7 @@ import { APP_ID, DATA_FOLDER, host, NAME } from "./host";
 import { handle, receive } from "./ipc";
 import { openAtLogin, QUIET } from "./login";
 import { clearOldEq } from "./old-eq";
+import { ParentSerials } from "./parent-serial";
 import { allowOwnScreen } from "./permissions";
 import { getCut, loadCuts, saveCut } from "./products/cut-store";
 import { loadImage } from "./products/images";
@@ -192,7 +193,7 @@ async function applyUpdate(): Promise<void> {
 
 /* ---- Ekrandan gelen işler ---- */
 function connectScreen(): void {
-  const devices = new HidList();
+  const devices = new HidList(new ParentSerials(app.getPath("userData")));
   handle("hid:list", () => devices.read());
   devices.watch((list) => window.send("hid:changed", list));
 

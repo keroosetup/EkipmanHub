@@ -42,6 +42,7 @@ function describe(d: Device, { brand, pick, session, nameless }: Facts): string 
   const link = LINK[d.transport];
   const place = d.id === JACK_ID ? (pick ? tx("3,5 mm girişte") : tx("Modelini seçince fotoğrafı gelir")) : nameless ? tx("Markasını bildirmiyor") : d.maybe && !status ? tx("{0}, markası bağlanınca yazılır", link) : link;
   const parts = [...(brand ? [brand.name] : []), place];
+  if (d.bodies) parts.push(tx("{0} tane takılı, ayırt edilemiyor", d.bodies));
   if (status?.batteryPercent != null) parts.push(tx("pil %{0}", status.batteryPercent));
   else if (session?.error) parts.push(tx("yanıt vermiyor (uykuda olabilir)"));
   return parts.join(", ");
