@@ -2,11 +2,10 @@ import { create } from "zustand";
 import { errorText } from "../shared/errors";
 import { trouble } from "../state/log";
 import { saved } from "../state/storage";
-import { frameOf, frameTime, isUmbra, moves, UmbraHub, type PortLight } from "./umbra";
+import { frameTime, isUmbra, planColors, planMoves, UmbraHub, type LightPlan, type Mode, type PortLight } from "./umbra";
 
-/** Kullanıcının hub için seçtikleri. lights: null iken ışığa, fan: undefined iken fanlara hiç dokunulmaz. */
-export interface UmbraChoice {
-  lights: readonly PortLight[] | null;
+/** Kullanıcının hub için seçtikleri. mode: null iken ışığa, fan: undefined iken fanlara hiç dokunulmaz. */
+export interface UmbraChoice extends LightPlan {
   /** Yüzde; "board": anakart yönetir. */
   fan?: number | "board" | undefined;
 }
@@ -31,6 +30,7 @@ let lightTaken = false;
 let takenAt = -TAKEN;
 let fanTaken = false;
 let turn = 0;
+let paintedAt = -Infinity;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let flash: { port: number; until: number } | null = null;
 let line: Promise<void> = Promise.resolve();
@@ -65,8 +65,8 @@ function runLights(): void {
   let sent = 0;
   const frame = (): void =>
     void queue(async (h) => {
-      const { lights } = now();
-      if (mine !== turn || !lights) return;
+      const plan = now();
+      if (mine !== turn || !plan.mode) return;
       if (!lightTaken) {
         if (performance.now() - takenAt > TAKEN) {
           useUmbra.setState({ busy: true });
@@ -80,24 +80,36 @@ function runLights(): void {
         lightTaken = true;
       }
       const at = performance.now();
+      paintedAt = at;
       const flashing = flash && at < flash.until ? flash : null;
       if (!flashing && flash) {
         flash = null;
         sent = 0;
       }
-      const shown = flashing ? lights.map((l, i): PortLight => (i === flashing.port ? { ...l, effect: Math.floor((flashing.until - at) / 300) % 2 ? "off" : "still", color: "#ffffff", brightness: 70 } : l)) : lights;
-      await h.paint(frameOf(shown, h.leds, at - started));
+      const colors = planColors(plan, h.leds, at - started);
+      if (flashing) {
+        const lit = Math.floor((flashing.until - at) / 300) % 2 ? 0 : 180;
+        colors[flashing.port] = (colors[flashing.port] ?? []).map(() => [lit, lit, lit]);
+      }
+      await h.paint(colors.flat());
       sent++;
-      if (mine === turn && (flashing || lights.some(moves) || sent < REPEAT)) timer = setTimeout(frame, frameTime(h.leds));
+      if (mine === turn && (flashing || planMoves(plan) || sent < REPEAT)) timer = setTimeout(frame, frameTime(h.leds));
     });
-  frame();
+  // Renk sürüklenirken seçimler peş peşe gelir; hub kaldırabileceğinden hızlı boyanmaz.
+  timer = setTimeout(frame, Math.max(0, paintedAt + frameTime(now().leds ?? []) - performance.now()));
 }
 function keep(): void {
-  const { lights, fan, demo } = now();
-  if (!demo) saved.umbra.set({ lights, ...(fan === undefined ? {} : { fan }) });
+  const { on, mode, sync, merge, ports, fan, demo } = now();
+  if (!demo) saved.umbra.set({ on, mode, sync, merge, ports, ...(fan === undefined ? {} : { fan }) });
 }
-export function setLights(lights: readonly PortLight[]): void {
-  useUmbra.setState({ lights });
+/** Bir ışık seçildi: o çalışma şekline geçilir ve ışık açılır. picked: yalnızca "her port ayrı" iken değişecek portlar. */
+export function setLight(mode: Mode, light: PortLight, picked: readonly number[] = []): void {
+  useUmbra.setState(mode === "ports" ? { on: true, mode, ports: now().ports.map((l, i) => (picked.includes(i) ? light : l)) } : { on: true, mode, [mode]: light });
+  keep();
+  runLights();
+}
+export function setLightsOn(on: boolean): void {
+  useUmbra.setState({ on, mode: now().mode ?? "sync" });
   keep();
   runLights();
 }
@@ -113,7 +125,7 @@ export function showPort(port: number): void {
 }
 export function retryUmbra(): void {
   takenAt = -TAKEN;
-  if (now().lights) runLights();
+  if (now().mode) runLights();
   else void queue(sendFan);
 }
 export function setDemoHub(demo: boolean): void {
@@ -143,7 +155,7 @@ export function scanUmbra(): Promise<void> {
       return;
     }
     useUmbra.setState({ ...saved.umbra.get(), leds: hub.leds, demo: false, failed: false });
-    if (now().lights) runLights();
+    if (now().mode) runLights();
     else void queue(sendFan);
   });
   return line;

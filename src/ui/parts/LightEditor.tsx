@@ -42,6 +42,8 @@ export function Swatches({ value, onPick }: { value: string; onPick(color: strin
 export function ColorInput({ label, value, onLive, onDone }: { label: string; value: string; onLive?(color: string): void; onDone(color: string): void }) {
   const input = useRef<HTMLInputElement>(null);
   const done = useRef(onDone);
+  // Pencere açıkken seçilen renk. Tutulmazsa kutu her adımda eski değere döner ve kapanınca eski renk yazılır.
+  const [draft, setDraft] = useState<string | null>(null);
   useEffect(() => {
     done.current = onDone;
   });
@@ -49,11 +51,52 @@ export function ColorInput({ label, value, onLive, onDone }: { label: string; va
     const element = input.current;
     const finish = (): void => {
       if (element) done.current(element.value);
+      setDraft(null);
     };
     element?.addEventListener("change", finish);
     return () => element?.removeEventListener("change", finish);
   }, []);
-  return <input ref={input} type="color" aria-label={label} value={value} onChange={(e) => onLive?.(e.target.value)} />;
+  return (
+    <input
+      ref={input}
+      type="color"
+      aria-label={label}
+      value={draft ?? value}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        onLive?.(e.target.value);
+      }}
+    />
+  );
+}
+/** Renk penceresi, renk kodu ve hazır renkler bir arada. Kod tamamlanınca kendiliğinden uygulanır; başındaki # yazılmasa da olur. */
+export function ColorChoice({ value, onLive, onPick }: { value: string; onLive?(color: string): void; onPick(color: string): void }) {
+  const [code, setCode] = useState(value);
+  const [coded, setCoded] = useState(value);
+  if (coded !== value) {
+    setCoded(value);
+    setCode(value);
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <ColorInput label={tx("Renk")} value={value} {...(onLive ? { onLive } : {})} onDone={onPick} />
+      <input
+        className="field w-24"
+        value={code}
+        maxLength={7}
+        spellCheck={false}
+        aria-label={tx("Renk kodu")}
+        onChange={(e) => {
+          const typed = e.target.value.trim();
+          setCode(typed);
+          const full = typed.startsWith("#") ? typed : `#${typed}`;
+          if (COLOR.test(full)) onPick(full.toLowerCase());
+        }}
+        onBlur={() => setCode(value)}
+      />
+      <Swatches value={value} onPick={onPick} />
+    </div>
+  );
 }
 
 interface Props {

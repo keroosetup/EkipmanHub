@@ -2,7 +2,7 @@ import { retryCase, setCaseLight, useCase, type CaseMode } from "../../lights/ca
 import { tx } from "../../shared/i18n";
 import { setDemoHub, useUmbra } from "../../lights/umbra-state";
 import { Caps, Row, type Option } from "../parts/basic";
-import { ColorInput, Swatches } from "../parts/LightEditor";
+import { ColorChoice } from "../parts/LightEditor";
 import { Slider } from "../parts/Slider";
 import { UmbraPanel } from "./UmbraPanel";
 
@@ -55,10 +55,7 @@ export function CasePage() {
           </Row>
           {(mode === "still" || mode === "breathe") && (
             <Row label={tx("Renk")}>
-              <div className="flex flex-wrap items-center gap-3">
-                <ColorInput label={tx("Renk")} value={color} onDone={(c) => setCaseLight({ color: c })} />
-                <Swatches value={color} onPick={(c) => setCaseLight({ color: c })} />
-              </div>
+              <ColorChoice value={color} onPick={(c) => setCaseLight({ color: c })} />
             </Row>
           )}
           {mode !== "own" && mode !== "off" && (

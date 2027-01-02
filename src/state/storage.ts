@@ -3,7 +3,7 @@ import { asProduct, type Product } from "../shared/products";
 import type { Trouble } from "../shared/reports";
 import type { Category, Macro, MacroEvent } from "../shared/types";
 import { COLOR } from "../shared/colors";
-import { MIN_FAN, PLAIN_LIGHT, PORTS, type PortLight } from "../lights/umbra";
+import { EFFECTS, MIN_FAN, MODES, PLAIN_LIGHT, PORTS, type LightPlan, type PortLight } from "../lights/umbra";
 import { asKnown } from "./known";
 import { asProfile } from "./profiles";
 
@@ -104,10 +104,10 @@ const asRule: Parser<AutoRule> = (x) => {
   return app !== undefined && name !== undefined && mode ? { app, name, mode } : undefined;
 };
 const asPortLight: Parser<PortLight> = (x) => {
-  const effect = isDict(x) ? oneOf("still", "breathe", "rainbow", "cycle", "chase", "off")(x.effect) : undefined;
+  const effect = isDict(x) ? oneOf(...EFFECTS)(x.effect) : undefined;
   if (!isDict(x) || !effect) return undefined;
   const within = (v: unknown, min: number, max: number, empty: number): number => Math.min(max, Math.max(min, asNumber(v) ?? empty));
-  return { effect, color: typeof x.color === "string" && COLOR.test(x.color) ? x.color : PLAIN_LIGHT.color, brightness: within(x.brightness, 5, 100, PLAIN_LIGHT.brightness), speed: within(x.speed, 10, 200, PLAIN_LIGHT.speed), reverse: x.reverse === true };
+  return { effect, color: typeof x.color === "string" && COLOR.test(x.color) ? x.color : PLAIN_LIGHT.color, brightness: within(x.brightness, 1, 100, PLAIN_LIGHT.brightness), speed: within(x.speed, 10, 200, PLAIN_LIGHT.speed), reverse: x.reverse === true };
 };
 const asColorList: Parser<string[]> = (x) => listOf((c) => (typeof c === "string" && COLOR.test(c) ? c.toLowerCase() : undefined))(x)?.slice(0, 5);
 
@@ -135,11 +135,19 @@ export const saved = {
     return { mode, color: typeof x.color === "string" && COLOR.test(x.color) ? x.color : "#ffffff", brightness: Math.min(100, Math.max(5, asNumber(x.brightness) ?? 100)) };
   }),
   /** AsiaHorse Umbra hub'ın portları ve fan hızı. */
-  umbra: slot<{ lights: readonly PortLight[] | null; fan?: number | "board" }>("uph.umbra", { lights: null }, (x) => {
+  umbra: slot<LightPlan & { fan?: number | "board" }>("uph.umbra", { on: true, mode: null, sync: PLAIN_LIGHT, merge: PLAIN_LIGHT, ports: Array.from({ length: PORTS }, () => PLAIN_LIGHT) }, (x) => {
     if (!isDict(x)) return undefined;
-    const lights = listOf(asPortLight)(x.lights);
+    // 2.1.11 yalnızca portları "lights" adıyla saklıyordu.
+    const list = listOf(asPortLight)(x.ports ?? x.lights);
+    const ports = list?.length === PORTS ? list : null;
     const fan = x.fan === "board" ? "board" : asNumber(x.fan);
-    return { lights: lights?.length === PORTS ? lights : null, ...(fan === undefined ? {} : { fan: fan === "board" ? fan : Math.min(100, Math.max(MIN_FAN, fan)) }) };
+    return { 
+      on: x.on !== false,
+      mode: oneOf(...MODES)(x.mode) ?? (ports && x.lights ? "ports" : null),
+      sync: asPortLight(x.sync) ?? ports?.[0] ?? PLAIN_LIGHT,
+      merge: asPortLight(x.merge) ?? ports?.[0] ?? PLAIN_LIGHT,
+      ports: ports ?? Array.from({ length: PORTS }, () => PLAIN_LIGHT),
+       ...(fan === undefined ? {} : { fan: fan === "board" ? fan : Math.min(100, Math.max(MIN_FAN, fan)) }) };
   }),
   /** Arka plan fotoğrafının belirginliği, yüzde. */
   backdrop: slot("uph.arkaplan", 45, (x) => {

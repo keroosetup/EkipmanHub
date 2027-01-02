@@ -55,7 +55,7 @@ function wraithKeyboard(product: string): string {
 }
 
 /** Windows'un sanal aygıtları, dokunmatik yüzey ve dokunmatik ekran: mouse veya klavye gibi görünürler ama değildirler. */
-const NOT_GEAR = /\bvirtual\b|hidmini|\bvhid|hidi2c|i2c[ -]?hid|touch ?(pad|screen|panel)|track ?pad|digitizer|dokunmatik|\bstylus\b/i;
+const NOT_GEAR = /\bvirtual\b|hidmini|hotspotek|\bvhid|hidi2c|i2c[ -]?hid|touch ?(pad|screen|panel)|track ?pad|digitizer|dokunmatik|\bstylus\b/i;
 export const notGearName = (name: string): boolean => NOT_GEAR.test(name);
 const at = (parts: readonly RawHid[], page: number, usage: number): boolean => parts.some((d) => d.usagePage === page && d.usage === usage);
 /** USB ve Bluetooth cihazların Windows yolunda üretici numarası (vid) yazar; bilgisayarın içindekilerde ve sanal olanlarda yazmaz. */

@@ -40,7 +40,15 @@ export function packets(colors: readonly Rgb[]): Uint8Array<ArrayBuffer>[] {
   return Array.from({ length: count }, (_, i) => seal([0x88, count, i + 1, ...Array.from({ length: PER_PACKET }, (_x, n) => colors[i * PER_PACKET + n] ?? [0, 0, 0]).flat()]));
 }
 
-export type Effect = "still" | "breathe" | "rainbow" | "cycle" | "chase" | "off";
+export const EFFECTS = ["still", "rainbow", "gradient", "breathe", "breatheRainbow", "cycle", "chase", "runway", "tile", "fade", "scan", "brick", "disco", "pulse", "flash", "off"] as const;
+export type Effect = (typeof EFFECTS)[number];
+/** Kullanıcının rengini kullanan efektler; ötekiler kendi renklerini üretir. */
+export const colored = (e: Effect): boolean => !["rainbow", "gradient", "breatheRainbow", "cycle", "disco", "off"].includes(e);
+/** Yönü olan efektler. */
+export const directed = (e: Effect): boolean => ["rainbow", "gradient", "chase", "runway", "tile", "brick"].includes(e);
+/** sync: bütün portlar aynı; ports: her port ayrı; merge: bütün portlar tek bir uzun şerit gibi. */
+export const MODES = ["sync", "ports", "merge"] as const;
+export type Mode = (typeof MODES)[number];
 export interface PortLight {
   effect: Effect;
   color: string;
@@ -56,23 +64,95 @@ function hue(turn: number): Rgb {
   const wave = (shift: number): number => 255 * Math.min(1, Math.max(0, Math.abs(((h + shift) % 6) - 3) - 1));
   return [wave(0), wave(4), wave(2)];
 }
-/** Bir portun ışıkları; efektler her portta kendi uzunluğunda döner. */
+/** Aynı sayılar için hep aynı 0-1 arası değer: rastgele görünen efektler ekranda ve fanda aynı olur. */
+function chance(a: number, b: number): number {
+  const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+const wrap = (n: number): number => ((n % 1) + 1) % 1;
+/** Bir ışığın efektteki parlaklığı (0-1). at: ışığın şeritteki yeri (0-1), t: geçen tur sayısı. */
+function gainOf(effect: Effect, at: number, led: number, leds: number, t: number): number {
+  const turn = wrap(t);
+  switch (effect) {
+    case "breathe":
+    case "breatheRainbow":
+      return (1 + Math.cos(t * 2 * Math.PI)) / 2;
+    case "chase":
+      return Math.max(0, 1 - wrap(t - at) * 4);
+    case "runway":
+      return wrap(at * 3 - t) < 0.5 ? 1 : 0.06;
+    case "tile":
+      // Renk önce parça parça dolar, sonra aynı sırayla söner.
+      return turn < 0.5 === Math.floor(at * 6) < Math.ceil((turn % 0.5) * 12) ? 1 : 0.04;
+    case "fade":
+      return (1 - wrap(t * 1.5 + chance(led, 1))) ** 2;
+    case "scan": {
+      const head = turn < 0.5 ? turn * 2 : 2 - turn * 2;
+      return Math.max(0, 1 - Math.abs(at - head) * 6);
+    }
+    case "brick": {
+      // Parçalar uçtan gelip sonda üst üste dizilir; şerit dolunca baştan başlar.
+      const count = 6;
+      const step = turn * count;
+      const stacked = Math.floor(step);
+      const slot = Math.min(count - 1, Math.floor((led / leds) * count));
+      if (slot >= count - stacked) return 1;
+      return slot === Math.floor((step - stacked) * (count - stacked)) ? 1 : 0.04;
+    }
+    case "pulse": {
+      // Kalp atışı: art arda iki vuruş, sonra dinlenme.
+      const beat = wrap(t * 2);
+      return Math.max(0.05, Math.exp(-(((beat - 0.12) / 0.06) ** 2)), 0.7 * Math.exp(-(((beat - 0.34) / 0.07) ** 2)));
+    }
+    case "flash":
+      // En hızlısında bile saniyede 2 kez yanar: daha hızlısı ışığa duyarlı kişiler için tehlikelidir.
+      return wrap(t * 2) < 0.35 ? 1 : 0;
+    case "off":
+      return 0;
+    default:
+      return 1;
+  }
+}
+function tint(effect: Effect, at: number, led: number, t: number, color: Rgb): Rgb {
+  if (effect === "rainbow") return hue(at - t);
+  if (effect === "gradient") return hue(at * 0.25 - t / 2);
+  if (effect === "cycle") return hue(t);
+  // Nefes en karanlıkken renk değişir.
+  if (effect === "breatheRainbow") return hue(Math.floor(t + 0.5) * 0.15);
+  if (effect === "disco") return hue(chance(Math.floor(led / 2), Math.floor(t * 2 + chance(Math.floor(led / 2), 7))));
+  return color;
+}
+/** Bir şeridin ışıkları; efekt şeridin kendi uzunluğunda döner. */
 export function portColors(l: PortLight, leds: number, ms: number): Rgb[] {
-  const phase = ((ms / 4000) * l.speed) / 50;
-  const level = l.effect === "off" ? 0 : l.brightness / 100;
+  const t = ((ms / 4000) * l.speed) / 50;
+  const color = toRgb(l.color);
+  const back = l.reverse && directed(l.effect);
   return Array.from({ length: leds }, (_, n) => {
-    const led = l.reverse ? leds - 1 - n : n;
-    let gain = level;
-    let rgb = toRgb(l.color);
-    if (l.effect === "breathe") gain *= (1 + Math.cos(phase * 2 * Math.PI)) / 2;
-    else if (l.effect === "cycle") rgb = hue(phase);
-    else if (l.effect === "rainbow") rgb = hue(led / leds - phase);
-    else if (l.effect === "chase") gain *= Math.max(0, 1 - ((((phase * leds - led) % leds) + leds) % leds) / Math.max(1, leds / 4));
-    return [Math.round(rgb[0] * gain), Math.round(rgb[1] * gain), Math.round(rgb[2] * gain)];
+    const led = back ? leds - 1 - n : n;
+    const gain = (gainOf(l.effect, led / leds, led, leds, t) * l.brightness) / 100;
+    const [r, g, b] = tint(l.effect, led / leds, led, t, color);
+    return [Math.round(r * gain), Math.round(g * gain), Math.round(b * gain)];
   });
 }
-/** Bütün portların ışıkları, port sırasıyla arka arkaya. */
-export const frameOf = (lights: readonly PortLight[], leds: readonly number[], ms: number): Rgb[] => leds.flatMap((n, i) => portColors(lights[i] ?? { ...PLAIN_LIGHT, effect: "off" }, n, ms));
+/** Kullanıcının bütün ışık seçimi. mode null iken hiçbir şeye dokunulmaz. */
+export interface LightPlan {
+  on: boolean;
+  mode: Mode | null;
+  sync: PortLight;
+  merge: PortLight;
+  ports: readonly PortLight[];
+}
+const DARK: PortLight = { ...PLAIN_LIGHT, effect: "off" };
+/** Seçime göre her portun ışıkları. */
+export function planColors(plan: LightPlan, leds: readonly number[], ms: number): Rgb[][] {
+  if (!plan.on) return leds.map((n) => portColors(DARK, n, ms));
+  if (plan.mode !== "merge") return leds.map((n, i) => portColors(plan.mode === "sync" ? plan.sync : (plan.ports[i] ?? DARK), n, ms));
+  const strip = portColors(plan.merge, leds.reduce((a, b) => a + b, 0), ms);
+  let from = 0;
+  return leds.map((n) => strip.slice(from, (from += n)));
+}
+/** Seçimde hareket var mı? Yoksa birkaç kare yeter. */
+export const planMoves = (p: LightPlan): boolean => p.on && (p.mode === "ports" ? p.ports.some(moves) : p.mode !== null && moves(p[p.mode]));
 /** İki kare arasında beklenecek süre: çok ışık varsa hub'a yetişebileceği kadar. */
 export const frameTime = (leds: readonly number[]): number => Math.max(50, Math.ceil((Math.ceil(leds.reduce((a, b) => a + b, 0) / PER_PACKET) * 1000) / WRITES));
 
