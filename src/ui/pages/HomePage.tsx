@@ -26,7 +26,7 @@ export function HomePage() {
   const title = main.length ? tx("Hangi cihazı ayarlamak istiyorsun?") : scanned ? tx("Bir cihaz tak") : tx("Cihazlar aranıyor…");
   return (
     <div className="page-in mx-auto flex min-h-full max-w-[1240px] flex-col justify-center">
-      <div className="mb-7 text-center">
+      <div className="sheet mx-auto mb-7 w-fit text-center">
         <h1 className="text-2xl font-semibold">{title}</h1>
         {!hasGear && scanned && (
           <p className="mt-1 text-dim">

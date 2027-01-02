@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { warmPhotos } from "./photo/photos";
 import { pause } from "./shared/errors";
 import { lang } from "./shared/i18n";
+import { startBackdrop } from "./state/backdrop";
 import { tell } from "./state/desktop";
 import { trouble, watchErrors } from "./state/log";
 import { start } from "./state/start";
@@ -19,7 +20,7 @@ watchErrors();
 startTheme();
 document.documentElement.lang = lang();
 // Görseller, ürün listesi ve takılı cihazlar diskten okunur, sonra ilk kare çizilir: kartlar boş görünüp sonradan dolmaz.
-const ready = Promise.all([warmPhotos(), start()]).catch((e: unknown) => trouble("Açılış", e));
+const ready = Promise.all([warmPhotos(), start(), startBackdrop()]).catch((e: unknown) => trouble("Açılış", e));
 await Promise.race([ready, pause(FIRST_DATA)]);
 const root = document.getElementById("root");
 if (root) {

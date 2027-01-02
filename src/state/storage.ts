@@ -121,6 +121,11 @@ export const saved = {
   macros: slot<Macro[]>("uph.macros", [], listOf(asMacro)),
   version: slot("uph.version", "", asText),
   theme: slot<Theme>("uph.tema", "dark", oneOf("light", "dark", "system")),
+  /** Arka plan fotoğrafının belirginliği, yüzde. */
+  backdrop: slot("uph.arkaplan", 45, (x) => {
+    const n = asNumber(x);
+    return n === undefined ? undefined : Math.min(100, Math.max(10, n));
+  }),
   eq: slot<Record<string, { gains: number[] }>>("uph.eq", {}, mapOf(asGains)),
   /** Konuşmadığında kısılacak mikrofonun Windows'taki adı. */
   gate: slot<string | null>("uph.gate", null, asText),

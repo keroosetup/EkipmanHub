@@ -20,6 +20,7 @@ export function App() {
   const wide = useHub((s) => !!s.site);
   return (
     <div className="grid h-full grid-rows-[auto_auto_1fr]">
+      <div className="backdrop" aria-hidden="true" />
       <TopBar />
       <div>
         <UpdateBanner />
@@ -30,7 +31,7 @@ export function App() {
           {view.page === "home" ? (
             <HomePage />
           ) : (
-            <div className={`page-in ${wide ? "flex h-full flex-col" : "mx-auto max-w-[1080px]"}`}>
+            <div className={`page-in ${wide ? "flex h-full flex-col" : "sheet mx-auto max-w-[1080px]"}`}>
               <Page view={view} />
             </div>
           )}

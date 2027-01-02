@@ -14,6 +14,10 @@
 }
 html, body, #root { height: 100%; }
 body { background: var(--color-desk); color: var(--color-legend); font: 14px/1.5 var(--font-sans); font-variant-numeric: tabular-nums; user-select: none; }
+/* Kullanıcının arka plan fotoğrafı; yazılar fotoğrafın üstünde değil, yarı saydam bir zeminde durur. */
+.backdrop { display: none; }
+:root[data-backdrop] .backdrop { display: block; position: fixed; inset: 0; z-index: -1; background: var(--backdrop) center / cover no-repeat; opacity: var(--backdrop-strength, .45); pointer-events: none; }
+:root[data-backdrop] .sheet { background: color-mix(in srgb, var(--color-desk) 86%, transparent); border-radius: 12px; padding: 20px 24px; }
 h1, h2 { font-stretch: 112%; }
 :focus-visible { outline: 2px solid var(--color-teal); outline-offset: 2px; }
 /* Tuş kapağı: programdaki her seçim aynı fiziksel dili kullanır */
